@@ -1,0 +1,14 @@
+{
+  "name": "karaboudjan-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Karaboudjan.art static website (served via `serve`)",
+  "dependencies": {
+    "firebase": "^11.0.1",
+    "serve": "^14.2.4"
+  },
+  "scripts": {
+    "start": "serve -s . -l tcp://0.0.0.0:3000 --no-clipboard --no-request-logging --config serve.json",
+    "build": "echo 'Static site — nothing to build.'"
+  }
+}

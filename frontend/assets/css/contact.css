@@ -1,0 +1,279 @@
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Poppins:wght@500&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Poppins", sans-serif;
+}
+
+:root {
+    scroll-behavior: smooth;
+    --off-white: #fbfbfb;
+    --off-dark: #24252A;
+    --whitesmoke: #F9F9F9;
+    --grey: #C4C4C4;
+    --light-grey: #ECECEC;
+    --medium-grey: #A7A7A7;
+    --deep-grey: #343434;
+}
+
+/* Configurações de layout principais */
+html, body {
+    height: 100%;
+    background-color: var(--off-white);
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Estilo do main */
+main {
+    flex: 1;
+    padding: 5% 10%;
+    background-color: var(--off-white);
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 30px 10%;
+    background-color: var(--off-dark);
+}
+
+.logo {
+    cursor: pointer;
+}
+
+.nav__links {
+    list-style: none;
+}
+
+.nav__links li {
+    display: inline-block;
+    padding: 0px 20px;
+}
+
+.nav__links li a {
+    font-family: "Poppins", sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    color: var(--off-white);
+    text-decoration: none;
+    transition: all 0.3s ease 0s;
+}
+
+.nav__links li a:hover {
+    color: #0088A9;
+}
+
+/* Centralização e animação do formulário */
+main {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: calc(100vh - 100px); /* Espaço para o header */
+    padding: 20px;
+}
+
+.contact {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 500px; /* Limita a largura da seção */
+    padding: 40px;
+    background-color: var(--light-grey); /* Fundo do formulário */
+    border-radius: 10px;
+    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1); /* Sombra suave */
+    margin: 20px auto; /* Centraliza a seção no eixo X */
+}
+
+
+@keyframes fadeIn {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.contact__title {
+    color: var(--deep-grey);
+    font-size: 1.5em;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.contact__label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+.input {
+    width: 100%;
+    background-color: var(--light-grey);
+    border: 2px solid var(--medium-grey); /* Borda visível em todos os estados */
+    border-radius: 5px;
+    outline: none;
+    font-size: 0.9em;
+    padding: 15px 10px;
+    font-weight: 600;
+    color: var(--deep-grey);
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.input:focus {
+    background-color: var(--whitesmoke);
+    border-color: var(--deep-grey); /* Borda destacada ao focar */
+}
+
+.contact__label span {
+    font-size: 0.8em;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--medium-grey);
+    margin-bottom: 5px;
+    cursor: text;
+    transition: all 200ms ease;
+}
+
+.contact__label--checkbox {
+    width: 100%;
+    margin: 15px 0 30px;
+    font-size: 0.9em;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+}
+
+textarea.input {
+    width: 100%;
+    background-color: var(--light-grey);
+    border: 2px solid var(--medium-grey); /* Borda visível em todos os estados */
+    border-radius: 5px;
+    outline: none;
+    font-size: 0.9em;
+    padding: 15px 10px;
+    font-weight: 600;
+    color: var(--deep-grey);
+    resize: vertical; /* Permite redimensionar apenas no eixo Y */
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+textarea.input:focus {
+    background-color: var(--whitesmoke);
+    border-color: var(--deep-grey); /* Borda destacada ao focar */
+}
+
+.input--checkbox {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background-color: var(--light-grey);
+    margin-right: 8px;
+    border-radius: 3px;
+    border: 2px solid var(--medium-grey);
+    position: relative; /* Necessário para centralizar o ícone */
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.input--checkbox:checked {
+    background-color: rebeccapurple;
+    border-color: rebeccapurple;
+}
+
+.input--checkbox:checked:after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(45deg); /* Centraliza e rotaciona */
+    width: 5px;
+    height: 10px;
+    border: 3px solid var(--off-white);
+    border-width: 0 3px 3px 0;
+}
+
+.contact__button {
+    width: 100%;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rebeccapurple;
+    color: var(--off-white);
+    border-radius: 20px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background-color 0.3s ease;
+}
+
+.contact__button svg {
+    fill: var(--off-white); /* Define o ícone como branco */
+}
+
+.contact__button:disabled {
+    background-color: var(--grey);
+    cursor: not-allowed;
+}
+
+
+/* Estilo do pop-up de confirmação */
+.confirmation-popup {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+  
+  .confirmation-popup.active {
+    display: block;
+  }
+  
+  .confirmation-content {
+    text-align: center;
+  }
+  
+  .confirmation-content button {
+    margin-top: 10px;
+  }
+  
+
+.confirmation-content button {
+    padding: 10px 20px;
+    background-color: rebeccapurple;
+    color: var(--off-white);
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: background-color 0.3s ease;
+}
+
+.confirmation-content button:hover {
+    background-color: #5a2d8a;
+}
+
+footer {
+    background-color: var(--off-dark);
+    color: #fff;
+    text-align: center;
+    padding: 1em 0;
+    margin-top: 20px;
+    font-size: 0.9em;
+}
+
+footer p {
+    margin: 0;
+    opacity: 0.8;
+}

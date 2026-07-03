@@ -1,0 +1,290 @@
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Poppins:wght@500&display=swap');
+
+/* Reset */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Poppins", sans-serif
+}
+
+/* Variáveis de cores */
+:root {
+    scroll-behavior: smooth;
+    --off-white: #fbfbfb;
+    --off-dark: #24252A;
+    --gradient-top: rgba(10, 10, 10, 0);
+    --gradient-middle: rgba(10, 10, 10, 0.7);
+}
+
+/* Configurações de layout principais */
+html, body {
+    height: 100%;
+    background-color: var(--off-white);
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Estilo do main */
+main {
+    flex: 1;
+    padding: 5% 10%;
+    background-color: var(--off-white);
+}
+
+li, a, button {
+    font-family: "Poppins", sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    color: var(--off-white);
+    text-decoration: none;
+}
+
+/* Header Styling */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 30px 10%;
+    background-color: var(--off-dark);
+}
+
+.logo {
+    cursor: pointer;
+}
+
+.nav__links {
+    list-style: none;
+}
+
+.nav__links li {
+    display: inline-block;
+    padding: 0px 20px;
+}
+
+.nav__links li a {
+    transition: all 0.3s ease 0s;
+}
+
+.nav__links li a:hover {
+    color: #0088A9;
+}
+
+/* Botão Estilizado */
+.btn1 {
+    padding: 9px 25px;
+    background-color: rgba(0, 136, 169, 1);
+    color: #fbfbfb;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.3s ease;
+}
+.btn1::after, .btn1::before {
+    content: "";
+    position: absolute;
+    opacity: 0.3;
+    background: rgba(0, 136, 169, 0.8);
+    border-radius: inherit;
+    width: 100%;
+    height: 100%;
+    left: 0;
+    bottom: 0;
+    z-index: -1;
+    transition: transform 0.3s ease;
+}
+.btn1:hover {
+    transform: translate(-12px, -12px);
+}
+.btn1:hover::after {
+    transform: translate(6px, 6px);
+}
+.btn1:hover::before {
+    transform: translate(12px, 12px);
+}
+
+/* Estilo para a seção de destaque */
+.feature {
+    text-align: center;
+    padding: 40px 20px;
+    max-width: 800px;
+    margin: 0 auto;
+    color: var(--off-dark);
+  }
+  
+  .feature__icon {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 15px;
+  }
+  
+  .feature__title {
+    font-family: "Libre Baskerville", serif;
+    font-size: 2rem;
+    line-height: 1.2;
+    font-weight: bold;
+    color: var(--off-dark);
+    margin-bottom: 20px;
+  }
+  
+  .feature__subtitle {
+    font-family: "Poppins", sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: #333;
+  }
+  
+
+/* Layout da Galeria de Cartões */
+.feed {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-auto-rows: 350px;
+    grid-gap: 16px;
+    margin: 40px 0 40px 0;
+}
+
+/* Estilo dos Cartões */
+.card {
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px;
+    transition: transform 0.3s ease, box-shadow 0.3s ease; /* Transição suave para hover */
+    position: relative; /* Necessário para o efeito */
+    color: #ffffff;
+}
+
+.card::before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 100%; /* Pode ajustar para menos altura se desejar um efeito parcial */
+    border-radius: 5px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)); /* Degradê */
+    z-index: 0; /* Para ficar atrás do conteúdo */
+}
+
+.card__category {
+    font-family: "Poppins", sans-serif;
+    font-size: 16px;
+    line-height: 18px;
+    font-weight: 500;
+    color: #ECF0F1;
+    margin: 0;
+    position: relative; /* Para ficar acima do degradê */
+    z-index: 1; /* Garante que o texto fique sobre o degradê */
+}
+
+.card__title {
+    font-family: "Libre Baskerville", serif;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 400;
+    color: #ECF0F1;
+    margin: 10px 0 0 0;
+    position: relative; /* Para ficar acima do degradê */
+    z-index: 1; /* Garante que o texto fique sobre o degradê */
+}
+
+/* CSS da Animação de Entrada dos cards */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Classe temporária para a animação de entrada */
+.card.animate {
+    opacity: 0;
+    animation: fadeInUp 0.6s ease forwards;
+}
+
+/* Efeito de hover */
+.card:hover {
+    cursor: pointer;
+    box-shadow: 0px 10px 15px -8px rgba(0, 0, 0, 0.2);
+    transform: scale(1.02);
+}
+
+.search-container {
+    position: relative;
+}
+
+#search-input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.suggestions-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background-color: white;
+    border: 1px solid #ccc;
+    max-height: 200px;
+    overflow-y: auto;
+    border-radius: 5px;
+    display: none; /* Inicialmente oculto */
+}
+
+.suggestion-item {
+    padding: 8px;
+    cursor: pointer;
+}
+
+.suggestion-item:hover {
+    background-color: #f0f0f0;
+}
+
+
+/* Layout Responsivo dos Cartões */
+.card:nth-child(1), .card:nth-child(6), .card:nth-child(7) {
+    grid-column-start: span 6;
+}
+
+.card:nth-child(2), .card:nth-child(3), .card:nth-child(4), .card:nth-child(5), .card:nth-child(8), .card:nth-child(9) {
+    grid-column-start: span 3;
+}
+
+footer {
+    background-color: var(--off-dark);
+    color: #fff;
+    text-align: center;
+    padding: 1em 0;
+    margin-top: 20px;
+    font-size: 0.9em;
+}
+
+footer p {
+    margin: 0;
+    opacity: 0.8;
+}
+
+/* Responsividade para Telas Menores */
+@media screen and (max-width: 1200px) {
+    .card:nth-child(n) {
+        grid-column-start: span 6;
+    }
+}
+
+@media screen and (max-width: 800px) {
+    .card:nth-child(n) {
+        grid-column-start: span 12;
+    }
+}

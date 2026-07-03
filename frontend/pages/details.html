@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detalhes do Item</title>
+    <link rel="stylesheet" href="../assets/css/details.css" />
+  </head>
+  <body>
+    <!-- Header padrão -->
+    <header>
+      <a href="../index.html" class="nav__logo">
+        <img class="logo" src="../assets/img/logo.svg" alt="logo" />
+      </a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="#">Projects</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+
+      <!-- Search Container Integration -->
+      <div class="search-container">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+
+      <a class="cta" href="contact.html">
+        <button class="btn1">Contact</button>
+      </a>
+    </header>
+
+    <main>
+      <!-- Conteúdo carregado dinamicamente será exibido aqui -->
+      <section id="details" class="details">
+        <!-- Imagem do card com efeito de capa de livro -->
+        <div id="cover" class="cover"></div>
+
+        <!-- Conteúdo de texto ao lado direito da imagem -->
+        <div class="details-content">
+          <h1 id="title">Carregando...</h1>
+          <p id="author"></p>
+          <p
+            id="synopsisTitle"
+            style="display: none; font-weight: bold; font-size: 1.2em"
+          >
+            Resenha da Editora
+          </p>
+          <p id="synopsis" class="synopsis">
+            Sinopse: <span id="synopsisText">Carregando descrição...</span>
+          </p>
+          <button id="toggleButton" class="toggle-button">Mais</button>
+
+          <!-- Nova seção de detalhes -->
+          <section class="book-details">
+            <div class="detail-item">
+              <h3>GÊNERO</h3>
+              <p id="genre"></p>
+            </div>
+            <div class="detail-item">
+              <h3>LANÇADO</h3>
+              <p id="date"></p>
+            </div>
+            <div class="detail-item">
+              <h3>PÁGINAS</h3>
+              <p id="pages"></p>
+            </div>
+            <div class="detail-item">
+              <h3>EDITORA</h3>
+              <p id="publisher"></p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="more-books" class="more-books">
+        <h2 id="more-books-section-title">
+          Mais livros de <span id="author-name"></span>
+        </h2>
+        <div class="book-carousel" id="book-carousel">
+          <!-- Livros serão adicionados dinamicamente aqui -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer padrão -->
+    <footer>
+      <p>Copyright &copy; 2024 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <!--=============== JS ===============-->
+    <script src="/assets/js/details.js" type="module"></script>
+    <script>
+      // Função para manejar a tecla Enter no campo de busca
+      function handleSearchKey(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const searchText = document
+            .getElementById("search-input")
+            .value.trim();
+          if (searchText) {
+            window.location.href = `results.html?search=${encodeURIComponent(
+              searchText
+            )}`;
+          }
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resultados da Busca</title>
+    <link rel="stylesheet" href="../assets/css/results.css" />
+  </head>
+  <body>
+    <!--=============== NAV HEADER ===============-->
+    <header>
+      <a href="../index.html" class="nav__logo">
+        <img class="logo" src="../assets/img/logo.svg" alt="logo" />
+      </a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="#">Projects</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+
+      <!-- Search Container Integration -->
+      <div class="search-container">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+
+      <a class="cta" href="contact.html">
+        <button class="btn1">Contact</button>
+      </a>
+    </header>
+
+    <main>
+      <h1>Resultados da Busca</h1>
+      <p id="loading">Carregando resultados...</p>
+      <div id="results" class="results-container"></div>
+    </main>
+
+    <!-- Footer padrão -->
+    <footer>
+      <p>Copyright &copy; 2024 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <!--=============== JS ===============-->
+    <script type="module" src="/assets/js/results.js"></script>
+    <script>
+      // Função para manejar a tecla Enter no campo de busca
+      function handleSearchKey(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const searchText = document
+            .getElementById("search-input")
+            .value.trim();
+          if (searchText) {
+            window.location.href = `results.html?search=${encodeURIComponent(
+              searchText
+            )}`;
+          }
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,204 @@
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Poppins:wght@500&display=swap');
+
+/* Reset */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: "Poppins", sans-serif;
+}
+
+/* Variáveis de cores */
+:root {
+    scroll-behavior: smooth;
+    --off-white: #fbfbfb;
+    --off-dark: #24252A;
+    --gradient-top: rgba(10, 10, 10, 0);
+    --gradient-middle: rgba(10, 10, 10, 0.7);
+}
+
+/* Configurações de layout principais */
+html, body {
+    height: 100%;
+    background-color: var(--off-white);
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Estilo do main */
+main {
+    flex: 1;
+    padding: 5% 10%;
+    background-color: var(--off-white);
+}
+
+li, a, button {
+    font-family: "Poppins", sans-serif;
+    font-weight: 500;
+    font-size: 16px;
+    color: var(--off-white);
+    text-decoration: none;
+}
+
+/* Header Styling */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 30px 10%;
+    background-color: var(--off-dark);
+}
+
+.logo {
+    cursor: pointer;
+}
+
+.nav__links {
+    list-style: none;
+}
+
+.nav__links li {
+    display: inline-block;
+    padding: 0px 20px;
+}
+
+.nav__links li a {
+    transition: all 0.3s ease 0s;
+}
+
+.nav__links li a:hover {
+    color: #0088A9;
+}
+
+/* Botão Estilizado */
+.btn1 {
+    padding: 9px 25px;
+    background-color: rgba(0, 136, 169, 1);
+    color: #fbfbfb;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.3s ease;
+}
+.btn1::after, .btn1::before {
+    content: "";
+    position: absolute;
+    opacity: 0.3;
+    background: rgba(0, 136, 169, 0.8);
+    border-radius: inherit;
+    width: 100%;
+    height: 100%;
+    left: 0;
+    bottom: 0;
+    z-index: -1;
+    transition: transform 0.3s ease;
+}
+.btn1:hover {
+    transform: translate(-12px, -12px);
+}
+.btn1:hover::after {
+    transform: translate(6px, 6px);
+}
+.btn1:hover::before {
+    transform: translate(12px, 12px);
+}
+
+.search-container {
+    position: relative;
+}
+
+#search-input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.suggestions-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background-color: white;
+    border: 1px solid #ccc;
+    max-height: 200px;
+    overflow-y: auto;
+    border-radius: 5px;
+    display: none; /* Inicialmente oculto */
+}
+
+.suggestion-item {
+    padding: 8px;
+    cursor: pointer;
+}
+
+.suggestion-item:hover {
+    background-color: #f0f0f0;
+}
+
+/* Footer styling */
+footer {
+    background-color: var(--off-dark);
+    color: #fff;
+    text-align: center;
+    padding: 1em 0;
+    margin-top: 20px;
+    font-size: 0.9em;
+}
+
+footer p {
+    margin: 0;
+    opacity: 0.8;
+}
+
+.feed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px;
+}
+
+.book-item h3 {
+    font-size: 0.9em;
+    margin: 5px 0;
+}
+
+.book-item p {
+    font-size: 0.8em;
+    color: #777;
+}
+
+/* ENDPOINT */
+.book-item {
+    width: 140px;
+    border-radius: 5px;
+    padding: 15px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  
+  .book-item:hover {
+    transform: scale(1.05);
+  }
+  
+  .cover {
+    width: 100px;
+    height: 150px;
+    background-size: cover;
+    background-position: center;
+    margin: 0 auto 10px;
+  }
+  
+  h3 {
+    font-size: 1.2em;
+    color: #333;
+    margin: 10px 0 5px;
+  }
+  
+  p {
+    color: #666;
+    font-size: 0.9em;
+  }
+  

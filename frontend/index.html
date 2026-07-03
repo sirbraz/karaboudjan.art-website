@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="description" content="" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Karaboudjan.art</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <!--=============== NAV HEADER ===============-->
+    <header>
+      <img class="logo" src="assets/img/logo.svg" alt="logo" />
+      <nav>
+        <ul class="nav__links">
+          <li><a href="pages/library.html">Library</a></li>
+          <li><a href="#">Projects</a></li>
+          <li><a href="pages/about.html">About</a></li>
+        </ul>
+      </nav>
+
+      <!-- Search Container Integration -->
+      <div class="search-container">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+
+      <a class="cta" href="pages/contact.html">
+        <button class="btn1">Contact</button>
+      </a>
+    </header>
+
+    <!--=============== FEATURE SECTION ===============-->
+    <section class="feature">
+      <img src="assets/img/logo.svg" alt="Icone do app" class="feature__icon" />
+      <h2 class="feature__title">Leia e descubra mais em um só app.</h2>
+      <p class="feature__subtitle">
+        O Karaboudjan é o lugar ideal para encontrar, comprar e se divertir com
+        os e-books que você adora e os que vai adorar. Navegue por coleções
+        selecionadas, receba recomendações personalizadas e compartilhe os
+        livros com até cinco pessoas da família. Sem a necessidade de uma
+        assinatura.
+      </p>
+    </section>
+
+    <!--=============== MAIN CONTENT ===============-->
+    <main>
+      <div class="feed" id="feed">
+        <!-- Os cards serão inseridos dinamicamente pelo JavaScript -->
+      </div>
+    </main>
+
+    <footer>
+      <p>Copyright &copy; 2024 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <!--=============== JS ===============-->
+    <script src="assets/js/index.js" type="module"></script>
+    <script>
+      // Função para manejar a tecla Enter no campo de busca
+      function handleSearchKey(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const searchText = document
+            .getElementById("search-input")
+            .value.trim();
+          if (searchText) {
+            window.location.href = `pages/results.html?search=${encodeURIComponent(
+              searchText
+            )}`;
+          }
+        }
+      }
+    </script>
+  </body>
+</html>
