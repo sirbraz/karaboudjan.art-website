@@ -1,108 +1,49 @@
-@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Poppins:wght@500&display=swap');
+/* ==========================================================================
+   Contact page — scoped form styling only.
+   Layout / header / footer come from style.css (loaded first).
+   ========================================================================== */
 
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: "Poppins", sans-serif;
-}
-
-:root {
-    scroll-behavior: smooth;
-    --off-white: #fbfbfb;
-    --off-dark: #24252A;
-    --whitesmoke: #F9F9F9;
-    --grey: #C4C4C4;
-    --light-grey: #ECECEC;
-    --medium-grey: #A7A7A7;
-    --deep-grey: #343434;
-}
-
-/* Configurações de layout principais */
-html, body {
-    height: 100%;
-    background-color: var(--off-white);
-    overflow-x: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-/* Estilo do main */
-main {
-    flex: 1;
-    padding: 5% 10%;
-    background-color: var(--off-white);
-}
-
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 30px 10%;
-    background-color: var(--off-dark);
-}
-
-.logo {
-    cursor: pointer;
-}
-
-.nav__links {
-    list-style: none;
-}
-
-.nav__links li {
-    display: inline-block;
-    padding: 0px 20px;
-}
-
-.nav__links li a {
-    font-family: "Poppins", sans-serif;
-    font-weight: 500;
-    font-size: 16px;
-    color: var(--off-white);
-    text-decoration: none;
-    transition: all 0.3s ease 0s;
-}
-
-.nav__links li a:hover {
-    color: #0088A9;
-}
-
-/* Centralização e animação do formulário */
-main {
+.contact-shell {
+    padding: 48px 20px 80px;
     display: flex;
     justify-content: center;
-    align-items: center;
-    min-height: calc(100vh - 100px); /* Espaço para o header */
-    padding: 20px;
+    align-items: flex-start;
+    min-height: calc(100vh - 220px);
+    background: linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
 }
 
 .contact {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     width: 100%;
-    max-width: 500px; /* Limita a largura da seção */
-    padding: 40px;
-    background-color: var(--light-grey); /* Fundo do formulário */
-    border-radius: 10px;
-    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1); /* Sombra suave */
-    margin: 20px auto; /* Centraliza a seção no eixo X */
-}
-
-
-@keyframes fadeIn {
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    max-width: 520px;
+    padding: 36px 32px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow:
+        0 30px 60px -40px rgba(0, 30, 45, 0.35),
+        0 1px 0 rgba(255, 255, 255, 0.9) inset;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    position: relative;
+    z-index: 1;
 }
 
 .contact__title {
-    color: var(--deep-grey);
-    font-size: 1.5em;
-    margin-bottom: 20px;
-    text-align: center;
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+    font-size: 1.55rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+    text-align: left;
+}
+
+.contact__subtitle {
+    color: #6b7280;
+    font-size: 0.92rem;
+    margin-bottom: 24px;
+    line-height: 1.5;
 }
 
 .contact__label {
@@ -110,170 +51,164 @@ main {
     flex-direction: column;
     align-items: flex-start;
     width: 100%;
-    margin-bottom: 15px;
-}
-
-.input {
-    width: 100%;
-    background-color: var(--light-grey);
-    border: 2px solid var(--medium-grey); /* Borda visível em todos os estados */
-    border-radius: 5px;
-    outline: none;
-    font-size: 0.9em;
-    padding: 15px 10px;
-    font-weight: 600;
-    color: var(--deep-grey);
-    transition: background-color 0.3s ease, border-color 0.3s ease;
-}
-
-.input:focus {
-    background-color: var(--whitesmoke);
-    border-color: var(--deep-grey); /* Borda destacada ao focar */
+    margin-bottom: 14px;
 }
 
 .contact__label span {
-    font-size: 0.8em;
-    font-weight: 700;
+    font-size: 0.78rem;
+    font-weight: 600;
     text-transform: uppercase;
-    color: var(--medium-grey);
-    margin-bottom: 5px;
-    cursor: text;
-    transition: all 200ms ease;
+    color: #374151;
+    letter-spacing: 0.02em;
+    margin-bottom: 6px;
+}
+
+.contact .input {
+    width: 100%;
+    background: #fff;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 8px;
+    outline: none;
+    font-size: 0.95rem;
+    padding: 12px 14px;
+    color: #24252A;
+    font-family: "Poppins", sans-serif;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.contact .input:focus {
+    border-color: #0088A9;
+    box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.14);
+}
+
+.contact textarea.input {
+    resize: vertical;
+    min-height: 120px;
 }
 
 .contact__label--checkbox {
     width: 100%;
-    margin: 15px 0 30px;
-    font-size: 0.9em;
-    font-weight: 500;
+    margin: 4px 0 22px;
+    font-size: 0.9rem;
+    color: #374151;
     display: flex;
     align-items: center;
-}
-
-textarea.input {
-    width: 100%;
-    background-color: var(--light-grey);
-    border: 2px solid var(--medium-grey); /* Borda visível em todos os estados */
-    border-radius: 5px;
-    outline: none;
-    font-size: 0.9em;
-    padding: 15px 10px;
-    font-weight: 600;
-    color: var(--deep-grey);
-    resize: vertical; /* Permite redimensionar apenas no eixo Y */
-    transition: background-color 0.3s ease, border-color 0.3s ease;
-}
-
-textarea.input:focus {
-    background-color: var(--whitesmoke);
-    border-color: var(--deep-grey); /* Borda destacada ao focar */
+    cursor: pointer;
 }
 
 .input--checkbox {
     appearance: none;
-    width: 20px;
-    height: 20px;
-    background-color: var(--light-grey);
-    margin-right: 8px;
-    border-radius: 3px;
-    border: 2px solid var(--medium-grey);
-    position: relative; /* Necessário para centralizar o ícone */
-    transition: background-color 0.3s ease, border-color 0.3s ease;
+    width: 18px;
+    height: 18px;
+    background-color: #fff;
+    margin-right: 10px;
+    border-radius: 4px;
+    border: 1.5px solid #d1d5db;
+    position: relative;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
 }
 
 .input--checkbox:checked {
-    background-color: rebeccapurple;
-    border-color: rebeccapurple;
+    background-color: #0088A9;
+    border-color: #0088A9;
 }
 
 .input--checkbox:checked:after {
     content: "";
     position: absolute;
-    top: 50%;
+    top: 45%;
     left: 50%;
-    transform: translate(-50%, -50%) rotate(45deg); /* Centraliza e rotaciona */
+    transform: translate(-50%, -50%) rotate(45deg);
     width: 5px;
     height: 10px;
-    border: 3px solid var(--off-white);
-    border-width: 0 3px 3px 0;
+    border: 2.5px solid #fff;
+    border-width: 0 2.5px 2.5px 0;
 }
 
 .contact__button {
     width: 100%;
-    height: 60px;
-    display: flex;
+    height: 48px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: rebeccapurple;
-    color: var(--off-white);
-    border-radius: 20px;
+    gap: 10px;
+    background: #0088A9;
+    color: #fff;
+    border-radius: 999px;
     border: none;
     cursor: pointer;
     font-weight: 600;
-    transition: background-color 0.3s ease;
+    font-size: 0.95rem;
+    font-family: "Poppins", sans-serif;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.contact__button:hover:not(:disabled) {
+    background: #007693;
+    transform: translateY(-1px);
 }
 
 .contact__button svg {
-    fill: var(--off-white); /* Define o ícone como branco */
+    fill: currentColor;
 }
 
 .contact__button:disabled {
-    background-color: var(--grey);
+    background: #d1d5db;
+    color: #6b7280;
     cursor: not-allowed;
+    transform: none;
 }
 
-
-/* Estilo do pop-up de confirmação */
+/* Confirmation popup */
 .confirmation-popup {
     display: none;
     position: fixed;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: white;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-  }
-  
-  .confirmation-popup.active {
+    background: #fff;
+    padding: 28px 32px;
+    border-radius: 12px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    z-index: 200;
+    max-width: 90%;
+}
+
+.confirmation-popup.active {
     display: block;
-  }
-  
-  .confirmation-content {
+}
+
+.confirmation-content {
     text-align: center;
-  }
-  
-  .confirmation-content button {
-    margin-top: 10px;
-  }
-  
+}
+
+.confirmation-content p {
+    color: #24252A;
+    font-size: 0.95rem;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
 
 .confirmation-content button {
-    padding: 10px 20px;
-    background-color: rebeccapurple;
-    color: var(--off-white);
+    padding: 10px 24px;
+    background: #0088A9;
+    color: #fff;
     border: none;
-    border-radius: 5px;
+    border-radius: 999px;
     cursor: pointer;
-    font-size: 1em;
-    transition: background-color 0.3s ease;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: "Poppins", sans-serif;
+    transition: background-color 0.15s ease;
 }
 
 .confirmation-content button:hover {
-    background-color: #5a2d8a;
+    background: #007693;
 }
 
-footer {
-    background-color: var(--off-dark);
-    color: #fff;
-    text-align: center;
-    padding: 1em 0;
-    margin-top: 20px;
-    font-size: 0.9em;
-}
-
-footer p {
-    margin: 0;
-    opacity: 0.8;
+@media (max-width: 500px) {
+    .contact { padding: 28px 22px; }
+    .contact__title { font-size: 1.35rem; }
 }
