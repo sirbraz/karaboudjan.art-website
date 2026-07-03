@@ -1,0 +1,179 @@
+"""
+Reading Lists — Phase C.
+
+Firestore layout (flat, cheap to query):
+
+    reading_lists/{uid}_{book_id} = {
+        uid:       str,
+        book_id:   str,
+        list:      "read" | "reading" | "dropped" | "want",
+        added_at:  ISO8601 str,
+    }
+
+Rules:
+  - A book can be in exactly ONE list per user (adding to a new list moves it).
+  - `list_visibility[<list>]` on Users/{uid} controls whether *others* can see
+    the list. Owners always see their own lists.
+
+Endpoints (all under /api, mounted via auth_firebase.auth_router):
+  GET    /lists/me                          -> {read:[], reading:[], dropped:[], want:[]}
+  POST   /lists/{list_type}                 -> body {book_id}   (add/move)
+  DELETE /lists/{list_type}/{book_id}       -> remove from a list
+  GET    /users/{username}/lists            -> visible lists only
+  GET    /books/{book_id}/status            -> caller's current list for this book
+"""
+from __future__ import annotations
+import logging
+from datetime import datetime, timezone
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from auth_firebase import (
+    require_firebase_user, fs, USERS_COL, USERNAMES_COL,
+    normalize_username, is_valid_username,
+)
+from firebase_admin import firestore
+
+logger = logging.getLogger(__name__)
+
+LISTS_COL = "reading_lists"
+VALID_LISTS = {"read", "reading", "dropped", "want"}
+
+
+def _doc_id(uid: str, book_id: str) -> str:
+    return f"{uid}_{book_id}"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class AddToListIn(BaseModel):
+    book_id: str = Field(min_length=1, max_length=128)
+
+
+lists_router = APIRouter()
+
+
+def _empty_lists() -> dict:
+    return {k: [] for k in ("read", "reading", "dropped", "want")}
+
+
+def _fetch_user_lists(uid: str) -> dict:
+    """Return {list_type: [book_id, ...]} for a user."""
+    out = _empty_lists()
+    q = fs.collection(LISTS_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    )
+    for snap in q.stream():
+        d = snap.to_dict()
+        lt = d.get("list")
+        if lt in VALID_LISTS:
+            out[lt].append({
+                "book_id": d.get("book_id"),
+                "added_at": d.get("added_at"),
+            })
+    for lt in out:
+        out[lt].sort(key=lambda b: b.get("added_at") or "", reverse=True)
+    return out
+
+
+@lists_router.get("/lists/me")
+async def get_my_lists(user: dict = Depends(require_firebase_user)):
+    return _fetch_user_lists(user["uid"])
+
+
+@lists_router.post("/lists/{list_type}")
+async def add_to_list(
+    list_type: str,
+    body: AddToListIn,
+    user: dict = Depends(require_firebase_user),
+):
+    if list_type not in VALID_LISTS:
+        raise HTTPException(status_code=400, detail="invalid_list_type")
+    uid = user["uid"]
+    ref = fs.collection(LISTS_COL).document(_doc_id(uid, body.book_id))
+    ref.set({
+        "uid": uid,
+        "book_id": body.book_id,
+        "list": list_type,
+        "added_at": _now(),
+    })
+    return {"ok": True, "list": list_type, "book_id": body.book_id}
+
+
+@lists_router.delete("/lists/{list_type}/{book_id}")
+async def remove_from_list(
+    list_type: str,
+    book_id: str,
+    user: dict = Depends(require_firebase_user),
+):
+    if list_type not in VALID_LISTS:
+        raise HTTPException(status_code=400, detail="invalid_list_type")
+    uid = user["uid"]
+    ref = fs.collection(LISTS_COL).document(_doc_id(uid, book_id))
+    snap = ref.get()
+    if not snap.exists:
+        return {"ok": True, "removed": False}
+    d = snap.to_dict()
+    if d.get("list") != list_type:
+        # already in a different list; nothing to remove from this one
+        return {"ok": True, "removed": False}
+    ref.delete()
+    return {"ok": True, "removed": True}
+
+
+@lists_router.get("/books/{book_id}/status")
+async def book_status(
+    book_id: str,
+    user: dict = Depends(require_firebase_user),
+):
+    """Return which list this book is in for the caller (or null)."""
+    ref = fs.collection(LISTS_COL).document(_doc_id(user["uid"], book_id))
+    snap = ref.get()
+    if not snap.exists:
+        return {"list": None}
+    return {"list": snap.get("list")}
+
+
+@lists_router.get("/users/{username}/lists")
+async def public_user_lists(username: str, viewer: Optional[str] = Query(None)):
+    """Return visible lists for a user. Owner viewers get everything, others
+    respect `Users/{uid}.list_visibility`."""
+    if not is_valid_username(username)[0]:
+        raise HTTPException(status_code=400, detail="invalid_username")
+    key = normalize_username(username)
+
+    uid = None
+    r_snap = fs.collection(USERNAMES_COL).document(key).get()
+    if r_snap.exists:
+        uid = r_snap.get("uid")
+    if uid is None:
+        q = fs.collection(USERS_COL).where(
+            filter=firestore.FieldFilter("username", "==", key)
+        ).limit(1)
+        for snap in q.stream():
+            uid = snap.id
+            break
+    if uid is None:
+        raise HTTPException(status_code=404, detail="not_found")
+
+    user_snap = fs.collection(USERS_COL).document(uid).get()
+    if not user_snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+
+    visibility = user_snap.to_dict().get("list_visibility") or {}
+    is_owner = (viewer == uid) if viewer else False
+
+    all_lists = _fetch_user_lists(uid)
+    result = {}
+    for lt in VALID_LISTS:
+        if is_owner or visibility.get(lt):
+            result[lt] = all_lists[lt]
+        else:
+            result[lt] = None       # explicit "private"
+    return {"uid": uid, "lists": result}
+
+
+__all__ = ["lists_router"]

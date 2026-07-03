@@ -386,47 +386,6 @@ async def search_users(
             "verified": _is_verified(d.get("verified")),
         })
     return {"results": out}
-
-
-@auth_router.get("/users/{username}")
-async def get_user_profile(username: str):
-    if not is_valid_username(username)[0]:
-        raise HTTPException(status_code=400, detail="invalid_username")
-    key = normalize_username(username)
-
-    # 1) Check reservation table (fast path)
-    uid: Optional[str] = None
-    reservation = fs.collection(USERNAMES_COL).document(key).get()
-    if reservation.exists:
-        uid = reservation.get("uid")
-
-    # 2) Fallback: find by username field (for accounts created by the mobile
-    #    app which never went through our reservation flow)
-    if uid is None:
-        q = (
-            fs.collection(USERS_COL)
-            .where(filter=firestore.FieldFilter("username", "==", key))
-            .limit(1)
-        )
-        for snap in q.stream():
-            uid = snap.id
-            break
-
-    if uid is None:
-        raise HTTPException(status_code=404, detail="not_found")
-
-    user_snap = fs.collection(USERS_COL).document(uid).get()
-    if not user_snap.exists:
-        raise HTTPException(status_code=404, detail="not_found")
-    return _serialize_user(uid, user_snap.to_dict(), include_email=False)
-
-
-# ---------------------------------------------------------------------------
-# Admin endpoints — only callable by users with Users/{uid}.admin == "true"
-# ---------------------------------------------------------------------------
-CURATOR_AREAS_ALLOWED = {"books", "films", "series"}
-
-
 async def require_admin(user: dict = Depends(require_firebase_user)) -> dict:
     snap = fs.collection(USERS_COL).document(user["uid"]).get()
     if not snap.exists or not _is_verified(snap.to_dict().get("admin")):

@@ -89,7 +89,36 @@ FIREBASE_PROJECT_ID=blog-212cc
 FRONTEND_URL=https://karaboudjan.art
 ```
 
-### Fase B.2 (patch) — Nav consistente, admin/curator, Gallery, busca global
+### Fase C — Reading lists (JÁ LI / LENDO / PAREI / QUERO LER) + Bug fixes headers
+**Bug fixes**:
+- Logo agora usa `logo.svg` (não existia `logo.png`) em todos os headers: login, register, forgot, verify, gallery, profile, settings, admin, office.
+- Links "Gallery" nos headers de todas as páginas apontam corretamente para `pages/gallery.html` (estavam `href="#"` em várias).
+- Placeholder da barra de busca padronizado como **"Buscar livros, filmes, séries, pessoas..."** em home/details/results/profile; **"Buscar livros..."** somente na Library.
+
+**Search bar global** (`assets/js/search-lib.js`):
+- Auto-mounta em qualquer página com `#search-input` + `#suggestions`.
+- Consulta livros (Firestore) + usuários (`/api/users/search`) em paralelo.
+- Adicionado ao header de `profile.html` (visível em desktop, colapsando abaixo do nav em mobile via media queries em `style.css`).
+- Fecha suggestions quando clica fora + ESC no input.
+
+**Header responsivo** (`style.css`):
+- `< 900 px`: nav vai para segunda linha (`order: 3`), search cresce livre.
+- `< 500 px`: search vai para própria linha em largura total; logo diminui.
+
+**Reading Lists — backend** (`backend/reading_lists.py`):
+- Coleção Firestore `reading_lists/{uid}_{book_id}` flat com `{uid, book_id, list, added_at}`.
+- Um livro só pode estar em UMA lista por usuário — adicionar em outra move.
+- Endpoints:
+  - `GET  /api/lists/me` — dono vê tudo (com `Authorization: Bearer`).
+  - `POST /api/lists/{list_type}` body `{book_id}` — adiciona/move.
+  - `DELETE /api/lists/{list_type}/{book_id}` — remove daquela lista específica.
+  - `GET  /api/books/{book_id}/status` — descobre em qual lista o livro está para o caller.
+  - `GET  /api/users/{username}/lists?viewer=<uid>` — respeita `list_visibility`. Owner (viewer==uid) vê tudo; outros veem `null` nas listas privadas.
+
+**Reading Lists — frontend**:
+- `assets/js/reading-lists.js`: 4 botões (Já li / Lendo / Quero ler / Parei de ler) montados em `#reading-lists-mount` na details page. Clique único adiciona/move; clique repetido remove. Se não logado, mostra CTA "Entre para salvar em suas listas".
+- `profile.js` reescrito para carregar `/users/{username}/lists`, renderizar tabs por lista com counts, e grid de capas de livros (2:3, hover lift). Listas privadas mostram badge "Esta lista está privada"; se tudo privado, o "empty state" atual é preservado.
+- Estilos em `auth.css` — `.rl-btn`, `.profile-lists-tab`, `.profile-books`, `.profile-list-private`.
 - **Correção do erro "Email not verified"** no toggle de visibilidade: `PATCH /users/me` deixou de exigir email verificado. Usuários podem configurar perfil/privacidade mesmo antes de clicar no link. `verify.js` também força `getIdToken(true)` após verificação.
 - **Logo em todos os headers**: profile.html, settings.html, admin.html, office.html, gallery.html agora abrem com o logo Karaboudjan à esquerda linkando para `/`.
 - **Contact removido dos headers** — botão só aparece na página About (fluxo do site: Library / Gallery / About).
