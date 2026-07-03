@@ -55,12 +55,18 @@ IMG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 IMG_MAX_BYTES = 10 * 1024 * 1024   # 10 MB
 IMG_FETCH_TIMEOUT = 15.0
 
-# Rate limit — sliding window per client IP
-IMG_RATE_LIMIT = int(os.environ.get("IMG_RATE_LIMIT", "60"))   # requests
-IMG_RATE_WINDOW = int(os.environ.get("IMG_RATE_WINDOW", "60"))  # seconds
+# Rate limit — sliding window per client IP. Generous enough for browsing a
+# page with 30-50 covers back-to-back, but still protects against abuse.
+IMG_RATE_LIMIT = int(os.environ.get("IMG_RATE_LIMIT", "300"))    # requests
+IMG_RATE_WINDOW = int(os.environ.get("IMG_RATE_WINDOW", "60"))    # seconds
 
-# Negative cache — how long to remember upstream errors so we don't hammer them
-IMG_NEG_CACHE_TTL = int(os.environ.get("IMG_NEG_CACHE_TTL", "300"))  # seconds
+# Negative cache — how long to remember upstream errors. Short so transient
+# hiccups don't make covers "stuck" broken for the user.
+IMG_NEG_CACHE_TTL = int(os.environ.get("IMG_NEG_CACHE_TTL", "30"))  # seconds
+
+# Only negative-cache these upstream statuses (permanent-looking). Everything
+# else (429, 5xx, network errors) is transient — retry on next request.
+_NEG_CACHE_STATUSES = {404, 410, 415, 451}
 
 # Mongo persistence flush interval for stats
 IMG_STATS_FLUSH_INTERVAL = int(os.environ.get("IMG_STATS_FLUSH_INTERVAL", "30"))
@@ -175,6 +181,11 @@ def _negative_cache_get(key: str) -> Optional[tuple[int, str]]:
 
 def _negative_cache_set(key: str, status: int, detail: str) -> None:
     if IMG_NEG_CACHE_TTL <= 0:
+        return
+    # Only cache permanent-looking errors. Transient (5xx, 429, timeouts)
+    # should be retried on the next request so brief upstream hiccups don't
+    # freeze covers for the whole TTL window.
+    if status not in _NEG_CACHE_STATUSES:
         return
     _neg_cache[key] = (time.monotonic() + IMG_NEG_CACHE_TTL, status, detail)
     # bound memory: drop expired opportunistically

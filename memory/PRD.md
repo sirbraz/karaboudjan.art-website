@@ -60,15 +60,15 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 - Dependência `require_verified_user` exige email verificado.
 - Endpoints:
   - `GET  /api/auth/username-available?u=` — validação client+server side.
-  - `POST /api/auth/claim-username`, `POST /api/auth/init-profile` — reserva atômica via Firestore transaction (`usernames/{lower}` + `users/{uid}`).
+  - `POST /api/auth/claim-username`, `POST /api/auth/init-profile` — reserva atômica via Firestore transaction (`usernames/{lower}` + `Users/{uid}`).
   - `GET  /api/users/me` — perfil do usuário logado.
-  - `PATCH /api/users/me` — atualiza `display_name`, `bio`, `list_visibility` (merge parcial).
-  - `GET  /api/users/search?q=` — prefix-search em `username_lower` (range query Firestore).
+  - `PATCH /api/users/me` — atualiza `name`, `userbio`, `image`, `cover`, `list_visibility` (merge parcial).
+  - `GET  /api/users/search?q=` — prefix-search em `username`.
   - `GET  /api/users/{username}` — perfil público (respeita `list_visibility`).
 - Regras de username: 3–20 chars; `[A-Za-z0-9._]`; sem começar/terminar em `.`/`_`; sem `..`, `__`, `._`, `_.`; blocklist reservada (~30 nomes).
 
 **Frontend**:
-- `assets/js/auth-lib.js`: init Firebase Web SDK 9.6.1, helpers `getIdToken`, `apiFetch` (Bearer automático), `onAuthReady`, `signOut`, `validateUsername`, `mountAuthNav` (avatar/dropdown quando logado; "Entrar / Criar conta" quando não).
+- `assets/js/auth-lib.js`: init Firebase Web SDK 9.6.1, helpers `getIdToken`, `apiFetch` (Bearer automático), `onAuthReady`, `signOut`, `validateUsername`, `mountAuthNav` (avatar/dropdown quando logado; "Entrar / Criar conta" quando não), `VERIFIED_SVG` para selo de curadoria.
 - Páginas HTML: `pages/{login,register,forgot,verify,settings,profile}.html`.
 - Scripts JS: `assets/js/{login,register,forgot,verify,settings,profile}.js`.
 - Fluxo de signup: valida username em tempo real → cria auth user → `sendEmailVerification` com `actionCodeSettings` → chama `POST /auth/init-profile` (idempotente) → redireciona home com `?verify=sent`.
@@ -76,11 +76,11 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 - Troca de email em Settings: `verifyBeforeUpdateEmail` → link cai em verify.html com `mode=verifyAndChangeEmail`.
 - Reenviar verificação: `sendEmailVerification` (botão em settings + auto no login se não-verificado).
 - Nav com avatar/dropdown injetado via `data-auth-nav` em todas as páginas (index, library, details, results, about, contact, settings, profile).
-- `assets/css/auth.css`: design system para cards de auth, toggles de privacidade, dropdown do usuário, perfil.
+- `assets/css/auth.css`: design system para cards de auth, toggles de privacidade, dropdown do usuário, perfil, badge de verificação.
 
-**Firestore collections novas**:
-- `users/{uid}` — `{ username, username_lower, email, display_name, bio, photo_url, list_visibility, follower_count, following_count, created_at, updated_at }`.
-- `usernames/{username_lower}` — `{ uid, created_at }` (uniqueness enforcement via transaction).
+**Firestore collections**:
+- `Users/{uid}` (capital U, **coleção pré-existente compartilhada com o app mobile**) — campos: `uid`, `username`, `name`, `email`, `image`, `cover`, `userbio`, `verified` (string), `list_visibility` (adicionado por nós), `follower_count`, `following_count`, `created_at`, `updated_at`.
+- `usernames/{username_lower}` — `{ uid, created_at }` para uniqueness enforcement via transaction. Não substitui `Users`; é só reserva atômica.
 
 **Environment novas**:
 ```
@@ -89,14 +89,19 @@ FIREBASE_PROJECT_ID=blog-212cc
 FRONTEND_URL=https://karaboudjan.art
 ```
 
-**Validado end-to-end**:
-- Signup → user criado no Firebase Auth + `users/{uid}` + `usernames/{lower}` no Firestore.
-- `POST /auth/init-profile` idempotente → repetir chamada não duplica.
-- `PATCH /users/me` atualiza bio/display_name/list_visibility (merge parcial).
-- `GET /users/{username}` público sem token.
-- `GET /users/search?q=leitor` → retorna prefix matches.
-- Endpoints protegidos → 401 sem token / 401 com token inválido.
-- UI: nav troca dinamicamente para avatar quando logado; dropdown com "Meu perfil / Configurações / Sair".
+### Fase B.1 (patch) — Correção do loop de imagens + integração com coleção `Users` existente
+- **Rate limit aumentado**: `IMG_RATE_LIMIT` 60→**300 req/min por IP** (60 era baixíssimo para páginas com 28+ capas + navegação; causava o "loop" reportado).
+- **Negative cache mais permissivo**: TTL 300→30 s + só cacheia status *permanentes* (404, 410, 415, 451). Erros transitórios (5xx, 429, timeouts) são retentados na próxima requisição — evita "capa presa quebrada por 5 min por causa de pico do upstream".
+- **Migração para coleção `Users`** (capital U, já existente + usada pelo app mobile):
+  - Docs em `Users/{uid}` com campos originais: `uid`, `username`, `name`, `email`, `image`, `cover`, `userbio`, `verified` (string "true"/"false").
+  - Backend converte `verified` string→bool na serialização das APIs.
+  - Uniqueness ainda garantida via `usernames/{username_lower}` (reservation table) + fallback query `Users.where(username==key)` para contas legadas criadas pelo app mobile sem passar pela reservation.
+  - Frontend passou a usar os nomes de campo `name` / `userbio` / `image` em vez de `display_name` / `bio` / `photo_url`.
+- **Selo de verificação por curadoria**:
+  - SVG inline (`VERIFIED_SVG` em `auth-lib.js`) — estrela azul (#0088A9) com check branco.
+  - Renderizado **somente** quando `Users/{uid}.verified == "true"`. Contrário → completamente invisível.
+  - Aparece ao lado do @handle no perfil público (`data-testid="profile-verified-badge"`) e no dropdown do menu de usuário (`data-testid="user-menu-verified"`).
+  - `/api/users/search` retorna `verified: bool` para consumo no listagem futura (Fase D).
 
 ## Validação end-to-end (todos ✅)
 - `picsum.photos` → 200 MISS na 1ª, HIT na 2ª chamada.

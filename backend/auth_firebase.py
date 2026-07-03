@@ -1,20 +1,32 @@
 """
 Firebase Auth + user profile endpoints for Karaboudjan.art.
 
-Endpoints (all mounted under /api by the parent router):
-  GET  /auth/username-available?u=<username>   -> {available: bool, normalized: str}
-  POST /auth/claim-username                    -> reserves username for the caller's uid
-  POST /auth/init-profile                      -> creates users/{uid} doc after signup (idempotent)
-  GET  /users/me                               -> logged-in profile
-  PATCH /users/me                              -> update display_name, bio, list_visibility
-  GET  /users/{username}                       -> public profile (respects list_visibility)
-  GET  /users/search?q=<partial>&limit=<n>     -> username search (prefix match)
+Uses the pre-existing Firestore collection **Users** (capital U) that is also
+consumed by the mobile app. Field names match the app's schema:
 
-Auth model:
-  Firebase ID token in `Authorization: Bearer <token>`.
-  Verified server-side via firebase_admin.auth.verify_id_token().
-  Client must also have verified their email (except for the /init-profile call
-  which allows unverified users so we can seed the doc immediately after signup).
+    Users/{uid} = {
+        uid:       str,
+        username:  str,
+        name:      str,     # display name shown next to @handle
+        email:     str,
+        image:     str,     # profile photo URL (Firebase Storage)
+        cover:     str,     # (optional) banner image URL
+        userbio:   str,
+        verified:  str,     # "true" -> curated / official badge; anything else -> no badge
+    }
+
+For atomic username uniqueness we still keep a tiny `usernames/{username_lower}`
+reservation collection, since Firestore transactions can only touch known
+document IDs.
+
+Endpoints (mounted under /api by parent router):
+  GET  /auth/username-available?u=<username>
+  POST /auth/init-profile
+  POST /auth/claim-username
+  GET  /users/me
+  PATCH /users/me
+  GET  /users/{username}
+  GET  /users/search?q=&limit=
 """
 from __future__ import annotations
 
@@ -26,7 +38,7 @@ from typing import Optional
 
 import firebase_admin
 from firebase_admin import credentials, firestore, auth as fb_auth
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, field_validator
 from google.cloud.firestore_v1.transaction import Transaction
@@ -40,11 +52,9 @@ _FB_CREDS_PATH = os.environ.get(
     "FIREBASE_ADMIN_CREDENTIALS",
     "/app/backend/secrets/firebase-admin.json",
 )
-
 if not firebase_admin._apps:
     try:
-        _cred = credentials.Certificate(_FB_CREDS_PATH)
-        firebase_admin.initialize_app(_cred)
+        firebase_admin.initialize_app(credentials.Certificate(_FB_CREDS_PATH))
         logger.info("Firebase Admin initialised with %s", _FB_CREDS_PATH)
     except Exception as e:  # pragma: no cover
         logger.exception("Firebase Admin init failed: %s", e)
@@ -52,10 +62,8 @@ if not firebase_admin._apps:
 
 fs = firestore.client()
 
-USERS_COL = "users"
-USERNAMES_COL = "usernames"       # doc_id = username_lower; { uid, created_at }
-FOLLOWERS_COL = "followers"       # (future) doc_id = "{follower_uid}_{followee_uid}"
-READING_LISTS_COL = "reading_lists"  # (future)
+USERS_COL = "Users"          # NB: capital U (existing collection)
+USERNAMES_COL = "usernames"  # doc_id = username_lower; { uid, created_at }
 
 # ---------------------------------------------------------------------------
 # Username validation
@@ -93,6 +101,16 @@ def is_valid_username(u: str) -> tuple[bool, str]:
     return True, "ok"
 
 
+def _is_verified(raw) -> bool:
+    """Firestore stores `verified` as a string ("true" / "" / "false"). Only
+    the exact string "true" counts as an authenticated / curated account."""
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, str):
+        return raw.strip().lower() == "true"
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Pydantic models
 # ---------------------------------------------------------------------------
@@ -102,12 +120,14 @@ class ClaimUsernameIn(BaseModel):
 
 class InitProfileIn(BaseModel):
     username: str = Field(min_length=3, max_length=20)
-    display_name: Optional[str] = Field(default=None, max_length=60)
+    name: Optional[str] = Field(default=None, max_length=60)
 
 
 class ProfileUpdateIn(BaseModel):
-    display_name: Optional[str] = Field(default=None, max_length=60)
-    bio: Optional[str] = Field(default=None, max_length=280)
+    name: Optional[str] = Field(default=None, max_length=60)
+    userbio: Optional[str] = Field(default=None, max_length=280)
+    image: Optional[str] = Field(default=None, max_length=2048)
+    cover: Optional[str] = Field(default=None, max_length=2048)
     list_visibility: Optional[dict] = None   # {"read": bool, "reading": bool, "dropped": bool, "want": bool}
 
     @field_validator("list_visibility")
@@ -149,16 +169,14 @@ async def require_firebase_user(
     return decoded
 
 
-async def require_verified_user(
-    user: dict = Depends(require_firebase_user),
-) -> dict:
+async def require_verified_user(user: dict = Depends(require_firebase_user)) -> dict:
     if not user.get("email_verified"):
         raise HTTPException(status_code=403, detail="Email not verified")
     return user
 
 
 # ---------------------------------------------------------------------------
-# Firestore helpers
+# Helpers
 # ---------------------------------------------------------------------------
 def _default_visibility() -> dict:
     return {"read": False, "reading": False, "dropped": False, "want": False}
@@ -172,15 +190,16 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
     return {
         "uid": uid,
         "username": doc.get("username"),
-        "display_name": doc.get("display_name") or doc.get("username"),
-        "bio": doc.get("bio", ""),
-        "photo_url": doc.get("photo_url"),
-        "list_visibility": doc.get("list_visibility", _default_visibility()),
+        "name": doc.get("name") or doc.get("username"),
+        "userbio": doc.get("userbio", ""),
+        "image": doc.get("image"),
+        "cover": doc.get("cover"),
+        "verified": _is_verified(doc.get("verified")),
+        "list_visibility": doc.get("list_visibility") or _default_visibility(),
         "follower_count": doc.get("follower_count", 0),
         "following_count": doc.get("following_count", 0),
         "created_at": doc.get("created_at"),
-        **({"email": doc.get("email"), "email_verified": doc.get("email_verified", False)}
-           if include_email else {}),
+        **({"email": doc.get("email")} if include_email else {}),
     }
 
 
@@ -190,21 +209,37 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
 auth_router = APIRouter()
 
 
+def _username_taken_by_other(key: str, uid: str) -> bool:
+    """Fast pre-check: is `key` already used by another user? Looks at both the
+    reservation table AND the Users collection (in case existing docs were
+    created outside this codepath — mobile app etc.)."""
+    reservation = fs.collection(USERNAMES_COL).document(key).get()
+    if reservation.exists and reservation.get("uid") != uid:
+        return True
+    q = (
+        fs.collection(USERS_COL)
+        .where(filter=firestore.FieldFilter("username", "==", key))
+        .limit(1)
+    )
+    for snap in q.stream():
+        if snap.id != uid:
+            return True
+    return False
+
+
 @auth_router.get("/auth/username-available")
 async def username_available(u: str = Query(..., min_length=1, max_length=32)):
     ok, reason = is_valid_username(u)
     if not ok:
         return {"available": False, "reason": reason, "normalized": normalize_username(u)}
     key = normalize_username(u)
-    snap = fs.collection(USERNAMES_COL).document(key).get()
-    return {
-        "available": not snap.exists,
-        "reason": "ok" if not snap.exists else "taken",
-        "normalized": key,
-    }
+    if _username_taken_by_other(key, uid="__none__"):
+        return {"available": False, "reason": "taken", "normalized": key}
+    return {"available": True, "reason": "ok", "normalized": key}
 
 
-def _claim_username_txn(username_lower: str, uid: str, email: str, display_name: Optional[str]):
+def _claim_username_txn(username_lower: str, uid: str, email: str,
+                        name_hint: Optional[str]):
     @firestore.transactional
     def _tx(transaction: Transaction):
         uname_ref = fs.collection(USERNAMES_COL).document(username_lower)
@@ -215,25 +250,34 @@ def _claim_username_txn(username_lower: str, uid: str, email: str, display_name:
             raise HTTPException(status_code=409, detail="username_taken")
 
         user_snap = user_ref.get(transaction=transaction)
-        if user_snap.exists and user_snap.get("username") and user_snap.get("username_lower") != username_lower:
-            # user already has a username → cannot claim a different one this way
+        existing = user_snap.to_dict() if user_snap.exists else {}
+
+        # If the user doc already has a DIFFERENT username, refuse — usernames
+        # are meant to be permanent (per user's spec).
+        current_username = (existing.get("username") or "").strip()
+        if current_username and current_username.lower() != username_lower:
             raise HTTPException(status_code=409, detail="user_already_has_username")
 
-        payload = {
-            "username": username_lower,        # keep display as lowercase-normalized
-            "username_lower": username_lower,
-            "email": email,
-            "display_name": display_name or username_lower,
-            "list_visibility": user_snap.get("list_visibility") if user_snap.exists and user_snap.get("list_visibility") else _default_visibility(),
-            "follower_count": user_snap.get("follower_count") if user_snap.exists and user_snap.get("follower_count") else 0,
-            "following_count": user_snap.get("following_count") if user_snap.exists and user_snap.get("following_count") else 0,
-            "updated_at": _now_iso(),
-        }
-        if not user_snap.exists:
+        payload = dict(existing)  # preserve everything already there
+        payload["uid"] = uid
+        payload["username"] = username_lower       # canonical storage: lowercase
+        payload["email"] = email or existing.get("email", "")
+        if name_hint and not existing.get("name"):
+            payload["name"] = name_hint
+        if "userbio" not in payload:
+            payload["userbio"] = existing.get("userbio", "")
+        if "image" not in payload:
+            payload["image"] = existing.get("image", "")
+        if "verified" not in payload:
+            payload["verified"] = existing.get("verified", "false")
+        if "list_visibility" not in payload or not isinstance(payload.get("list_visibility"), dict):
+            payload["list_visibility"] = _default_visibility()
+        if not existing.get("created_at"):
             payload["created_at"] = _now_iso()
+        payload["updated_at"] = _now_iso()
 
         transaction.set(uname_ref, {"uid": uid, "created_at": _now_iso()})
-        transaction.set(user_ref, payload, merge=True)
+        transaction.set(user_ref, payload)   # full write; we merged above
         return payload
 
     return _tx(fs.transaction())
@@ -246,19 +290,19 @@ async def claim_username(body: ClaimUsernameIn, user: dict = Depends(require_fir
         raise HTTPException(status_code=400, detail=f"invalid_username:{reason}")
     key = normalize_username(body.username)
     payload = _claim_username_txn(key, user["uid"], user.get("email", ""), None)
-    return {"ok": True, "username": key, "profile": payload}
+    return {"ok": True, "username": key, "profile": _serialize_user(user["uid"], payload)}
 
 
 @auth_router.post("/auth/init-profile")
 async def init_profile(body: InitProfileIn, user: dict = Depends(require_firebase_user)):
     """Called by the client immediately after createUserWithEmailAndPassword.
-    Idempotent: safe to call multiple times."""
+    Idempotent."""
     ok, reason = is_valid_username(body.username)
     if not ok:
         raise HTTPException(status_code=400, detail=f"invalid_username:{reason}")
     key = normalize_username(body.username)
-    payload = _claim_username_txn(key, user["uid"], user.get("email", ""), body.display_name)
-    return {"ok": True, "username": key, "profile": payload}
+    payload = _claim_username_txn(key, user["uid"], user.get("email", ""), body.name)
+    return {"ok": True, "username": key, "profile": _serialize_user(user["uid"], payload)}
 
 
 @auth_router.get("/users/me")
@@ -273,30 +317,29 @@ async def get_me(user: dict = Depends(require_firebase_user)):
             "username": None,
             "needs_setup": True,
         }
-    doc = snap.to_dict()
     return {
-        **_serialize_user(uid, doc, include_email=True),
+        **_serialize_user(uid, snap.to_dict(), include_email=True),
         "email_verified": user.get("email_verified", False),
         "needs_setup": False,
     }
 
 
 @auth_router.patch("/users/me")
-async def update_me(
-    body: ProfileUpdateIn,
-    user: dict = Depends(require_verified_user),
-):
+async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_verified_user)):
     uid = user["uid"]
     updates: dict = {"updated_at": _now_iso()}
-    if body.display_name is not None:
-        updates["display_name"] = body.display_name.strip() or None
-    if body.bio is not None:
-        updates["bio"] = body.bio.strip()
+    if body.name is not None:
+        updates["name"] = body.name.strip() or ""
+    if body.userbio is not None:
+        updates["userbio"] = body.userbio.strip()
+    if body.image is not None:
+        updates["image"] = body.image.strip()
+    if body.cover is not None:
+        updates["cover"] = body.cover.strip()
     if body.list_visibility is not None:
-        # merge with existing visibility instead of overwriting keys not sent
-        current_snap = fs.collection(USERS_COL).document(uid).get()
+        current = fs.collection(USERS_COL).document(uid).get()
         current_vis = (
-            current_snap.get("list_visibility") if current_snap.exists and current_snap.get("list_visibility")
+            current.get("list_visibility") if current.exists and isinstance(current.get("list_visibility"), dict)
             else _default_visibility()
         )
         current_vis.update(body.list_visibility)
@@ -311,16 +354,18 @@ async def search_users(
     q: str = Query(..., min_length=1, max_length=32),
     limit: int = Query(10, ge=1, le=25),
 ):
-    """Prefix search on username_lower. Uses Firestore range query on `username_lower`
-    field. Fast and free-tier friendly for small prefixes."""
+    """Prefix search on username. Existing Users have usernames stored in mixed
+    case; we do a case-insensitive prefix match by ranging on username."""
     key = normalize_username(q)
     if not key:
         return {"results": []}
     end = key + "\uf8ff"
+    # Ranged prefix search — Firestore requires an index; a single-field index
+    # on `username` (asc) already exists implicitly.
     query_ = (
         fs.collection(USERS_COL)
-        .where("username_lower", ">=", key)
-        .where("username_lower", "<=", end)
+        .where(filter=firestore.FieldFilter("username", ">=", key))
+        .where(filter=firestore.FieldFilter("username", "<=", end))
         .limit(limit)
     )
     out = []
@@ -329,21 +374,40 @@ async def search_users(
         out.append({
             "uid": snap.id,
             "username": d.get("username"),
-            "display_name": d.get("display_name") or d.get("username"),
-            "photo_url": d.get("photo_url"),
+            "name": d.get("name") or d.get("username"),
+            "image": d.get("image"),
+            "verified": _is_verified(d.get("verified")),
         })
     return {"results": out}
 
 
 @auth_router.get("/users/{username}")
 async def get_user_profile(username: str):
-    key = normalize_username(username)
     if not is_valid_username(username)[0]:
         raise HTTPException(status_code=400, detail="invalid_username")
-    uname_snap = fs.collection(USERNAMES_COL).document(key).get()
-    if not uname_snap.exists:
+    key = normalize_username(username)
+
+    # 1) Check reservation table (fast path)
+    uid: Optional[str] = None
+    reservation = fs.collection(USERNAMES_COL).document(key).get()
+    if reservation.exists:
+        uid = reservation.get("uid")
+
+    # 2) Fallback: find by username field (for accounts created by the mobile
+    #    app which never went through our reservation flow)
+    if uid is None:
+        q = (
+            fs.collection(USERS_COL)
+            .where(filter=firestore.FieldFilter("username", "==", key))
+            .limit(1)
+        )
+        for snap in q.stream():
+            uid = snap.id
+            break
+
+    if uid is None:
         raise HTTPException(status_code=404, detail="not_found")
-    uid = uname_snap.get("uid")
+
     user_snap = fs.collection(USERS_COL).document(uid).get()
     if not user_snap.exists:
         raise HTTPException(status_code=404, detail="not_found")

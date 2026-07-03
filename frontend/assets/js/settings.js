@@ -53,8 +53,8 @@ async function init() {
   }
 
   document.getElementById("username-readonly").value = me.username || "";
-  document.getElementById("display-name").value = me.display_name || "";
-  document.getElementById("bio").value = me.bio || "";
+  document.getElementById("display-name").value = me.name || "";
+  document.getElementById("bio").value = me.userbio || "";
   document.getElementById("email-current").value = me.email || auth.currentUser.email || "";
 
   const emailVerified = !!auth.currentUser.emailVerified;
@@ -77,12 +77,12 @@ document.getElementById("save-profile-btn").addEventListener("click", async (e) 
   e.preventDefault();
   const btn = e.currentTarget;
   btn.disabled = true; btn.textContent = "Salvando…";
-  const display_name = document.getElementById("display-name").value.trim();
-  const bio = document.getElementById("bio").value.trim();
+  const name = document.getElementById("display-name").value.trim();
+  const userbio = document.getElementById("bio").value.trim();
   try {
     const r = await apiFetch("/users/me", {
       method: "PATCH",
-      body: JSON.stringify({ display_name, bio }),
+      body: JSON.stringify({ name, userbio }),
     });
     if (!r.ok) throw new Error(await r.text());
     say("Perfil atualizado ✓");

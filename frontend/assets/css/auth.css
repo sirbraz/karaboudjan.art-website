@@ -512,6 +512,9 @@
   color: #6b7280;
   font-size: 0.95rem;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .profile-info .profile-bio {
@@ -519,6 +522,26 @@
   font-size: 0.92rem;
   line-height: 1.5;
   max-width: 500px;
+  white-space: pre-wrap;
+}
+
+/* --- Verified badge ------------------------------------------------------ */
+
+.verified-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.verified-badge svg { display: block; }
+
+.verified-badge--inline svg { width: 14px; height: 14px; }
+.verified-badge--profile svg { width: 20px; height: 20px; }
+.verified-badge--search svg { width: 12px; height: 12px; }
+
+.user-menu__handle .verified-badge svg {
+  vertical-align: -2px;
 }
 
 .profile-empty {
