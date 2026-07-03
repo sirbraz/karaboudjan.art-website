@@ -8,6 +8,7 @@
     <title>Karaboudjan.art</title>
     <link rel="stylesheet" href="assets/css/style.css" />
     <link rel="stylesheet" href="assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="assets/css/auth.css" />
   </head>
   <body>
     <!--=============== NAV HEADER ===============-->
@@ -36,6 +37,7 @@
       <a class="cta" href="pages/contact.html">
         <button class="btn1">Contact</button>
       </a>
+      <div class="nav-auth-area" data-auth-nav></div>
     </header>
 
     <!--=============== FEATURE SECTION ===============-->
@@ -65,6 +67,10 @@
     <!--=============== JS ===============-->
     <script src="assets/js/index.js" type="module"></script>
     <script src="assets/js/stats-badge.js" type="module"></script>
+    <script type="module">
+      import { mountAuthNav } from "./assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
     <script>
       // Função para manejar a tecla Enter no campo de busca
       function handleSearchKey(event) {

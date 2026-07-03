@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verificar — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo"><img src="../assets/img/logo.png" alt="" width="42" /></a>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="auth-shell">
+      <section class="auth-card">
+        <h1 id="verify-title">Verificando…</h1>
+        <p class="auth-subtitle" id="verify-subtitle">
+          Estamos processando o link. Um instante…
+        </p>
+
+        <div class="auth-error" id="err" data-testid="verify-error"></div>
+        <div class="auth-info" id="info" data-testid="verify-info" hidden></div>
+
+        <form id="reset-form" hidden novalidate>
+          <div class="auth-field">
+            <label for="new-password">Nova senha</label>
+            <input id="new-password" name="new-password" type="password" required
+                   autocomplete="new-password" minlength="8"
+                   data-testid="verify-newpwd-input" />
+            <span class="field-hint">Mínimo 8 caracteres.</span>
+          </div>
+          <div class="auth-field">
+            <label for="new-password-2">Confirmar nova senha</label>
+            <input id="new-password-2" name="new-password-2" type="password" required
+                   autocomplete="new-password" minlength="8"
+                   data-testid="verify-newpwd2-input" />
+          </div>
+          <button type="submit" class="auth-submit" data-testid="verify-reset-submit">
+            Salvar nova senha
+          </button>
+        </form>
+
+        <p class="auth-footer" id="verify-footer" hidden>
+          <a href="/" data-testid="verify-back-home">Voltar para o início</a>
+        </p>
+      </section>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan.art</p></footer>
+
+    <script type="module" src="../assets/js/verify.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+  </body>
+</html>

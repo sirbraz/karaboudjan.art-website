@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Criar conta — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início">
+        <img src="../assets/img/logo.png" alt="" width="42" />
+      </a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="../pages/about.html">Projects</a></li>
+          <li><a href="../pages/about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="auth-shell">
+      <section class="auth-card">
+        <h1>Criar conta</h1>
+        <p class="auth-subtitle">
+          Salve o que já leu, o que quer ler, o que largou no meio — e siga leitores que compartilham do seu gosto.
+        </p>
+
+        <div class="auth-error" id="err" data-testid="register-error" role="alert"></div>
+
+        <form id="register-form" novalidate>
+          <div class="auth-field">
+            <label for="username">Nome de usuário</label>
+            <input id="username" name="username" type="text" required autocomplete="username"
+                   minlength="3" maxlength="20" data-testid="register-username-input" />
+            <span class="field-hint" id="username-hint" data-testid="register-username-hint">3–20 letras, números, ponto (.) ou underline (_).</span>
+          </div>
+          <div class="auth-field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" required autocomplete="email"
+                   data-testid="register-email-input" />
+          </div>
+          <div class="auth-field">
+            <label for="password">Senha</label>
+            <input id="password" name="password" type="password" required
+                   autocomplete="new-password" minlength="8" data-testid="register-password-input" />
+            <span class="field-hint">Mínimo 8 caracteres.</span>
+          </div>
+          <button type="submit" class="auth-submit" data-testid="register-submit">
+            Criar conta
+          </button>
+        </form>
+
+        <p class="auth-footer">
+          Já tem uma conta? <a href="login.html" data-testid="register-login-link">Entrar</a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>© 2026 Karaboudjan.art</p>
+    </footer>
+
+    <script type="module" src="../assets/js/register.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+  </body>
+</html>

@@ -470,6 +470,10 @@ async def img_stats():
     }
 
 
+# --- Firebase Auth + user profile router -----------------------------------
+from auth_firebase import auth_router as _auth_router  # noqa: E402
+api_router.include_router(_auth_router)
+
 # Include the router in the main app
 app.include_router(api_router)
 

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Configurações — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo"><img src="../assets/img/logo.png" alt="" width="42" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="../pages/about.html">Projects</a></li>
+          <li><a href="../pages/about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="settings-shell" id="app" hidden>
+      <h1>Configurações</h1>
+
+      <div class="auth-error" id="err" data-testid="settings-error"></div>
+      <div class="auth-info" id="info" data-testid="settings-info" hidden></div>
+
+      <section class="settings-section" data-testid="settings-profile">
+        <h2>Perfil</h2>
+        <p class="section-desc">Como você aparece publicamente. Seu nome de usuário é permanente.</p>
+
+        <div class="auth-field">
+          <label>Nome de usuário</label>
+          <input type="text" id="username-readonly" readonly data-testid="settings-username-readonly" />
+        </div>
+        <div class="auth-field">
+          <label for="display-name">Nome exibido</label>
+          <input type="text" id="display-name" maxlength="60" data-testid="settings-displayname-input" />
+        </div>
+        <div class="auth-field">
+          <label for="bio">Bio</label>
+          <input type="text" id="bio" maxlength="280" data-testid="settings-bio-input" />
+          <span class="field-hint">Até 280 caracteres.</span>
+        </div>
+        <button class="settings-action-btn" id="save-profile-btn" data-testid="settings-save-profile">
+          Salvar
+        </button>
+      </section>
+
+      <section class="settings-section" data-testid="settings-visibility">
+        <h2>Privacidade das listas</h2>
+        <p class="section-desc">
+          Escolha quais listas do seu perfil ficam visíveis para outras pessoas. Todas começam privadas.
+        </p>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row__label">Já li</div>
+            <div class="toggle-row__desc">Mostrar publicamente sua lista de livros já lidos.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vis-read" data-testid="settings-vis-read" />
+            <span class="toggle__slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row__label">Lendo</div>
+            <div class="toggle-row__desc">Mostrar publicamente o que você está lendo.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vis-reading" data-testid="settings-vis-reading" />
+            <span class="toggle__slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row__label">Parei de ler</div>
+            <div class="toggle-row__desc">Mostrar publicamente livros que você largou.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vis-dropped" data-testid="settings-vis-dropped" />
+            <span class="toggle__slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row__label">Quero ler</div>
+            <div class="toggle-row__desc">Mostrar publicamente sua wishlist de leitura.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vis-want" data-testid="settings-vis-want" />
+            <span class="toggle__slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section" data-testid="settings-security">
+        <h2>Segurança</h2>
+        <p class="section-desc">
+          Alterar email ou senha requer confirmação por link enviado ao seu email.
+        </p>
+
+        <div class="auth-field">
+          <label>Email atual</label>
+          <input type="email" id="email-current" readonly data-testid="settings-email-current" />
+          <span class="field-hint" id="email-verified-hint"></span>
+        </div>
+
+        <button class="settings-action-btn settings-action-btn--secondary" id="change-email-btn" data-testid="settings-change-email-btn">
+          Trocar email
+        </button>
+        <button class="settings-action-btn settings-action-btn--secondary" id="change-password-btn" data-testid="settings-change-password-btn" style="margin-left:8px">
+          Trocar senha
+        </button>
+        <button class="settings-action-btn settings-action-btn--secondary" id="resend-verify-btn" data-testid="settings-resend-verify-btn" style="margin-left:8px" hidden>
+          Reenviar verificação
+        </button>
+      </section>
+    </main>
+
+    <main class="auth-shell" id="loading">
+      <section class="auth-card"><h1>Carregando…</h1></section>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan.art</p></footer>
+
+    <script type="module" src="../assets/js/settings.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+  </body>
+</html>

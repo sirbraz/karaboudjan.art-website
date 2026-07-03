@@ -6,6 +6,7 @@
     <title>Resultados da Busca</title>
     <link rel="stylesheet" href="../assets/css/results.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
   </head>
   <body>
     <!--=============== NAV HEADER ===============-->
@@ -33,9 +34,10 @@
         <div id="suggestions" class="suggestions-list"></div>
       </div>
 
-      <a class="cta" href="contact.html">
+            <a class="cta" href="contact.html">
         <button class="btn1">Contact</button>
       </a>
+      <div class="nav-auth-area" data-auth-nav></div>
     </header>
 
     <main>
@@ -67,6 +69,10 @@
           }
         }
       }
+    </script>
+      <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
     </script>
   </body>
 </html>

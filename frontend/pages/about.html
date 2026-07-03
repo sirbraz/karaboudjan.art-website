@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Karaboudjan.art | About</title>
     <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
   </head>
   <body>
     <!--=============== NAV HEADER ===============-->
@@ -21,9 +22,10 @@
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
-      <a class="cta" href="contact.html">
+            <a class="cta" href="contact.html">
         <button class="btn1">Contact</button>
       </a>
+      <div class="nav-auth-area" data-auth-nav></div>
     </header>
     <!--=============== MAIN CONTENT ===============-->
     <main>
@@ -33,5 +35,9 @@
     <footer>
       <p>Copyright &copy; 2024 Karaboudjan. Todos os direitos reservados.</p>
     </footer>
+      <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
   </body>
 </html>

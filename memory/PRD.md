@@ -43,12 +43,60 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 
 ### Fase 3 — ETag/If-None-Match, negative cache TTL, Mongo counters, refinamento do fallback
 - **Fallback simplificado**: placeholder mostra apenas `COVER INDISPONÍVEL`, sem o título do livro dentro do card. Hue-hash por título mantido para variedade visual.
-- **ETag emitidos** em toda resposta de proxy (`"<primeiros 16 hex do cache_key>"`). Se o cliente enviar `If-None-Match` casando, servidor responde **304 REVALIDATED** sem corpo.
-- **Revalidação com upstream**: quando refetch é necessário, proxy envia `If-None-Match`/`If-Modified-Since` do meta anterior. Upstream 304 → servimos bytes do cache com header `X-Img-Proxy-Cache: UPSTREAM-304`.
-- **Meta em JSON**: `{"content_type","etag","last_modified"}`. Retrocompatível com meta legado plain-text.
-- **Negative cache**: erros upstream (429/4xx/5xx) e não-imagens (415) são memoizados por `IMG_NEG_CACHE_TTL` segundos (default 300). Chamadas subsequentes retornam o mesmo erro com `X-Img-Proxy-Cache: NEG-HIT` sem tocar o upstream.
-- **Persistência de counters em Mongo** (`img_proxy_stats._id="img_proxy"`): startup carrega do Mongo → in-memory; background task flusha a cada `IMG_STATS_FLUSH_INTERVAL` s (default 30); shutdown faz flush final. Sobrevive a restart de supervisor.
-- Novos campos em `/api/img/stats`: `conditional_304`, `neg_hits`, `negative_cache.{ttl_seconds, entries}`.
+- **ETag emitidos** em toda resposta de proxy. Se cliente enviar `If-None-Match` casando → **304 REVALIDATED**.
+- **Revalidação com upstream**: proxy envia `If-None-Match`/`If-Modified-Since` do meta anterior; upstream 304 → cache com `X-Img-Proxy-Cache: UPSTREAM-304`.
+- **Meta em JSON**: `{"content_type","etag","last_modified"}`, retrocompatível.
+- **Negative cache** de erros upstream por `IMG_NEG_CACHE_TTL` (default 300 s).
+- **Persistência de counters em Mongo** — sobrevive a restart. Novos campos em `/api/img/stats`.
+
+### Fase 4 — Firebase Storage voltou + capa Details proporção fixa
+- Firebase Storage foi upgradado para plano **Blaze** pelo usuário → todas as capas do bucket voltaram a carregar via proxy.
+- `.cover` em details.css passou a usar **`aspect-ratio: 313 / 478`** (2:3 book) em vez de altura fixa, mantendo proporção correta em qualquer viewport (era colapsada para 0 em telas < 768 px).
+
+### Fase B (Auth) — Firebase Auth completo
+**Backend (`backend/auth_firebase.py`)**:
+- Firebase Admin SDK init com service-account em `/app/backend/secrets/firebase-admin.json`.
+- Dependência FastAPI `require_firebase_user` verifica `Authorization: Bearer <ID token>` via `verify_id_token`.
+- Dependência `require_verified_user` exige email verificado.
+- Endpoints:
+  - `GET  /api/auth/username-available?u=` — validação client+server side.
+  - `POST /api/auth/claim-username`, `POST /api/auth/init-profile` — reserva atômica via Firestore transaction (`usernames/{lower}` + `users/{uid}`).
+  - `GET  /api/users/me` — perfil do usuário logado.
+  - `PATCH /api/users/me` — atualiza `display_name`, `bio`, `list_visibility` (merge parcial).
+  - `GET  /api/users/search?q=` — prefix-search em `username_lower` (range query Firestore).
+  - `GET  /api/users/{username}` — perfil público (respeita `list_visibility`).
+- Regras de username: 3–20 chars; `[A-Za-z0-9._]`; sem começar/terminar em `.`/`_`; sem `..`, `__`, `._`, `_.`; blocklist reservada (~30 nomes).
+
+**Frontend**:
+- `assets/js/auth-lib.js`: init Firebase Web SDK 9.6.1, helpers `getIdToken`, `apiFetch` (Bearer automático), `onAuthReady`, `signOut`, `validateUsername`, `mountAuthNav` (avatar/dropdown quando logado; "Entrar / Criar conta" quando não).
+- Páginas HTML: `pages/{login,register,forgot,verify,settings,profile}.html`.
+- Scripts JS: `assets/js/{login,register,forgot,verify,settings,profile}.js`.
+- Fluxo de signup: valida username em tempo real → cria auth user → `sendEmailVerification` com `actionCodeSettings` → chama `POST /auth/init-profile` (idempotente) → redireciona home com `?verify=sent`.
+- Fluxo de recovery: `sendPasswordResetEmail` do próprio Firebase → link cai em `/pages/verify.html?mode=resetPassword` → `verifyPasswordResetCode` + `confirmPasswordReset`.
+- Troca de email em Settings: `verifyBeforeUpdateEmail` → link cai em verify.html com `mode=verifyAndChangeEmail`.
+- Reenviar verificação: `sendEmailVerification` (botão em settings + auto no login se não-verificado).
+- Nav com avatar/dropdown injetado via `data-auth-nav` em todas as páginas (index, library, details, results, about, contact, settings, profile).
+- `assets/css/auth.css`: design system para cards de auth, toggles de privacidade, dropdown do usuário, perfil.
+
+**Firestore collections novas**:
+- `users/{uid}` — `{ username, username_lower, email, display_name, bio, photo_url, list_visibility, follower_count, following_count, created_at, updated_at }`.
+- `usernames/{username_lower}` — `{ uid, created_at }` (uniqueness enforcement via transaction).
+
+**Environment novas**:
+```
+FIREBASE_ADMIN_CREDENTIALS=/app/backend/secrets/firebase-admin.json
+FIREBASE_PROJECT_ID=blog-212cc
+FRONTEND_URL=https://karaboudjan.art
+```
+
+**Validado end-to-end**:
+- Signup → user criado no Firebase Auth + `users/{uid}` + `usernames/{lower}` no Firestore.
+- `POST /auth/init-profile` idempotente → repetir chamada não duplica.
+- `PATCH /users/me` atualiza bio/display_name/list_visibility (merge parcial).
+- `GET /users/{username}` público sem token.
+- `GET /users/search?q=leitor` → retorna prefix matches.
+- Endpoints protegidos → 401 sem token / 401 com token inválido.
+- UI: nav troca dinamicamente para avatar quando logado; dropdown com "Meu perfil / Configurações / Sair".
 
 ## Validação end-to-end (todos ✅)
 - `picsum.photos` → 200 MISS na 1ª, HIT na 2ª chamada.
@@ -63,9 +111,11 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 **Observação Firebase**: capas do bucket `blog-212cc.appspot.com` retornam HTTP 402 mesmo em fetch direto — é problema de billing/quota da conta Firebase, fora do escopo de código.
 
 ## Backlog / Next actions
-- P1: Regularizar Firebase Storage `blog-212cc` (billing) para as capas reais voltarem.
-- P3: Rota admin `/api/img/purge?prefix=...` para limpar cache seletivamente.
-- P3: Cabeçalho `Vary: If-None-Match` + suporte a WebP negotiation via `Accept`.
+- P0: Adicionar `cover-fetch.preview.emergentagent.com` (ou o domínio final) em **Firebase Console → Authentication → Settings → Authorized domains** para os emails de verificação/reset funcionarem em produção. `karaboudjan.art` também precisa estar lá.
+- Fase C (próxima sessão): Reading lists (JÁ LI / LENDO / PAREI DE LER / QUERO LER) — CRUD por usuário, respeitando `list_visibility`.
+- Fase D: Follow system + feed personalizado no /pages/feed.html.
+- Fase E: Widget "Sustentabilidade digital" na About consumindo `/api/img/stats` + agregando outros assets.
+- P3: Rota admin `/api/img/purge` para limpar cache seletivamente.
 
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.

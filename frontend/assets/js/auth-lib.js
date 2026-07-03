@@ -1,0 +1,174 @@
+/*
+ * Shared Firebase Auth setup + helpers used by every auth-aware page.
+ *
+ * Exports:
+ *   auth, db                    — Firebase instances
+ *   getIdToken(force?)          — Promise<string|null>
+ *   apiFetch(path, init?)       — fetch wrapper that adds Bearer + resolves URL
+ *   onAuthReady(fn)             — fires with the user (or null) once the initial
+ *                                 auth check finishes, then on every change
+ *   signOut()                   — Firebase signOut helper
+ *   actionCodeSettings          — used by verify + reset email links
+ */
+
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signOut as fbSignOut,
+} from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+
+export const firebaseConfig = {
+  apiKey: "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4",
+  authDomain: "blog-212cc.firebaseapp.com",
+  projectId: "blog-212cc",
+  storageBucket: "blog-212cc.appspot.com",
+  messagingSenderId: "129403661971",
+  appId: "1:129403661971:web:c5378f587ff417e3732766",
+  measurementId: "G-YBBXBBLZ8R",
+};
+
+export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+// Backend base — we're served from the same origin as /api so relative URLs work.
+export const BACKEND_URL =
+  (typeof window !== "undefined" && window.__BACKEND_URL__) || "";
+export const API = `${BACKEND_URL}/api`;
+
+/**
+ * Where email verification / password reset links redirect back to. Firebase
+ * requires the domain to be in the "Authorized domains" allowlist in the
+ * Firebase console (Authentication → Settings → Authorized domains).
+ */
+function detectVerifyURL() {
+  if (typeof window === "undefined") return "https://karaboudjan.art/pages/verify.html";
+  const origin = window.location.origin;
+  return `${origin}/pages/verify.html`;
+}
+
+export const actionCodeSettings = {
+  url: detectVerifyURL(),
+  handleCodeInApp: true,
+};
+
+/** Get the current user's ID token (auto-refreshes if `force` is true). */
+export async function getIdToken(force = false) {
+  const u = auth.currentUser;
+  if (!u) return null;
+  try {
+    return await u.getIdToken(force);
+  } catch (e) {
+    console.warn("getIdToken failed:", e);
+    return null;
+  }
+}
+
+/** fetch() wrapper that prefixes the API base and attaches the Bearer token. */
+export async function apiFetch(path, init = {}) {
+  const token = await getIdToken();
+  const headers = new Headers(init.headers || {});
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type") && typeof init.body === "string") {
+    headers.set("Content-Type", "application/json");
+  }
+  const url = path.startsWith("http") ? path : `${API}${path}`;
+  const res = await fetch(url, { ...init, headers });
+  return res;
+}
+
+/** onAuthReady(fn) — fires with `user` (or null) once init is done, then on every change. */
+export function onAuthReady(fn) {
+  return onAuthStateChanged(auth, (u) => fn(u));
+}
+
+export async function signOut() {
+  await fbSignOut(auth);
+}
+
+/** Client-side username validation mirror. Keep in sync with backend. */
+const USERNAME_RE = /^[A-Za-z0-9._]{3,20}$/;
+const USERNAME_RESERVED = new Set([
+  "admin","administrator","root","system","karaboudjan","support","help",
+  "login","signup","register","logout","settings","profile","user","users",
+  "api","www","mail","email","search","about","library","projects","contact",
+  "home","feed","verify","reset","auth","moderator","mod","null","undefined",
+  "anonymous",
+]);
+
+export function validateUsername(u) {
+  if (!u) return { ok: false, reason: "Preencha o nome de usuário." };
+  u = u.trim();
+  if (u.length < 3) return { ok: false, reason: "Mínimo de 3 caracteres." };
+  if (u.length > 20) return { ok: false, reason: "Máximo de 20 caracteres." };
+  if (!USERNAME_RE.test(u))
+    return { ok: false, reason: "Use apenas letras, números, ponto (.) e underline (_)." };
+  if (/^[._]|[._]$/.test(u))
+    return { ok: false, reason: "Não pode começar ou terminar com . ou _" };
+  if (/\.\.|__|\._|_\./.test(u))
+    return { ok: false, reason: "Não pode ter . ou _ consecutivos." };
+  if (USERNAME_RESERVED.has(u.toLowerCase()))
+    return { ok: false, reason: "Este nome está reservado." };
+  return { ok: true };
+}
+
+/** Update the shared header nav based on auth state. Call once per page. */
+export function mountAuthNav() {
+  onAuthReady(async (user) => {
+    const authArea = document.querySelector("[data-auth-nav]");
+    if (!authArea) return;
+    if (!user) {
+      authArea.innerHTML = `
+        <a href="/pages/login.html" class="nav-link nav-link--auth" data-testid="nav-login">Entrar</a>
+        <a href="/pages/register.html" class="nav-link nav-link--cta" data-testid="nav-register">Criar conta</a>
+      `;
+      return;
+    }
+    // Fetch profile to know username / display name
+    let username = user.email;
+    let displayName = user.displayName || user.email;
+    let photo = user.photoURL;
+    try {
+      const r = await apiFetch("/users/me");
+      if (r.ok) {
+        const d = await r.json();
+        username = d.username || username;
+        displayName = d.display_name || displayName;
+        photo = d.photo_url || photo;
+      }
+    } catch { void 0; }
+    const initial = (displayName || "?").trim().slice(0, 1).toUpperCase();
+    authArea.innerHTML = `
+      <div class="user-menu" data-testid="user-menu">
+        <button class="user-menu__trigger" data-testid="user-menu-trigger" aria-expanded="false">
+          ${photo ? `<img src="${photo}" alt="" class="user-menu__avatar" />` : `<span class="user-menu__initial">${initial}</span>`}
+        </button>
+        <div class="user-menu__panel" role="menu">
+          <div class="user-menu__meta">
+            <div class="user-menu__name">${displayName}</div>
+            <div class="user-menu__handle">@${username || ""}</div>
+          </div>
+          <a href="/pages/profile.html${username ? `?u=${encodeURIComponent(username)}` : ""}" class="user-menu__item" data-testid="nav-my-profile">Meu perfil</a>
+          <a href="/pages/settings.html" class="user-menu__item" data-testid="nav-settings">Configurações</a>
+          <button class="user-menu__item user-menu__item--danger" data-testid="nav-logout" id="logout-btn">Sair</button>
+        </div>
+      </div>
+    `;
+    const trigger = authArea.querySelector(".user-menu__trigger");
+    const panel = authArea.querySelector(".user-menu__panel");
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = panel.classList.toggle("is-open");
+      trigger.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", (e) => {
+      if (!authArea.contains(e.target)) panel.classList.remove("is-open");
+    });
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await signOut();
+      window.location.href = "/";
+    });
+  });
+}

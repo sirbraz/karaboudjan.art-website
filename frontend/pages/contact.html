@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Karaboudjan.art | Contact</title>
     <link rel="stylesheet" href="../assets/css/contact.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
   </head>
   <body>
     <!--=============== NAV HEADER ===============-->
@@ -21,6 +22,7 @@
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
+          <div class="nav-auth-area" data-auth-nav></div>
     </header>
     <!--=============== MAIN CONTENT ===============-->
     <main>
@@ -118,6 +120,10 @@
       function closeConfirmationPopup() {
         document.getElementById("confirmationPopup").style.display = "none";
       }
+    </script>
+      <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
     </script>
   </body>
 </html>

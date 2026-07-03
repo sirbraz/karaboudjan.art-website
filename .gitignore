@@ -82,3 +82,7 @@ memory/test_credentials.md
 android-sdk/
 # Local image proxy cache
 backend/.img_cache/
+
+# Firebase Admin credentials — NEVER commit
+backend/secrets/
+
