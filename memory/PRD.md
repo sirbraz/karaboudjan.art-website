@@ -175,6 +175,14 @@ FRONTEND_URL=https://karaboudjan.art
 - **Fase E**: Widget "Sustentabilidade digital" na About com métricas de todos os assets.
 - **Melhorias**: Gallery grid layout responsivo em telas grandes; suporte a login social (Google/Apple) quando o usuário quiser.
 
+### Fase D (parcial) — Follows + Foto de perfil + Bug fixes (2026-02-03)
+- **Follow system backend** (`backend/follows.py`): `POST/DELETE /api/follow/{username}`, `GET /api/follow/{username}/status`, `GET /api/users/{username}/followers|following`. Contadores `follower_count`/`following_count` mantidos com `Increment` atômico em `Users/{uid}`.
+- **Follow UI no perfil** (`profile.html` + `profile.js`): botão Seguir/Seguindo com update otimista + rollback em erro, contadores clicáveis, "Editar perfil" quando é o próprio user.
+- **Upload de foto de perfil** (`backend/user_uploads.py`, `settings.js`): `POST /api/users/me/photo` (multipart) processa via Pillow (EXIF rotate, downscale 512x512, JPEG q85), salva em `USER_UPLOADS_DIR=/app/backend/.user_uploads/`, atualiza `Users/{uid}.image = /api/users/photo/{uid}.jpg?v=<ts>`. `DELETE /api/users/me/photo` remove. `GET /api/users/photo/{filename}` serve com `Cache-Control: 86400`. Client-side downscale via Canvas antes do upload para economizar banda.
+- **Bug fix admin curator 500** (`auth_firebase.py`): `admin_set_curator` usa `allowed_areas = {books, films, series}` local, sem referência a variável indefinida.
+- **QA test accounts** semeadas: `qa.alice@example.com` (admin) e `qa.bob@example.com` (curator) com senha `Test1234!` e email_verified=true.
+- **Testes automatizados** (`backend/tests/test_p0_flows.py`): 9/9 pytest passaram. Frontend testado via Playwright — 100%.
+
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
