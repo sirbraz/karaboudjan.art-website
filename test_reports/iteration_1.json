@@ -1,0 +1,35 @@
+{
+  "summary": "Testados todos os fluxos P0: Follow/Unfollow no perfil, upload/remoção de foto em Configurações, Admin panel curator (fix do 500) e toggles mobile do header, além da proporção 1:1 dos badges. Backend: 9/9 pytest passaram. Frontend: todas as UI flows funcionaram como esperado.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_p0_flows.py",
+    "/app/test_reports/pytest/p0_flows.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "settings.js: photoRemove usa window.confirm() nativo — funciona mas o resto do app usa auth-error/auth-info; considerar um modal consistente no futuro.",
+    "Firestore console emite warnings 'Could not reach Cloud Firestore backend' no cliente — não bloqueia fluxos (backend usa Admin SDK), mas pode confundir usuários que abrirem o DevTools; verificar regras/regiao ou desabilitar SDK client se não usado.",
+    "profile.html usa wrapper .search-container.search-container--header — arquitetura funciona, mas o comentário nos files_of_reference falava em '.header__search' (nome antigo). Documentação interna desatualizada."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_p0_flows.py"
+  ],
+  "success_rate": { "backend": "100%", "frontend": "100%" },
+  "test_credentials": "qa.alice@example.com / Test1234! (admin), qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Nenhum novo seed criado. Testes limpam após si (unfollow, delete photo, uncheck curator).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Todos os P0 testados via curl+pytest+Playwright na preview URL. Backend endpoints usados: POST/DELETE /api/follow/{username}, GET /api/follow/{username}/status, GET /api/users/{u}/followers|following, POST/DELETE /api/users/me/photo (multipart), GET /api/users/photo/{filename}, PATCH /api/admin/users/{uid}/curator. Frontend: profile.html/settings.html/admin.html + header-toggle mobile. Observações: (1) para upload de foto, imagem precisa ser válida (PIL-render), (2) toggle curator no admin é um checkbox visualmente escondido — usar cb.click() via evaluate ou clicar no label wrapper, (3) remover foto exige aceitar window.confirm dialog, (4) mobile toggles funcionam via classe .is-open em .search-container e header nav, breakpoint 760px.",
+  "detailed_results": {
+    "follow_flow": "Alice segue Bob: contador 0→1, botão 'Seguir'→'Seguindo'; unfollow reverte para 0/'Seguir'. Alice em qa_alice: sem botão Seguir, mostra 'Editar perfil' com href=/pages/settings.html. Visitante não logado em qa_bob: perfil carrega, contadores 0/0.",
+    "photo_upload": "Upload PNG 300x300 → preview vira <img>, botão Remover aparece. Reload persiste imagem (image url retornada pelo backend). Remover (com confirm) volta preview para inicial 'A' e esconde botão Remover.",
+    "admin_curator": "Toggle curator para @qa_bob + marcar Livros/Filmes/Séries: 4 requests PATCH /api/admin/users/{uid}/curator → todos 200 (nenhum 500). Toast 'Atualizado' apareceu no body.",
+    "badges_aspect_ratio": "verified-badge svg e curator-badge svg: aspect-ratio '1 / 1', dimensões renderizadas 20x20.",
+    "mobile_header_toggle": "Viewport 375x812: .search-container e header nav começam com display:none; toggle-search e toggle-nav visíveis (display:flex). Click no toggle-search alterna .is-open (display block↔none). Nav toggle idem."
+  }
+}

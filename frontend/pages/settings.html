@@ -31,6 +31,19 @@
         <h2>Perfil</h2>
         <p class="section-desc">Como você aparece publicamente. Seu nome de usuário é permanente.</p>
 
+        <div class="auth-field settings-photo-field">
+          <label>Foto do perfil</label>
+          <div class="settings-photo-row">
+            <div class="settings-photo-preview" id="photo-preview" data-testid="settings-photo-preview">?</div>
+            <div>
+              <input type="file" id="photo-input" accept="image/*" data-testid="settings-photo-input" hidden />
+              <button type="button" class="settings-action-btn settings-action-btn--secondary" id="photo-choose-btn" data-testid="settings-photo-choose">Trocar foto</button>
+              <button type="button" class="settings-action-btn settings-action-btn--secondary" id="photo-remove-btn" data-testid="settings-photo-remove" hidden style="margin-left:8px">Remover</button>
+              <span class="field-hint" id="photo-status" style="display:block;margin-top:6px"></span>
+            </div>
+          </div>
+        </div>
+
         <div class="auth-field">
           <label>Nome de usuário</label>
           <input type="text" id="username-readonly" readonly data-testid="settings-username-readonly" />
@@ -131,6 +144,7 @@
     <footer><p>© 2026 Karaboudjan.art</p></footer>
 
     <script type="module" src="../assets/js/settings.js"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
     <script type="module" src="../assets/js/stats-badge.js"></script>
   </body>
 </html>

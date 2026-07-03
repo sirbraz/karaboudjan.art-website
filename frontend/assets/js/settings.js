@@ -3,6 +3,7 @@
  * Requires authenticated + verified user.
  */
 import { auth, apiFetch, mountAuthNav, actionCodeSettings } from "./auth-lib.js";
+import { proxied } from "./proxied.js";
 import {
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -56,6 +57,8 @@ async function init() {
   document.getElementById("display-name").value = me.name || "";
   document.getElementById("bio").value = me.userbio || "";
   document.getElementById("email-current").value = me.email || auth.currentUser.email || "";
+
+  updatePhotoPreview(me.image, me.name || me.username);
 
   const emailVerified = !!auth.currentUser.emailVerified;
   const hint = document.getElementById("email-verified-hint");
@@ -164,6 +167,83 @@ document.getElementById("resend-verify-btn").addEventListener("click", async (e)
     say(`Erro ao enviar: ${e.code || e.message}`, true);
   } finally {
     btn.disabled = false; btn.textContent = "Reenviar verificação";
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Profile photo upload
+// ---------------------------------------------------------------------------
+const photoInput   = document.getElementById("photo-input");
+const photoChoose  = document.getElementById("photo-choose-btn");
+const photoRemove  = document.getElementById("photo-remove-btn");
+const photoPreview = document.getElementById("photo-preview");
+const photoStatus  = document.getElementById("photo-status");
+
+function updatePhotoPreview(url, displayName) {
+  const initial = (displayName || "?").trim().slice(0, 1).toUpperCase();
+  if (url) {
+    const src = url.startsWith("/api/") ? url : proxied(url, { w: 240, q: 82 });
+    photoPreview.innerHTML = `<img src="${src}" alt="" data-testid="settings-photo-current" />`;
+    photoRemove.hidden = false;
+  } else {
+    photoPreview.textContent = initial;
+    photoRemove.hidden = true;
+  }
+}
+
+async function downscaleToBlob(file, maxDim = 512, quality = 0.85) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(maxDim / bmp.width, maxDim / bmp.height, 1);
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bmp, 0, 0, w, h);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+}
+
+photoChoose.addEventListener("click", () => photoInput.click());
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files && photoInput.files[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) { say("Arquivo não é uma imagem.", true); return; }
+  if (file.size > 8 * 1024 * 1024) { say("Imagem muito grande (máx 8 MB).", true); return; }
+
+  photoStatus.textContent = "Enviando…";
+  photoChoose.disabled = true;
+  try {
+    let blob;
+    try { blob = await downscaleToBlob(file); } catch { blob = file; }
+    const fd = new FormData();
+    fd.append("file", blob, "avatar.jpg");
+    const r = await apiFetch("/users/me/photo", { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.text()) || "upload_failed");
+    const data = await r.json();
+    updatePhotoPreview(data.image, document.getElementById("display-name").value || document.getElementById("username-readonly").value);
+    photoStatus.textContent = "Foto atualizada ✓";
+    say("Foto de perfil atualizada.");
+  } catch (e) {
+    photoStatus.textContent = "";
+    say(`Erro ao enviar foto: ${e.message}`, true);
+  } finally {
+    photoChoose.disabled = false;
+    photoInput.value = "";
+  }
+});
+
+photoRemove.addEventListener("click", async () => {
+  if (!confirm("Remover sua foto de perfil?")) return;
+  photoStatus.textContent = "Removendo…";
+  try {
+    const r = await apiFetch("/users/me/photo", { method: "DELETE" });
+    if (!r.ok) throw new Error(await r.text());
+    updatePhotoPreview("", document.getElementById("display-name").value || document.getElementById("username-readonly").value);
+    photoStatus.textContent = "Foto removida.";
+  } catch (e) {
+    photoStatus.textContent = "";
+    say(`Erro ao remover: ${e.message}`, true);
   }
 });
 

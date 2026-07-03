@@ -224,18 +224,17 @@ header {
 
 .search-container {
     position: relative;
-}
-
-.search-container--header {
-    flex: 0 1 320px;
-    min-width: 200px;
+    flex: 1 1 220px;
+    min-width: 120px;
     max-width: 360px;
     margin: 0 8px;
 }
 
-.search-container--header #search-input {
+.search-container--header { /* alias — keep back-compat */ }
+
+.search-container #search-input {
     width: 100%;
-    padding: 10px 14px;
+    padding: 10px 16px;
     background: rgba(255,255,255,0.08);
     border: 1px solid rgba(255,255,255,0.14);
     color: #fbfbfb;
@@ -243,15 +242,14 @@ header {
     font-size: 0.86rem;
     transition: background 0.15s ease, border-color 0.15s ease;
 }
-
-.search-container--header #search-input:focus {
+.search-container #search-input:focus {
     background: rgba(255,255,255,0.14);
     border-color: rgba(255,255,255,0.28);
     outline: none;
 }
-
-.search-container--header #search-input::placeholder {
+.search-container #search-input::placeholder {
     color: rgba(255,255,255,0.55);
+    text-overflow: ellipsis;
 }
 
 .suggestions-list {
@@ -270,35 +268,57 @@ header {
     z-index: 60;
 }
 
-/* Responsive header — collapse nav on tablets */
-@media (max-width: 900px) {
-    header {
-        flex-wrap: wrap;
-        padding: 16px 6%;
-        gap: 12px;
-    }
-    header nav {
-        order: 3;
-        flex-basis: 100%;
-    }
-    header nav .nav__links {
-        justify-content: flex-start;
-        gap: 20px;
-    }
-    .search-container--header {
-        flex: 1 1 auto;
-        min-width: 140px;
-    }
+/* Header uses flex-nowrap so everything stays on ONE line and squeezes */
+header {
+    flex-wrap: nowrap;
+    gap: 14px;
+}
+header nav .nav__links {
+    display: flex;
+    gap: 16px;
+    white-space: nowrap;
 }
 
-@media (max-width: 500px) {
-    header .logo img { max-height: 34px; }
-    .search-container--header {
-        flex-basis: 100%;
-        order: 4;
-        max-width: 100%;
-        margin: 6px 0 0;
+/* Mobile: collapse nav + search into icon buttons */
+.header-toggle {
+    display: none;
+    background: transparent;
+    border: none;
+    color: #fbfbfb;
+    padding: 8px;
+    cursor: pointer;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+@media (max-width: 760px) {
+    header nav { display: none; }
+    header nav.is-open {
+        display: block;
+        position: absolute;
+        top: 100%; left: 0; right: 0;
+        background: var(--off-dark);
+        padding: 12px 6%;
+        border-top: 1px solid rgba(255,255,255,0.08);
+        z-index: 55;
     }
+    header nav.is-open .nav__links {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .search-container { display: none; }
+    .search-container.is-open {
+        display: block;
+        position: absolute;
+        top: 100%; left: 0; right: 0;
+        background: var(--off-dark);
+        padding: 12px 6%;
+        max-width: none;
+        margin: 0;
+        z-index: 55;
+    }
+    .header-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .header-toggle:hover { color: #fff; }
     .suggestions-list { min-width: unset; }
 }
 

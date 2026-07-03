@@ -94,6 +94,75 @@ async function renderLists(lists) {
   await showList(activeKey);
 }
 
+async function renderFollowActions(p, viewerUid) {
+  const actions = document.querySelector(".profile-actions");
+  const followBtn = document.getElementById("follow-btn");
+  const editBtn = document.getElementById("edit-profile-btn");
+  if (!actions || !followBtn || !editBtn) return;
+
+  // Not signed in → nothing to show
+  if (!viewerUid) { actions.hidden = true; return; }
+  actions.hidden = false;
+
+  // Own profile → show "Editar perfil"
+  if (viewerUid === p.uid) {
+    editBtn.hidden = false;
+    followBtn.hidden = true;
+    return;
+  }
+
+  editBtn.hidden = true;
+  followBtn.hidden = false;
+  followBtn.disabled = true;
+  followBtn.textContent = "…";
+
+  // Query current follow status
+  try {
+    const r = await apiFetch(`/follow/${encodeURIComponent(p.username)}/status`);
+    if (r.ok) {
+      const { following } = await r.json();
+      setFollowState(followBtn, !!following);
+    } else {
+      setFollowState(followBtn, false);
+    }
+  } catch { setFollowState(followBtn, false); }
+
+  followBtn.addEventListener("click", async () => {
+    const wasFollowing = followBtn.classList.contains("is-following");
+    followBtn.disabled = true;
+    // Optimistic
+    setFollowState(followBtn, !wasFollowing);
+    bumpCounter("profile-followers", wasFollowing ? -1 : 1);
+    try {
+      const r = await apiFetch(`/follow/${encodeURIComponent(p.username)}`, {
+        method: wasFollowing ? "DELETE" : "POST",
+      });
+      if (!r.ok) throw new Error(await r.text());
+    } catch (e) {
+      // Rollback
+      setFollowState(followBtn, wasFollowing);
+      bumpCounter("profile-followers", wasFollowing ? 1 : -1);
+      console.warn("follow toggle failed", e);
+    } finally {
+      followBtn.disabled = false;
+    }
+  });
+}
+
+function setFollowState(btn, following) {
+  btn.disabled = false;
+  btn.classList.toggle("is-following", following);
+  btn.textContent = following ? "Seguindo" : "Seguir";
+  btn.setAttribute("data-following", following ? "true" : "false");
+}
+
+function bumpCounter(id, delta) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const cur = parseInt(el.textContent, 10) || 0;
+  el.textContent = Math.max(0, cur + delta);
+}
+
 async function render() {
   if (!username) {
     await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
@@ -121,10 +190,14 @@ async function render() {
     handleEl.innerHTML = `@${p.username}${badges ? " " + badges : ""}`;
 
     document.getElementById("profile-bio").textContent = p.userbio || "";
+    document.getElementById("profile-followers").textContent = p.follower_count || 0;
+    document.getElementById("profile-following").textContent = p.following_count || 0;
+
     const av = document.getElementById("profile-avatar");
     if (p.image) {
       const initial = (p.name || p.username || "?").trim().slice(0,1).toUpperCase();
-      av.innerHTML = `<img src="${proxied(p.image, { w: 240, q: 82 })}" alt="" onerror="this.remove(); this.parentElement.textContent='${initial}'" />`;
+      const src = p.image.startsWith("/api/") ? p.image : proxied(p.image, { w: 240, q: 82 });
+      av.innerHTML = `<img src="${src}" alt="" onerror="this.remove(); this.parentElement.textContent='${initial}'" />`;
     } else {
       av.textContent = (p.name || p.username || "?").trim().slice(0,1).toUpperCase();
     }
@@ -135,6 +208,9 @@ async function render() {
       await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
       if (auth.currentUser) viewer = auth.currentUser.uid;
     } catch { void 0; }
+
+    // Follow/Edit actions
+    await renderFollowActions(p, viewer);
 
     const listsRes = await fetch(`${API}/users/${encodeURIComponent(username)}/lists${viewer ? `?viewer=${encodeURIComponent(viewer)}` : ""}`);
     if (listsRes.ok) {

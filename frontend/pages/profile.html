@@ -38,6 +38,14 @@
         <div class="profile-info">
           <h1 id="profile-name" data-testid="profile-name">—</h1>
           <div class="profile-handle" id="profile-handle" data-testid="profile-handle">@—</div>
+          <div class="profile-counts" data-testid="profile-counts">
+            <span><strong id="profile-followers" data-testid="profile-followers">0</strong>seguidores</span>
+            <span><strong id="profile-following" data-testid="profile-following">0</strong>seguindo</span>
+          </div>
+          <div class="profile-actions" data-testid="profile-actions" hidden>
+            <button class="follow-btn" id="follow-btn" data-testid="profile-follow-btn" hidden></button>
+            <a class="follow-btn follow-btn--edit" id="edit-profile-btn" href="/pages/settings.html" data-testid="profile-edit-btn" hidden>Editar perfil</a>
+          </div>
           <p class="profile-bio" id="profile-bio" data-testid="profile-bio"></p>
         </div>
       </div>
@@ -71,6 +79,7 @@
 
     <script type="module" src="../assets/js/profile.js"></script>
     <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
     <script type="module" src="../assets/js/stats-badge.js"></script>
   </body>
 </html>

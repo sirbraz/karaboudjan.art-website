@@ -527,22 +527,32 @@
 
 /* --- Verified badge ------------------------------------------------------ */
 
-.verified-badge {
+.verified-badge,
+.curator-badge {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
   line-height: 0;
+  flex: 0 0 auto;
 }
 
-.verified-badge svg { display: block; }
-
-.verified-badge--inline svg { width: 14px; height: 14px; }
-.verified-badge--profile svg { width: 20px; height: 20px; }
-.verified-badge--search svg { width: 12px; height: 12px; }
-
-.user-menu__handle .verified-badge svg {
-  vertical-align: -2px;
+.verified-badge svg,
+.curator-badge svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  aspect-ratio: 1 / 1;
 }
+
+.verified-badge--inline svg,
+.curator-badge--inline svg { width: 14px; height: 14px; }
+.verified-badge--profile svg,
+.curator-badge--profile svg { width: 20px; height: 20px; }
+.verified-badge--search svg,
+.curator-badge--search svg { width: 12px; height: 12px; }
+
+.user-menu__handle .verified-badge svg,
+.user-menu__handle .curator-badge svg { vertical-align: -2px; }
 
 .profile-empty {
   text-align: center;
@@ -683,3 +693,36 @@
   border: 1px dashed #e5e7eb;
   border-radius: 10px;
 }
+
+.settings-photo-row {
+  display: flex; align-items: center; gap: 18px;
+}
+.settings-photo-preview {
+  width: 84px; height: 84px; border-radius: 50%;
+  background: linear-gradient(135deg, #0088A9, #005f7a);
+  color: #fff; font-size: 2rem; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; flex-shrink: 0;
+}
+.settings-photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+.follow-btn {
+  padding: 10px 22px;
+  background: #0088A9; color: #fff;
+  border: 1.5px solid #0088A9;
+  border-radius: 999px; cursor: pointer;
+  font-weight: 600; font-size: 0.9rem;
+  transition: background 0.15s ease;
+  font-family: inherit;
+}
+.follow-btn:hover:not(:disabled) { background: #007693; }
+.follow-btn.is-following { background: #fff; color: #0088A9; }
+.follow-btn.is-following:hover { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+.follow-btn.is-following:hover::after { content: " · Deixar de seguir"; }
+
+.profile-counts { display: flex; gap: 20px; margin: 8px 0 12px; color: #6b7280; font-size: 0.85rem; }
+.profile-counts strong { color: #24252A; font-weight: 700; margin-right: 4px; }
+
+.profile-actions { display: flex; gap: 10px; margin: 4px 0 14px; flex-wrap: wrap; }
+.follow-btn--edit { text-decoration: none; display: inline-flex; align-items: center; background: #fff; color: #24252A; border-color: #e5e7eb; }
+.follow-btn--edit:hover { background: #f3f4f6; }
