@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel Admin — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/admin.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo"><img src="../assets/img/logo.png" alt="" width="42" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="admin-shell" id="admin-shell" hidden>
+      <h1>Painel Admin</h1>
+      <p class="admin-subtitle">Gerencie usuários, curadores e áreas de atuação.</p>
+
+      <div class="auth-error" id="err" data-testid="admin-error"></div>
+      <div class="auth-info" id="info" data-testid="admin-info" hidden></div>
+
+      <div class="admin-toolbar">
+        <input type="search" id="q" placeholder="Buscar por @username…" data-testid="admin-search-input" />
+      </div>
+
+      <div class="admin-user-list" id="user-list" data-testid="admin-user-list"></div>
+    </main>
+
+    <main class="auth-shell" id="loading"><section class="auth-card"><h1>Carregando…</h1></section></main>
+    <main class="auth-shell" id="denied" hidden>
+      <section class="auth-card">
+        <h1>Acesso restrito</h1>
+        <p class="auth-subtitle">Esta área é exclusiva para administradores do Karaboudjan.art.</p>
+        <p class="auth-footer"><a href="/">Voltar ao início</a></p>
+      </section>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan.art</p></footer>
+
+    <script type="module" src="../assets/js/admin.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+  </body>
+</html>

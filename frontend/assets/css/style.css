@@ -48,6 +48,8 @@ header {
     align-items: center;
     padding: 30px 10%;
     background-color: var(--off-dark);
+    position: relative;
+    z-index: 50;
 }
 
 .logo {
@@ -251,6 +253,47 @@ header {
 .suggestion-item:hover {
     background-color: #f0f0f0;
 }
+
+.suggestion-heading {
+    padding: 8px 10px 4px;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #9ca3af;
+    font-weight: 600;
+}
+
+.suggestion-item--user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+}
+
+.suggestion-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+}
+
+.suggestion-user {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    font-size: 0.85rem;
+}
+
+.suggestion-user strong { color: #111827; }
+.suggestion-user span { color: #6b7280; font-size: 0.75rem; }
 
 
 /* Layout Responsivo dos Cartões */

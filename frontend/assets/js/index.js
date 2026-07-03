@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase
 import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
 import { applyCover } from "./cover-fallback.js";
+import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 
 // Configuração do Firebase
 const firebaseConfig = {
@@ -18,42 +19,75 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// Função para buscar livros no Firestore conforme o usuário digita
+let searchAbort = 0;
+
+// Função para buscar livros + usuários no Firestore conforme o usuário digita
 async function searchBooks(searchText) {
   const suggestionsContainer = document.getElementById("suggestions");
-  suggestionsContainer.innerHTML = ""; // Limpa sugestões anteriores
+  suggestionsContainer.innerHTML = "";
 
   if (searchText.trim() === "") {
     suggestionsContainer.style.display = "none";
     return;
   }
 
-  // Consulta Firestore para encontrar livros cujo nome começa com o texto digitado
+  const myToken = ++searchAbort;
+
+  // Kick off books + users in parallel
   const booksRef = collection(db, "books");
   const q = query(booksRef, where("name", ">=", searchText), where("name", "<=", searchText + "\uf8ff"), orderBy("name"), limit(5));
-  const querySnapshot = await getDocs(q);
+  const booksP = getDocs(q).then((s) => s.docs).catch(() => []);
+  const usersP = fetch(`${API}/users/search?q=${encodeURIComponent(searchText)}&limit=5`)
+    .then((r) => (r.ok ? r.json() : { results: [] }))
+    .then((d) => d.results || [])
+    .catch(() => []);
+  const [bookDocs, users] = await Promise.all([booksP, usersP]);
+  if (myToken !== searchAbort) return; // stale
 
-  if (querySnapshot.empty) {
+  if (bookDocs.length === 0 && users.length === 0) {
     suggestionsContainer.style.display = "none";
     return;
   }
 
-  // Exibe as sugestões
-  querySnapshot.forEach((doc) => {
-    const book = doc.data();
-    const suggestionItem = document.createElement("div");
-    suggestionItem.classList.add("suggestion-item");
-    suggestionItem.textContent = book.name;
-    
-    suggestionItem.onclick = () => {
-      window.location.href = `details.html?id=${doc.id}`;
-    };
+  if (bookDocs.length > 0) {
+    const heading = document.createElement("div");
+    heading.className = "suggestion-heading";
+    heading.textContent = "Livros";
+    suggestionsContainer.appendChild(heading);
+    bookDocs.forEach((doc) => {
+      const book = doc.data();
+      const item = document.createElement("div");
+      item.classList.add("suggestion-item");
+      item.textContent = book.name;
+      item.onclick = () => { window.location.href = `pages/details.html?id=${doc.id}`; };
+      suggestionsContainer.appendChild(item);
+    });
+  }
 
-    suggestionsContainer.appendChild(suggestionItem);
-  });
+  if (users.length > 0) {
+    const heading = document.createElement("div");
+    heading.className = "suggestion-heading";
+    heading.textContent = "Usuários";
+    suggestionsContainer.appendChild(heading);
+    users.forEach((u) => {
+      const item = document.createElement("div");
+      item.classList.add("suggestion-item", "suggestion-item--user");
+      const badges = [
+        u.verified   ? `<span class="verified-badge verified-badge--search">${VERIFIED_SVG}</span>` : "",
+        u.is_curator ? `<span class="curator-badge curator-badge--search">${CURATOR_SVG}</span>` : "",
+      ].filter(Boolean).join("");
+      const av = u.image
+        ? `<img class="suggestion-avatar" src="${proxied(u.image, { w: 64, q: 80 })}" alt="" />`
+        : `<span class="suggestion-avatar suggestion-avatar--initial">${(u.name || u.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
+      item.innerHTML = `${av}<div class="suggestion-user"><strong>${u.name || u.username}</strong><span>@${u.username} ${badges}</span></div>`;
+      item.onclick = () => { window.location.href = `pages/profile.html?u=${encodeURIComponent(u.username)}`; };
+      suggestionsContainer.appendChild(item);
+    });
+  }
 
-  suggestionsContainer.style.display = "block"; // Exibe sugestões
+  suggestionsContainer.style.display = "block";
 }
+window.searchBooks = searchBooks;
 
 // Função para carregar o feed de livros do Firestore
 async function loadFeed() {

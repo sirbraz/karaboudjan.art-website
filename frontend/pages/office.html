@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Office — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/admin.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo"><img src="../assets/img/logo.png" alt="" width="42" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="admin-shell" id="office-shell" hidden>
+      <h1>My Office</h1>
+      <p class="admin-subtitle">
+        Bem-vindo(a), curador(a). Aqui você gerencia suas publicações e recomendações.
+      </p>
+
+      <div class="auth-info" id="areas-info" data-testid="office-areas-info"></div>
+
+      <div class="office-tabs">
+        <button class="office-tab is-active" data-tab="publications" data-testid="office-tab-publications">
+          Publicações
+        </button>
+        <button class="office-tab" data-tab="recommendations" data-testid="office-tab-recommendations">
+          Recomendações
+        </button>
+      </div>
+
+      <section class="office-pane" data-pane="publications">
+        <p class="section-desc" style="margin-bottom:14px">
+          Escreva ensaios e resenhas. Só é possível publicar em áreas liberadas pelo admin.
+        </p>
+        <button class="settings-action-btn" data-testid="office-new-publication">Nova publicação</button>
+        <div class="office-empty" data-testid="office-publications-empty">
+          Você ainda não tem publicações. As que você criar aparecerão aqui.
+        </div>
+      </section>
+
+      <section class="office-pane" data-pane="recommendations" hidden>
+        <p class="section-desc" style="margin-bottom:14px">
+          Suas recomendações aparecem na home do Karaboudjan.art com seu nome.
+        </p>
+        <button class="settings-action-btn" data-testid="office-new-recommendation">Nova recomendação</button>
+        <div class="office-empty" data-testid="office-recommendations-empty">
+          Você ainda não tem recomendações registradas.
+        </div>
+      </section>
+    </main>
+
+    <main class="auth-shell" id="loading"><section class="auth-card"><h1>Carregando…</h1></section></main>
+    <main class="auth-shell" id="denied" hidden>
+      <section class="auth-card">
+        <h1>Só curadores</h1>
+        <p class="auth-subtitle">
+          Esta área é exclusiva para curadores do Karaboudjan.art.
+          Se você acredita que deveria estar aqui, fale com um administrador.
+        </p>
+        <p class="auth-footer"><a href="/">Voltar ao início</a></p>
+      </section>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan.art</p></footer>
+
+    <script type="module" src="../assets/js/office.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+  </body>
+</html>

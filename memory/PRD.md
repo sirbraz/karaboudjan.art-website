@@ -89,7 +89,31 @@ FIREBASE_PROJECT_ID=blog-212cc
 FRONTEND_URL=https://karaboudjan.art
 ```
 
-### Fase B.1 (patch) — Correção do loop de imagens + integração com coleção `Users` existente
+### Fase B.2 (patch) — Nav consistente, admin/curator, Gallery, busca global
+- **Correção do erro "Email not verified"** no toggle de visibilidade: `PATCH /users/me` deixou de exigir email verificado. Usuários podem configurar perfil/privacidade mesmo antes de clicar no link. `verify.js` também força `getIdToken(true)` após verificação.
+- **Logo em todos os headers**: profile.html, settings.html, admin.html, office.html, gallery.html agora abrem com o logo Karaboudjan à esquerda linkando para `/`.
+- **Contact removido dos headers** — botão só aparece na página About (fluxo do site: Library / Gallery / About).
+- **Header com z-index: 50** + `position: relative` — fica acima de qualquer conteúdo (exceto pop-ups) sem ficar sticky no scroll.
+- **Renomear Projects → Gallery** em todos os labels + links dos headers de todas as páginas. Criada `/pages/gallery.html` com 3 cards: **Livros** (ativo → library.html), **Filmes** e **Séries** (badges "Em breve").
+- **Busca global expandida** (`assets/js/index.js`): agora consulta livros (Firestore) + usuários (`/api/users/search`) em paralelo. Suggestions com heading "Livros" + "Usuários", avatar, badges de verificado/curador ao lado do @handle, clique leva à página do perfil ou detalhes do livro.
+- **Busca da Library segue só livros** (`assets/js/library.js` sobrescreve `window.searchBooks` com uma versão books-only).
+- **Detecção automática de admin / curador**:
+  - Backend `/api/users/me` retorna `is_admin`, `is_curator`, `curator_areas`.
+  - `require_admin` bloqueia endpoints `/api/admin/*` (403 se `Users/{uid}.admin != "true"`).
+  - `PATCH /api/admin/users/{uid}/curator` grava `curator: "true"|"false"` + `curator_areas: [...]` (subset de `books/films/series`) no doc do usuário-alvo.
+  - `GET /api/admin/users?q=&limit=` lista/pesquisa usuários (limit 100).
+- **Painel Admin** (`/pages/admin.html`, `admin.js`, `admin.css`):
+  - Renderiza somente para `is_admin`; senão mostra "Acesso restrito".
+  - Cada linha tem toggle "Curador" + chips de área (Livros/Filmes/Séries) que salvam ao clicar.
+  - Busca por username com debounce.
+- **My Office** (`/pages/office.html`, `office.js`):
+  - Renderiza somente para `is_curator`; senão "Só curadores".
+  - Mostra áreas liberadas pelo admin no topo.
+  - Tabs "Publicações" / "Recomendações" com placeholders (editor + persistência ficam na próxima fase D).
+- **Selo de curador** (`CURATOR_SVG` em `auth-lib.js`) — círculo dourado #B8860B com estrela branca. Aparece ao lado do @handle no perfil, dropdown do menu, e em resultados de busca. Só quando `Users/{uid}.curator == "true"`.
+- **Menu do usuário no header** agora mostra dinamicamente: "Painel Admin" (se admin), "My Office" (se curador) — persistente em todas as páginas via `mountAuthNav()`.
+- **`brunetederibeiro@gmail.com`** setado como admin (`Users/xqzaZsGYaFh69T6IURN0LsSjcJc2.admin = "true"`) para testar o fluxo.
+- **`ricky`** setado como curador (`curator: "true"`, `curator_areas: ["books","films","series"]`) para demonstrar os dois selos juntos no perfil.
 - **Rate limit aumentado**: `IMG_RATE_LIMIT` 60→**300 req/min por IP** (60 era baixíssimo para páginas com 28+ capas + navegação; causava o "loop" reportado).
 - **Negative cache mais permissivo**: TTL 300→30 s + só cacheia status *permanentes* (404, 410, 415, 451). Erros transitórios (5xx, 429, timeouts) são retentados na próxima requisição — evita "capa presa quebrada por 5 min por causa de pico do upstream".
 - **Migração para coleção `Users`** (capital U, já existente + usada pelo app mobile):
@@ -116,11 +140,11 @@ FRONTEND_URL=https://karaboudjan.art
 **Observação Firebase**: capas do bucket `blog-212cc.appspot.com` retornam HTTP 402 mesmo em fetch direto — é problema de billing/quota da conta Firebase, fora do escopo de código.
 
 ## Backlog / Next actions
-- P0: Adicionar `cover-fetch.preview.emergentagent.com` (ou o domínio final) em **Firebase Console → Authentication → Settings → Authorized domains** para os emails de verificação/reset funcionarem em produção. `karaboudjan.art` também precisa estar lá.
-- Fase C (próxima sessão): Reading lists (JÁ LI / LENDO / PAREI DE LER / QUERO LER) — CRUD por usuário, respeitando `list_visibility`.
-- Fase D: Follow system + feed personalizado no /pages/feed.html.
-- Fase E: Widget "Sustentabilidade digital" na About consumindo `/api/img/stats` + agregando outros assets.
-- P3: Rota admin `/api/img/purge` para limpar cache seletivamente.
+- P0: Adicionar `cover-fetch.preview.emergentagent.com` (ou domínio final) em **Firebase Console → Auth → Settings → Authorized domains** para os emails de verificação/reset funcionarem.
+- **Fase C** (próxima sessão): Reading lists (JÁ LI / LENDO / PAREI / QUERO LER) — CRUD + exibição no perfil.
+- **Fase D**: Follow system, feed personalizado, editor de publicações e recomendações para curadores.
+- **Fase E**: Widget "Sustentabilidade digital" na About com métricas de todos os assets.
+- **Melhorias**: Gallery grid layout responsivo em telas grandes; suporte a login social (Google/Apple) quando o usuário quiser.
 
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.

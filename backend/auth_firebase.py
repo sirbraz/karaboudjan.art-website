@@ -195,6 +195,9 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
         "image": doc.get("image"),
         "cover": doc.get("cover"),
         "verified": _is_verified(doc.get("verified")),
+        "is_admin": _is_verified(doc.get("admin")),           # optional field
+        "is_curator": _is_verified(doc.get("curator")),       # optional field
+        "curator_areas": doc.get("curator_areas") or [],       # e.g. ["books","films","series"]
         "list_visibility": doc.get("list_visibility") or _default_visibility(),
         "follower_count": doc.get("follower_count", 0),
         "following_count": doc.get("following_count", 0),
@@ -325,7 +328,11 @@ async def get_me(user: dict = Depends(require_firebase_user)):
 
 
 @auth_router.patch("/users/me")
-async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_verified_user)):
+async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_firebase_user)):
+    """Update the caller's profile. Does NOT require email verification —
+    users need to be able to configure their profile / privacy toggles even
+    before they click the verification link (which can be delayed).
+    Sensitive changes (email/password) go through Firebase's own re-auth."""
     uid = user["uid"]
     updates: dict = {"updated_at": _now_iso()}
     if body.name is not None:
@@ -414,4 +421,106 @@ async def get_user_profile(username: str):
     return _serialize_user(uid, user_snap.to_dict(), include_email=False)
 
 
-__all__ = ["auth_router", "require_firebase_user", "require_verified_user", "fs"]
+# ---------------------------------------------------------------------------
+# Admin endpoints — only callable by users with Users/{uid}.admin == "true"
+# ---------------------------------------------------------------------------
+CURATOR_AREAS_ALLOWED = {"books", "films", "series"}
+
+
+async def require_admin(user: dict = Depends(require_firebase_user)) -> dict:
+    snap = fs.collection(USERS_COL).document(user["uid"]).get()
+    if not snap.exists or not _is_verified(snap.to_dict().get("admin")):
+        raise HTTPException(status_code=403, detail="admin_only")
+    return user
+
+
+class CuratorPatchIn(BaseModel):
+    curator: bool
+    areas: Optional[list[str]] = None
+
+
+@auth_router.get("/admin/users")
+async def admin_list_users(
+    q: Optional[str] = Query(None, min_length=0, max_length=32),
+    limit: int = Query(50, ge=1, le=100),
+    _: dict = Depends(require_admin),
+):
+    """List (or search) all Users for the admin panel."""
+    if q:
+        key = normalize_username(q)
+        end = key + "\uf8ff"
+        query_ = (
+            fs.collection(USERS_COL)
+            .where(filter=firestore.FieldFilter("username", ">=", key))
+            .where(filter=firestore.FieldFilter("username", "<=", end))
+            .limit(limit)
+        )
+    else:
+        query_ = fs.collection(USERS_COL).limit(limit)
+    out = []
+    for snap in query_.stream():
+        d = snap.to_dict()
+        out.append({
+            "uid": snap.id,
+            "username": d.get("username"),
+            "name": d.get("name") or d.get("username"),
+            "email": d.get("email"),
+            "image": d.get("image"),
+            "verified": _is_verified(d.get("verified")),
+            "is_admin": _is_verified(d.get("admin")),
+            "is_curator": _is_verified(d.get("curator")),
+            "curator_areas": d.get("curator_areas") or [],
+        })
+    return {"results": out}
+
+
+@auth_router.patch("/admin/users/{uid}/curator")
+async def admin_set_curator(uid: str, body: CuratorPatchIn, _: dict = Depends(require_admin)):
+    """Toggle curator flag + set allowed areas for a user."""
+    snap = fs.collection(USERS_COL).document(uid).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="user_not_found")
+    areas = [a for a in (body.areas or []) if a in CURATOR_AREAS_ALLOWED]
+    fs.collection(USERS_COL).document(uid).set({
+        "curator": "true" if body.curator else "false",
+        "curator_areas": areas if body.curator else [],
+        "updated_at": _now_iso(),
+    }, merge=True)
+    return {"ok": True, "uid": uid, "curator": body.curator, "areas": areas}
+
+
+@auth_router.get("/users/{username}")
+async def get_user_profile(username: str):
+    if not is_valid_username(username)[0]:
+        raise HTTPException(status_code=400, detail="invalid_username")
+    key = normalize_username(username)
+
+    # 1) Check reservation table (fast path)
+    uid: Optional[str] = None
+    reservation = fs.collection(USERNAMES_COL).document(key).get()
+    if reservation.exists:
+        uid = reservation.get("uid")
+
+    # 2) Fallback: find by username field (for accounts created by the mobile
+    #    app which never went through our reservation flow)
+    if uid is None:
+        q = (
+            fs.collection(USERS_COL)
+            .where(filter=firestore.FieldFilter("username", "==", key))
+            .limit(1)
+        )
+        for snap in q.stream():
+            uid = snap.id
+            break
+
+    if uid is None:
+        raise HTTPException(status_code=404, detail="not_found")
+
+    user_snap = fs.collection(USERS_COL).document(uid).get()
+    if not user_snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    return _serialize_user(uid, user_snap.to_dict(), include_email=False)
+
+
+
+__all__ = ["auth_router", "require_firebase_user", "require_verified_user", "require_admin", "fs"]

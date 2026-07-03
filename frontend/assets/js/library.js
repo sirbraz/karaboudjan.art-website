@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
 import { applyCover } from "./cover-fallback.js";
 
@@ -17,6 +17,35 @@ const firebaseConfig = {
 // Inicializar Firebase e Firestore
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+
+/**
+ * Library-scoped search: books only. Overrides any global searchBooks so the
+ * library page never surfaces users in its suggestions.
+ */
+window.searchBooks = async function(searchText) {
+  const box = document.getElementById("suggestions");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!searchText || !searchText.trim()) { box.style.display = "none"; return; }
+  const q = query(
+    collection(db, "books"),
+    where("name", ">=", searchText),
+    where("name", "<=", searchText + "\uf8ff"),
+    orderBy("name"),
+    limit(8),
+  );
+  const snap = await getDocs(q).catch(() => null);
+  if (!snap || snap.empty) { box.style.display = "none"; return; }
+  snap.forEach((doc) => {
+    const b = doc.data();
+    const item = document.createElement("div");
+    item.classList.add("suggestion-item");
+    item.textContent = b.name;
+    item.onclick = () => { window.location.href = `details.html?id=${doc.id}`; };
+    box.appendChild(item);
+  });
+  box.style.display = "block";
+};
 
 // Função auxiliar para extrair o ano de uma string de data
 function getYearFromDateString(dateString) {

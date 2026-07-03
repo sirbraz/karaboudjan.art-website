@@ -6,7 +6,7 @@
  * Uses proxied() for the avatar image so Firebase Storage URLs load through
  * our /api/img endpoint (avoids hotlink issues).
  */
-import { auth, apiFetch, API, mountAuthNav, VERIFIED_SVG } from "./auth-lib.js";
+import { auth, apiFetch, API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 mountAuthNav();
@@ -52,9 +52,11 @@ async function render() {
     document.getElementById("profile-name").textContent = p.name || p.username;
 
     const handleEl = document.getElementById("profile-handle");
-    handleEl.innerHTML = `@${p.username}${p.verified
-      ? ` <span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>`
-      : ""}`;
+    const badges = [
+      p.verified   ? `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>` : "",
+      p.is_curator ? `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>` : "",
+    ].filter(Boolean).join(" ");
+    handleEl.innerHTML = `@${p.username}${badges ? " " + badges : ""}`;
 
     document.getElementById("profile-bio").textContent = p.userbio || "";
     const av = document.getElementById("profile-avatar");

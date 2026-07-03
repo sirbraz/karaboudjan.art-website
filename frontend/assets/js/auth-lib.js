@@ -130,7 +130,12 @@ export function mountAuthNav() {
     let displayName = user.displayName || user.email;
     let photo = user.photoURL;
     let verified = false;
+    let isAdmin = false;
+    let isCurator = false;
     try {
+      // Refresh token so email_verified + admin claims are fresh
+      try { await user.reload(); } catch { void 0; }
+      try { await user.getIdToken(true); } catch { void 0; }
       const r = await apiFetch("/users/me");
       if (r.ok) {
         const d = await r.json();
@@ -138,12 +143,19 @@ export function mountAuthNav() {
         displayName = d.name || displayName;
         photo = d.image || photo;
         verified = !!d.verified;
+        isAdmin = !!d.is_admin;
+        isCurator = !!d.is_curator;
       }
     } catch { void 0; }
     const initial = (displayName || "?").trim().slice(0, 1).toUpperCase();
-    const badge = verified
-      ? `<span class="verified-badge verified-badge--inline" title="Perfil verificado pela curadoria" data-testid="user-menu-verified">${VERIFIED_SVG}</span>`
-      : "";
+    const badges = [
+      verified   ? `<span class="verified-badge verified-badge--inline" title="Perfil verificado pela curadoria" data-testid="user-menu-verified">${VERIFIED_SVG}</span>` : "",
+      isCurator  ? `<span class="curator-badge curator-badge--inline" title="Curador Karaboudjan.art" data-testid="user-menu-curator">${CURATOR_SVG}</span>` : "",
+    ].filter(Boolean).join(" ");
+    const adminLink = isAdmin
+      ? `<a href="/pages/admin.html" class="user-menu__item user-menu__item--admin" data-testid="nav-admin">Painel Admin</a>` : "";
+    const curatorLink = isCurator
+      ? `<a href="/pages/office.html" class="user-menu__item user-menu__item--curator" data-testid="nav-my-office">My Office</a>` : "";
     authArea.innerHTML = `
       <div class="user-menu" data-testid="user-menu">
         <button class="user-menu__trigger" data-testid="user-menu-trigger" aria-expanded="false">
@@ -152,9 +164,11 @@ export function mountAuthNav() {
         <div class="user-menu__panel" role="menu">
           <div class="user-menu__meta">
             <div class="user-menu__name">${displayName}</div>
-            <div class="user-menu__handle">@${username || ""} ${badge}</div>
+            <div class="user-menu__handle">@${username || ""} ${badges}</div>
           </div>
           <a href="/pages/profile.html${username ? `?u=${encodeURIComponent(username)}` : ""}" class="user-menu__item" data-testid="nav-my-profile">Meu perfil</a>
+          ${curatorLink}
+          ${adminLink}
           <a href="/pages/settings.html" class="user-menu__item" data-testid="nav-settings">Configurações</a>
           <button class="user-menu__item user-menu__item--danger" data-testid="nav-logout" id="logout-btn">Sair</button>
         </div>
@@ -178,12 +192,19 @@ export function mountAuthNav() {
 }
 
 /**
- * Inline SVG for the "verified by curation" badge. Rendered next to a
- * verified user's @handle on the profile page + in the header dropdown.
- * Deliberately simple + brand-neutral (blue check inside a rounded star).
+ * Inline SVG for the "verified by curation" badge.
  */
 export const VERIFIED_SVG = `
 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
   <path fill="#0088A9" d="M12 1.2l2.55 2.05 3.28-.32.32 3.28L20.2 8.8 18.9 12l1.3 3.2-2.05 2.6-.32 3.27-3.28-.31L12 22.8l-2.55-2.05-3.28.31-.32-3.27L3.8 15.2 5.1 12 3.8 8.8l2.05-2.59.32-3.28 3.28.32L12 1.2z"/>
   <path fill="#fff" d="M10.5 15.6l-3.1-3.1 1.4-1.4 1.7 1.7 4.6-4.6 1.4 1.4z"/>
+</svg>`;
+
+/**
+ * Curator badge — golden laurel-ish mark, distinct from the blue verified check.
+ */
+export const CURATOR_SVG = `
+<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+  <circle cx="12" cy="12" r="10" fill="#B8860B"/>
+  <path fill="#fff" d="M12 6l1.4 3.5 3.6.3-2.7 2.4.8 3.6L12 14 8.9 15.8l.8-3.6L7 9.8l3.6-.3z"/>
 </svg>`;

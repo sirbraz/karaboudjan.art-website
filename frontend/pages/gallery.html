@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gallery — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/gallery.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo"><img src="../assets/img/logo.png" alt="" width="42" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="gallery-shell">
+      <section class="gallery-hero">
+        <h1>Gallery</h1>
+        <p>Um hall com todas as áreas de arte do Karaboudjan.art. Escolha por onde começar.</p>
+      </section>
+
+      <section class="gallery-grid" data-testid="gallery-grid">
+        <a class="gallery-card" href="library.html" data-testid="gallery-card-books">
+          <div class="gallery-card__art gallery-card__art--books"></div>
+          <div class="gallery-card__meta">
+            <h2>Livros</h2>
+            <p>A biblioteca curada de leituras.</p>
+          </div>
+        </a>
+
+        <a class="gallery-card gallery-card--soon" href="#" data-testid="gallery-card-films" aria-disabled="true">
+          <div class="gallery-card__art gallery-card__art--films"></div>
+          <div class="gallery-card__meta">
+            <h2>Filmes</h2>
+            <p>Em breve — recomendações e ensaios sobre cinema.</p>
+            <span class="gallery-card__soon">Em breve</span>
+          </div>
+        </a>
+
+        <a class="gallery-card gallery-card--soon" href="#" data-testid="gallery-card-series" aria-disabled="true">
+          <div class="gallery-card__art gallery-card__art--series"></div>
+          <div class="gallery-card__meta">
+            <h2>Séries</h2>
+            <p>Em breve — arcos, personagens e contexto.</p>
+            <span class="gallery-card__soon">Em breve</span>
+          </div>
+        </a>
+      </section>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan.art</p></footer>
+
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+  </body>
+</html>
