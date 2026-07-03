@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
+import { applyCover } from "./cover-fallback.js";
 
 // Configuração do Firebase
 const firebaseConfig = {
@@ -86,10 +87,13 @@ async function loadFeed() {
       name.textContent = book.name || "Untitled";
 
       if (book.cover) {
-        card.style.backgroundImage = `
-          linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)),
-          url(${proxied(book.cover, { w: 800, q: 82 })})
-        `;
+        applyCover(card, book.cover, book.name, {
+          w: 800,
+          q: 82,
+          gradient: "linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))",
+        });
+      } else {
+        applyCover(card, "", book.name);
       }
 
       card.appendChild(genre);

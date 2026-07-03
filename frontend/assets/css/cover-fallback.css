@@ -1,0 +1,154 @@
+/* ============================================================
+   Cover-fallback styling — shared across all pages.
+   Loaded by every page (index.html, pages/*.html).
+   ============================================================ */
+
+.cover--fallback,
+.card.cover--fallback {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  position: relative;
+}
+
+.cover__fallback-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 10px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: Georgia, "Times New Roman", serif;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.cover__fallback-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.cover__fallback-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  max-width: 100%;
+  max-height: 4.8em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+/* Container queries — bigger covers get bigger labels */
+@container (min-width: 260px) {
+  .cover__fallback-label { font-size: 0.7rem; }
+  .cover__fallback-name  { font-size: 1.15rem; }
+}
+@container (min-width: 480px) {
+  .cover__fallback-label { font-size: 0.75rem; }
+  .cover__fallback-name  { font-size: 1.5rem; -webkit-line-clamp: 6; max-height: 8em; }
+}
+
+/* Cards on homepage / details cover are large — target them explicitly
+   because `.card`/`#cover` aren't container-typed. */
+.card.cover--fallback .cover__fallback-name {
+  font-size: 1.6rem;
+  -webkit-line-clamp: 6;
+  max-height: 8em;
+}
+.card.cover--fallback .cover__fallback-label {
+  font-size: 0.75rem;
+  margin-bottom: 10px;
+}
+#cover.cover--fallback .cover__fallback-name {
+  font-size: 2rem;
+  -webkit-line-clamp: 8;
+  max-height: 10em;
+  padding: 0 40px;
+}
+#cover.cover--fallback .cover__fallback-label {
+  font-size: 0.85rem;
+  margin-bottom: 14px;
+}
+
+/* Real <img> fallback tweaks */
+.img--fallback {
+  background: #24252A;
+}
+
+/* ============================================================
+   Bandwidth-optimization badge (populated by stats-badge.js).
+   Fixed bottom-right, subtle glass.
+   ============================================================ */
+
+.bw-badge {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: rgba(24, 25, 30, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 500 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  cursor: default;
+}
+
+.bw-badge.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.bw-badge__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+  animation: bwPulse 2.4s ease-in-out infinite;
+}
+
+.bw-badge__title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.bw-badge__stats {
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes bwPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.55; }
+}
+
+@media (max-width: 600px) {
+  .bw-badge {
+    right: 12px;
+    bottom: 12px;
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+}

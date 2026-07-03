@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
+import { applyCover } from "./cover-fallback.js";
 
 // Configuração do Firebase
 const firebaseConfig = {
@@ -55,7 +56,7 @@ async function displayLibraryBooks() {
 
         const bookCover = document.createElement("div");
         bookCover.classList.add("cover");
-        bookCover.style.backgroundImage = `url(${proxied(book.cover, { w: 400, q: 80 }) || 'assets/img/default-cover.jpg'})`;
+        applyCover(bookCover, book.cover, book.name, { w: 400, q: 80 });
 
         // Definir o título do livro com limite de 30 caracteres
         const bookTitle = document.createElement("h3");

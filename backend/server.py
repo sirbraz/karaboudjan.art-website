@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -8,6 +8,8 @@ import logging
 import hashlib
 import io
 import mimetypes
+import time
+from collections import deque
 from pathlib import Path
 from urllib.parse import urlparse
 from typing import List, Optional
@@ -51,11 +53,52 @@ IMG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 IMG_MAX_BYTES = 10 * 1024 * 1024   # 10 MB
 IMG_FETCH_TIMEOUT = 15.0
 
+# Rate limit — sliding window per client IP
+IMG_RATE_LIMIT = int(os.environ.get("IMG_RATE_LIMIT", "60"))   # requests
+IMG_RATE_WINDOW = int(os.environ.get("IMG_RATE_WINDOW", "60"))  # seconds
+
+# In-memory metrics (reset on process restart)
+_img_stats = {"hits": 0, "misses": 0}
+_ip_hits: dict[str, deque] = {}
+
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/122.0.0.0 Safari/537.36"
 )
+
+
+def _client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_rate_limit(ip: str) -> None:
+    """Raise 429 if `ip` exceeded IMG_RATE_LIMIT requests within the window."""
+    now = time.monotonic()
+    q = _ip_hits.get(ip)
+    if q is None:
+        q = deque()
+        _ip_hits[ip] = q
+    # drop expired timestamps
+    cutoff = now - IMG_RATE_WINDOW
+    while q and q[0] < cutoff:
+        q.popleft()
+    if len(q) >= IMG_RATE_LIMIT:
+        retry_after = int(max(1, IMG_RATE_WINDOW - (now - q[0])))
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests",
+            headers={"Retry-After": str(retry_after)},
+        )
+    q.append(now)
+    # opportunistic janitor: keep memory bounded
+    if len(_ip_hits) > 2048:
+        stale = [k for k, dq in _ip_hits.items() if not dq or dq[-1] < cutoff]
+        for k in stale:
+            _ip_hits.pop(k, None)
 
 
 def _cache_key(url: str, w: Optional[int], q: Optional[int]) -> str:
@@ -164,6 +207,7 @@ async def get_status_checks():
 
 @api_router.get("/img")
 async def img_proxy(
+    request: Request,
     url: str = Query(..., description="Absolute http(s) URL of the external image"),
     w: Optional[int] = Query(None, ge=16, le=4096, description="Max width in px"),
     q: Optional[int] = Query(None, ge=1, le=100, description="JPEG/WebP quality"),
@@ -174,7 +218,10 @@ async def img_proxy(
     - Optional on-the-fly resize (`w`) and quality (`q`).
     - Caches processed bytes on disk under IMG_CACHE_DIR.
     - Returns strong HTTP caching headers.
+    - Rate-limited per client IP (`IMG_RATE_LIMIT` req / `IMG_RATE_WINDOW` s).
     """
+    _check_rate_limit(_client_ip(request))
+
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=400, detail="Invalid url")
@@ -187,6 +234,7 @@ async def img_proxy(
         try:
             content_type = meta_path.read_text(encoding="utf-8").strip() or "image/jpeg"
             data = bin_path.read_bytes()
+            _img_stats["hits"] += 1
             return Response(
                 content=data,
                 media_type=content_type,
@@ -197,6 +245,8 @@ async def img_proxy(
             )
         except Exception:
             pass  # corrupt cache entry -> refetch
+
+    _img_stats["misses"] += 1
 
     headers = {
         "User-Agent": BROWSER_UA,
@@ -242,6 +292,39 @@ async def img_proxy(
             "X-Img-Proxy-Cache": "MISS",
         },
     )
+
+
+@api_router.get("/img/stats")
+async def img_stats():
+    """Return HIT/MISS counters + on-disk cache summary."""
+    total = _img_stats["hits"] + _img_stats["misses"]
+    hit_ratio = (_img_stats["hits"] / total) if total else 0.0
+
+    cache_bytes = 0
+    cached_files = 0
+    try:
+        for p in IMG_CACHE_DIR.glob("*.bin"):
+            try:
+                cache_bytes += p.stat().st_size
+                cached_files += 1
+            except OSError:
+                continue
+    except Exception:
+        pass
+
+    return {
+        "hits": _img_stats["hits"],
+        "misses": _img_stats["misses"],
+        "hit_ratio": round(hit_ratio, 4),
+        "cached_files": cached_files,
+        "cache_bytes": cache_bytes,
+        "cache_dir": str(IMG_CACHE_DIR),
+        "rate_limit": {
+            "requests": IMG_RATE_LIMIT,
+            "window_seconds": IMG_RATE_WINDOW,
+            "tracked_ips": len(_ip_hits),
+        },
+    }
 
 
 # Include the router in the main app

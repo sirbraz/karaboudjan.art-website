@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import { getFirestore, doc, getDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
+import { applyCover, applyImgCover } from "./cover-fallback.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4",
@@ -67,17 +68,17 @@ async function loadBookDetails() {
     }
 
     const coverElement = document.getElementById("cover");
+    const spineGradient = "linear-gradient(to right, rgb(255, 255, 255, 0.2) 3px, rgba(255, 255, 255, 0.5) 5px, rgba(255, 255, 255, 0.25) 7px, rgba(255, 255, 255, 0.25) 10px, transparent 12px, transparent 16px, rgba(255, 255, 255, 0.25) 17px, transparent 22px)";
     if (book.cover) {
-      const coverProxied = proxied(book.cover, { w: 1000, q: 85 });
-      const img = new Image();
-      img.src = coverProxied;
-
-      img.onload = () => {
-        coverElement.style.backgroundImage = `linear-gradient(to right, rgb(255, 255, 255, 0.2) 3px, rgba(255, 255, 255, 0.5) 5px, rgba(255, 255, 255, 0.25) 7px, rgba(255, 255, 255, 0.25) 10px, transparent 12px, transparent 16px, rgba(255, 255, 255, 0.25) 17px, transparent 22px), url(${coverProxied})`;
-        coverElement.classList.add("visible");
-      };
+      applyCover(coverElement, book.cover, book.name, {
+        w: 1000,
+        q: 85,
+        gradient: spineGradient,
+      });
+      coverElement.classList.add("visible");
     } else {
-      coverElement.style.display = "none";
+      applyCover(coverElement, "", book.name);
+      coverElement.classList.add("visible");
     }
 
     loadMoreBooks(book.author, bookId);
@@ -114,8 +115,8 @@ async function loadMoreBooks(authorName, currentBookId) {
     bookItem.classList.add("book-item");
 
     const bookCover = document.createElement("img");
-    bookCover.src = proxied(book.cover, { w: 400, q: 80 }) || "path/to/default-image.jpg";
     bookCover.alt = book.name || "Livro sem título";
+    applyImgCover(bookCover, book.cover, book.name, { w: 400, q: 80 });
     bookItem.appendChild(bookCover);
 
     const bookTitle = document.createElement("h3");
