@@ -27,7 +27,7 @@ function titleHue(title) {
   return h % 360;
 }
 
-function ensureFallbackContent(el, title) {
+function ensureFallbackContent(el) {
   if (el.querySelector(".cover__fallback-title")) return;
   const wrap = document.createElement("div");
   wrap.className = "cover__fallback-title";
@@ -35,14 +35,9 @@ function ensureFallbackContent(el, title) {
 
   const label = document.createElement("span");
   label.className = "cover__fallback-label";
-  label.textContent = "Cover indisponível";
-
-  const heading = document.createElement("strong");
-  heading.className = "cover__fallback-name";
-  heading.textContent = title || "Sem título";
+  label.textContent = "COVER INDISPONÍVEL";
 
   wrap.appendChild(label);
-  wrap.appendChild(heading);
   el.appendChild(wrap);
 }
 
@@ -52,7 +47,7 @@ function applyFallback(el, title) {
   const hue = titleHue(title);
   // Solid, on-brand gradient — no external image dependency.
   el.style.backgroundImage = `linear-gradient(135deg, hsl(${hue} 55% 22%) 0%, hsl(${(hue + 40) % 360} 40% 14%) 100%)`;
-  ensureFallbackContent(el, title);
+  ensureFallbackContent(el);
 }
 
 /**
@@ -104,10 +99,6 @@ export function applyImgCover(imgEl, rawUrl, title, opts = {}) {
 
   const showFallback = () => {
     const hue = titleHue(title);
-    const safeTitle = String(title || "Sem título")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
   <defs>
@@ -117,13 +108,7 @@ export function applyImgCover(imgEl, rawUrl, title, opts = {}) {
     </linearGradient>
   </defs>
   <rect width="400" height="600" fill="url(#g)"/>
-  <text x="200" y="285" fill="rgba(255,255,255,0.72)" font-family="Georgia,serif" font-size="18" text-anchor="middle" letter-spacing="2">COVER</text>
-  <text x="200" y="315" fill="rgba(255,255,255,0.55)" font-family="Georgia,serif" font-size="14" text-anchor="middle" letter-spacing="2">INDISPONÍVEL</text>
-  <foreignObject x="30" y="340" width="340" height="220">
-    <div xmlns="http://www.w3.org/1999/xhtml" style="color:#fff;font-family:Georgia,serif;font-size:22px;line-height:1.25;text-align:center;padding:12px;">
-      ${safeTitle}
-    </div>
-  </foreignObject>
+  <text x="200" y="305" fill="rgba(255,255,255,0.72)" font-family="Georgia,serif" font-size="18" text-anchor="middle" letter-spacing="4">COVER INDISPONÍVEL</text>
 </svg>`;
     imgEl.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     imgEl.classList.add("img--fallback");

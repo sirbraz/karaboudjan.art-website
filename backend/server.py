@@ -5,6 +5,8 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import asyncio
+import json
 import hashlib
 import io
 import mimetypes
@@ -57,9 +59,20 @@ IMG_FETCH_TIMEOUT = 15.0
 IMG_RATE_LIMIT = int(os.environ.get("IMG_RATE_LIMIT", "60"))   # requests
 IMG_RATE_WINDOW = int(os.environ.get("IMG_RATE_WINDOW", "60"))  # seconds
 
-# In-memory metrics (reset on process restart)
-_img_stats = {"hits": 0, "misses": 0}
+# Negative cache — how long to remember upstream errors so we don't hammer them
+IMG_NEG_CACHE_TTL = int(os.environ.get("IMG_NEG_CACHE_TTL", "300"))  # seconds
+
+# Mongo persistence flush interval for stats
+IMG_STATS_FLUSH_INTERVAL = int(os.environ.get("IMG_STATS_FLUSH_INTERVAL", "30"))
+
+STATS_DOC_ID = "img_proxy"
+
+# In-memory metrics (loaded from Mongo on startup, flushed periodically)
+_img_stats = {"hits": 0, "misses": 0, "neg_hits": 0, "conditional_304": 0}
 _ip_hits: dict[str, deque] = {}
+
+# Negative cache: cache_key -> (expires_at_monotonic, status, detail)
+_neg_cache: dict[str, tuple[float, int, str]] = {}
 
 BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -108,6 +121,68 @@ def _cache_key(url: str, w: Optional[int], q: Optional[int]) -> str:
 
 def _cache_paths(key: str):
     return IMG_CACHE_DIR / f"{key}.bin", IMG_CACHE_DIR / f"{key}.meta"
+
+
+def _read_meta(meta_path: Path) -> dict:
+    """Parse the .meta sidecar. Accepts both legacy plain-text (content-type only)
+    and JSON format `{"content_type": ..., "etag": ..., "last_modified": ...}`.
+    Never raises — returns {} on any error.
+    """
+    try:
+        raw = meta_path.read_text(encoding="utf-8").strip()
+    except Exception:
+        return {}
+    if not raw:
+        return {}
+    if raw.startswith("{"):
+        try:
+            m = json.loads(raw)
+            if isinstance(m, dict):
+                return m
+        except Exception:
+            return {}
+    # legacy: bare content-type
+    return {"content_type": raw}
+
+
+def _write_meta(meta_path: Path, content_type: str,
+                etag: Optional[str] = None,
+                last_modified: Optional[str] = None) -> None:
+    payload = {"content_type": content_type}
+    if etag:
+        payload["etag"] = etag
+    if last_modified:
+        payload["last_modified"] = last_modified
+    try:
+        meta_path.write_text(json.dumps(payload), encoding="utf-8")
+    except Exception as e:
+        logger.warning("Meta write failed: %s", e)
+
+
+def _negative_cache_get(key: str) -> Optional[tuple[int, str]]:
+    """Return (status, detail) if a fresh negative entry exists for this key."""
+    if IMG_NEG_CACHE_TTL <= 0:
+        return None
+    entry = _neg_cache.get(key)
+    if not entry:
+        return None
+    expires_at, status, detail = entry
+    if time.monotonic() >= expires_at:
+        _neg_cache.pop(key, None)
+        return None
+    return status, detail
+
+
+def _negative_cache_set(key: str, status: int, detail: str) -> None:
+    if IMG_NEG_CACHE_TTL <= 0:
+        return
+    _neg_cache[key] = (time.monotonic() + IMG_NEG_CACHE_TTL, status, detail)
+    # bound memory: drop expired opportunistically
+    if len(_neg_cache) > 4096:
+        now = time.monotonic()
+        for k in list(_neg_cache.keys()):
+            if _neg_cache[k][0] < now:
+                _neg_cache.pop(k, None)
 
 
 def _guess_content_type(url: str, upstream_ct: Optional[str]) -> Optional[str]:
@@ -217,7 +292,8 @@ async def img_proxy(
     - Fetches server-side with a browser User-Agent (no Referer from browser).
     - Optional on-the-fly resize (`w`) and quality (`q`).
     - Caches processed bytes on disk under IMG_CACHE_DIR.
-    - Returns strong HTTP caching headers.
+    - Emits `ETag` and honours client `If-None-Match` → 304 with no body.
+    - Negative-cache upstream errors for `IMG_NEG_CACHE_TTL` seconds.
     - Rate-limited per client IP (`IMG_RATE_LIMIT` req / `IMG_RATE_WINDOW` s).
     """
     _check_rate_limit(_client_ip(request))
@@ -228,11 +304,36 @@ async def img_proxy(
 
     key = _cache_key(url, w, q)
     bin_path, meta_path = _cache_paths(key)
+    etag = f'"{key[:16]}"'
 
-    # Serve from disk cache if available
+    # 1) Client conditional request → 304
+    if request.headers.get("if-none-match") == etag and bin_path.exists():
+        _img_stats["conditional_304"] += 1
+        return Response(
+            status_code=304,
+            headers={
+                "ETag": etag,
+                "Cache-Control": "public, max-age=604800, immutable",
+                "X-Img-Proxy-Cache": "REVALIDATED",
+            },
+        )
+
+    # 2) Negative cache: don't hammer upstream if it recently errored
+    neg = _negative_cache_get(key)
+    if neg is not None:
+        _img_stats["neg_hits"] += 1
+        status, detail = neg
+        raise HTTPException(
+            status_code=status,
+            detail=detail,
+            headers={"X-Img-Proxy-Cache": "NEG-HIT"},
+        )
+
+    # 3) Serve from disk cache if available
     if bin_path.exists() and meta_path.exists():
         try:
-            content_type = meta_path.read_text(encoding="utf-8").strip() or "image/jpeg"
+            meta = _read_meta(meta_path)
+            content_type = meta.get("content_type") or "image/jpeg"
             data = bin_path.read_bytes()
             _img_stats["hits"] += 1
             return Response(
@@ -240,6 +341,7 @@ async def img_proxy(
                 media_type=content_type,
                 headers={
                     "Cache-Control": "public, max-age=604800, immutable",
+                    "ETag": etag,
                     "X-Img-Proxy-Cache": "HIT",
                 },
             )
@@ -248,19 +350,43 @@ async def img_proxy(
 
     _img_stats["misses"] += 1
 
+    # 4) Upstream fetch — with conditional headers if we have prior ETag/LM
+    prior_meta = _read_meta(meta_path) if meta_path.exists() else {}
     headers = {
         "User-Agent": BROWSER_UA,
         "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9,pt-BR;q=0.8,pt;q=0.7",
     }
+    if prior_meta.get("etag"):
+        headers["If-None-Match"] = prior_meta["etag"]
+    if prior_meta.get("last_modified"):
+        headers["If-Modified-Since"] = prior_meta["last_modified"]
 
     try:
         async with httpx.AsyncClient(timeout=IMG_FETCH_TIMEOUT, follow_redirects=True) as hc:
             resp = await hc.get(url, headers=headers)
     except httpx.HTTPError as e:
-        raise HTTPException(status_code=502, detail=f"Upstream fetch failed: {e.__class__.__name__}")
+        detail = f"Upstream fetch failed: {e.__class__.__name__}"
+        _negative_cache_set(key, 502, detail)
+        raise HTTPException(status_code=502, detail=detail)
+
+    # 5) Upstream said "not modified" — serve our cached bytes if we have them
+    if resp.status_code == 304 and bin_path.exists():
+        meta = _read_meta(meta_path)
+        content_type = meta.get("content_type") or "image/jpeg"
+        data = bin_path.read_bytes()
+        return Response(
+            content=data,
+            media_type=content_type,
+            headers={
+                "Cache-Control": "public, max-age=604800, immutable",
+                "ETag": etag,
+                "X-Img-Proxy-Cache": "UPSTREAM-304",
+            },
+        )
 
     if resp.status_code >= 400:
+        _negative_cache_set(key, resp.status_code, "Upstream error")
         raise HTTPException(status_code=resp.status_code, detail="Upstream error")
 
     data = resp.content
@@ -269,6 +395,7 @@ async def img_proxy(
 
     content_type = _guess_content_type(url, resp.headers.get("content-type"))
     if not content_type:
+        _negative_cache_set(key, 415, "Upstream is not an image")
         raise HTTPException(status_code=415, detail="Upstream is not an image")
 
     if w or q:
@@ -277,10 +404,15 @@ async def img_proxy(
         except Exception as e:
             logger.warning("Resize failed for %s: %s", url, e)
 
-    # Persist to disk cache (best-effort)
+    # Persist to disk cache with ETag/Last-Modified metadata
     try:
         bin_path.write_bytes(data)
-        meta_path.write_text(content_type, encoding="utf-8")
+        _write_meta(
+            meta_path,
+            content_type,
+            etag=resp.headers.get("etag"),
+            last_modified=resp.headers.get("last-modified"),
+        )
     except Exception as e:
         logger.warning("Cache write failed: %s", e)
 
@@ -289,6 +421,7 @@ async def img_proxy(
         media_type=content_type,
         headers={
             "Cache-Control": "public, max-age=604800, immutable",
+            "ETag": etag,
             "X-Img-Proxy-Cache": "MISS",
         },
     )
@@ -312,13 +445,23 @@ async def img_stats():
     except Exception:
         pass
 
+    # count fresh negative-cache entries
+    now = time.monotonic()
+    fresh_neg = sum(1 for _, entry in _neg_cache.items() if entry[0] > now)
+
     return {
         "hits": _img_stats["hits"],
         "misses": _img_stats["misses"],
         "hit_ratio": round(hit_ratio, 4),
+        "conditional_304": _img_stats["conditional_304"],
+        "neg_hits": _img_stats["neg_hits"],
         "cached_files": cached_files,
         "cache_bytes": cache_bytes,
         "cache_dir": str(IMG_CACHE_DIR),
+        "negative_cache": {
+            "ttl_seconds": IMG_NEG_CACHE_TTL,
+            "entries": fresh_neg,
+        },
         "rate_limit": {
             "requests": IMG_RATE_LIMIT,
             "window_seconds": IMG_RATE_WINDOW,
@@ -339,6 +482,68 @@ app.add_middleware(
 )
 
 
+# ---------------------------------------------------------------------------
+# Stats persistence — load on startup, flush periodically + on shutdown.
+# ---------------------------------------------------------------------------
+_stats_flush_task: Optional[asyncio.Task] = None
+
+
+async def _load_stats_from_mongo():
+    try:
+        doc = await db.img_proxy_stats.find_one({"_id": STATS_DOC_ID})
+        if doc:
+            for k in ("hits", "misses", "neg_hits", "conditional_304"):
+                v = doc.get(k)
+                if isinstance(v, int) and v >= 0:
+                    _img_stats[k] = v
+            logger.info("Loaded img proxy stats from Mongo: %s", _img_stats)
+    except Exception as e:
+        logger.warning("Could not load img proxy stats from Mongo: %s", e)
+
+
+async def _flush_stats_to_mongo():
+    try:
+        await db.img_proxy_stats.update_one(
+            {"_id": STATS_DOC_ID},
+            {
+                "$set": {
+                    **{k: _img_stats[k] for k in ("hits", "misses", "neg_hits", "conditional_304")},
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
+            upsert=True,
+        )
+    except Exception as e:
+        logger.warning("Could not flush img proxy stats to Mongo: %s", e)
+
+
+async def _stats_flush_loop():
+    while True:
+        try:
+            await asyncio.sleep(IMG_STATS_FLUSH_INTERVAL)
+            await _flush_stats_to_mongo()
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("Stats flush loop error: %s", e)
+
+
+@app.on_event("startup")
+async def _on_startup():
+    await _load_stats_from_mongo()
+    global _stats_flush_task
+    _stats_flush_task = asyncio.create_task(_stats_flush_loop())
+
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    global _stats_flush_task
+    if _stats_flush_task is not None:
+        _stats_flush_task.cancel()
+        try:
+            await _stats_flush_task
+        except Exception:
+            pass
+    # final flush so we don't lose the last batch of counters
+    await _flush_stats_to_mongo()
     client.close()

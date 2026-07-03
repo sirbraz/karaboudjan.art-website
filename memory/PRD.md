@@ -36,11 +36,19 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 - `frontend/assets/js/proxied.js` (ES module) criado e aplicado em `index.js`, `library.js`, `results.js`, `details.js`.
 
 ### Fase 2 — Fallback visual, rate-limit, stats, cache persistente
-- `frontend/assets/js/cover-fallback.js`: `applyCover()` (para elementos com background-image) e `applyImgCover()` (para `<img>`), com pre-load probe + gradiente hue-hasheado por título + label `COVER INDISPONÍVEL`.
+- `frontend/assets/js/cover-fallback.js`: `applyCover()` e `applyImgCover()`, com pre-load probe + gradiente hue-hasheado por título.
 - `frontend/assets/css/cover-fallback.css`: estilos + badge de otimização.
 - `frontend/assets/js/stats-badge.js`: badge flutuante que consome `/api/img/stats`.
-- Todos os HTMLs (`index`, `pages/library`, `pages/details`, `pages/results`) referenciam `cover-fallback.css` + `stats-badge.js`.
-- Backend: rate-limit sliding-window por IP (`_check_rate_limit`), endpoint `/api/img/stats`, cache path via `backend/.env`.
+- Backend: rate-limit sliding-window por IP, endpoint `/api/img/stats`, cache path via `backend/.env`.
+
+### Fase 3 — ETag/If-None-Match, negative cache TTL, Mongo counters, refinamento do fallback
+- **Fallback simplificado**: placeholder mostra apenas `COVER INDISPONÍVEL`, sem o título do livro dentro do card. Hue-hash por título mantido para variedade visual.
+- **ETag emitidos** em toda resposta de proxy (`"<primeiros 16 hex do cache_key>"`). Se o cliente enviar `If-None-Match` casando, servidor responde **304 REVALIDATED** sem corpo.
+- **Revalidação com upstream**: quando refetch é necessário, proxy envia `If-None-Match`/`If-Modified-Since` do meta anterior. Upstream 304 → servimos bytes do cache com header `X-Img-Proxy-Cache: UPSTREAM-304`.
+- **Meta em JSON**: `{"content_type","etag","last_modified"}`. Retrocompatível com meta legado plain-text.
+- **Negative cache**: erros upstream (429/4xx/5xx) e não-imagens (415) são memoizados por `IMG_NEG_CACHE_TTL` segundos (default 300). Chamadas subsequentes retornam o mesmo erro com `X-Img-Proxy-Cache: NEG-HIT` sem tocar o upstream.
+- **Persistência de counters em Mongo** (`img_proxy_stats._id="img_proxy"`): startup carrega do Mongo → in-memory; background task flusha a cada `IMG_STATS_FLUSH_INTERVAL` s (default 30); shutdown faz flush final. Sobrevive a restart de supervisor.
+- Novos campos em `/api/img/stats`: `conditional_304`, `neg_hits`, `negative_cache.{ttl_seconds, entries}`.
 
 ## Validação end-to-end (todos ✅)
 - `picsum.photos` → 200 MISS na 1ª, HIT na 2ª chamada.
@@ -56,10 +64,8 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 
 ## Backlog / Next actions
 - P1: Regularizar Firebase Storage `blog-212cc` (billing) para as capas reais voltarem.
-- P2: `ETag`/`If-None-Match` no proxy para revalidação econômica com upstream.
-- P2: TTL configurável para cache negativo (evita re-tentativa em upstream em erro por N minutos).
-- P3: Persistir counters (hits/misses) em Mongo para não perder no restart.
 - P3: Rota admin `/api/img/purge?prefix=...` para limpar cache seletivamente.
+- P3: Cabeçalho `Vary: If-None-Match` + suporte a WebP negotiation via `Accept`.
 
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
@@ -75,3 +81,5 @@ Repositório de referência: https://github.com/sirbraz/karaboudjan.art-website
 ## Environment
 - `IMG_CACHE_DIR=/app/backend/.img_cache` — persistente ao restart do supervisor.
 - `IMG_RATE_LIMIT=60`, `IMG_RATE_WINDOW=60` — 60 req/min por IP (429 + Retry-After).
+- `IMG_NEG_CACHE_TTL=300` — segundos para memoizar erros upstream (0 desativa).
+- `IMG_STATS_FLUSH_INTERVAL=30` — período do flush de counters para Mongo.
