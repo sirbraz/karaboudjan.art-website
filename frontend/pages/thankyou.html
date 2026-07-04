@@ -19,10 +19,22 @@
           <li><a href="#">About</a></li>
         </ul>
       </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="thankyou-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
     </header>
     <!--=============== MAIN CONTENT ===============-->
     <main></main>
       <script type="module" src="../assets/js/header-toggle.js"></script>
     <script type="module" src="../assets/js/notifications.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
   </body>
 </html>

@@ -187,6 +187,17 @@ FRONTEND_URL=https://karaboudjan.art
 - **Quadro de recados no Contato**: `wall.py` com POST/GET/DELETE `/api/wall/messages`. Delete pelo autor ou admin.
 - **Race condition fix** (`settings.js`): toggles de visibilidade `disabled` até `/users/me` carregar.
 
+### Fase D (batch 5) — Backfill, Notificações in-app, Share, Padronização final de header (2026-02-05)
+- **Backfill script** (`backend/scripts/backfill_follow_counts.py`): recomputa `follower_count`/`following_count` para todos os `Users`. Idempotente. Executado uma vez (11 users).
+- **Notificações in-app** (`backend/notifications.py` + `frontend/assets/js/notifications.js`):
+  - Backend: `GET /api/notifications/me`, `GET /api/notifications/me/unread-count`, `POST /api/notifications/mark-read` (aceita `{ids}` ou `{all:true}`), `DELETE /api/notifications/{id}`.
+  - Triggers: `create_follow_notification()` chamado em `follows.py`; `create_new_post_notifications()` (fanout) chamado em `posts.py` após criar publication/recommendation.
+  - Frontend: `notifications.js` auto-mounta o sino no `<header>` de TODAS as páginas (inclusive Contato), fica hidden para anônimos, polling da contagem a cada 30s, dropdown com últimas 20 notificações, mark-all-as-read.
+- **Post permalink** (`backend/posts.py`: `GET /api/posts/{id}` + `frontend/pages/post.html` + `assets/js/post.js`): página shareable de uma publicação/recomendação.
+- **Botão compartilhar** nos cards da Home + no post.html: `navigator.clipboard.writeText` com fallback via `window.prompt`, feedback visual 'Copiado!' por 1.6s.
+- **Padronização final de header**: login/register/forgot/verify/thankyou/library/results/details agora têm mesmo `<a class='logo'>...</a>` + nav Library/Gallery/About + `.search-container` + `.nav-auth-area` idênticos à Home. Contato mantém o dele (exceção requisitada).
+
+
 ### Fase D (parcial) — Follows + Foto de perfil + Bug fixes (2026-02-03)
 - **Follow system backend** (`backend/follows.py`): `POST/DELETE /api/follow/{username}`, `GET /api/follow/{username}/status`, `GET /api/users/{username}/followers|following`. Contadores `follower_count`/`following_count` mantidos com `Increment` atômico em `Users/{uid}`.
 - **Follow UI no perfil** (`profile.html` + `profile.js`): botão Seguir/Seguindo com update otimista + rollback em erro, contadores clicáveis, "Editar perfil" quando é o próprio user.
