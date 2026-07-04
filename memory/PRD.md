@@ -198,6 +198,14 @@ FRONTEND_URL=https://karaboudjan.art
 - **Padronização final de header**: login/register/forgot/verify/thankyou/library/results/details agora têm mesmo `<a class='logo'>...</a>` + nav Library/Gallery/About + `.search-container` + `.nav-auth-area` idênticos à Home. Contato mantém o dele (exceção requisitada).
 
 
+
+### Fase D (batch 6) — Favoritos, Web Push, Follow/Fav em cards, Trocar email/senha (2026-02-06)
+- **Favoritos** (`backend/favorites.py` + `frontend/pages/favorites.html` + `assets/js/favorites.js`): POST/DELETE `/api/favorites/{post_id}`, GET status + list. Botão coração no card da Home e no permalink. Página `/pages/favorites.html` (auth required) lista tudo com opção de remover.
+- **Web Push Notifications** (`backend/webpush_module.py` + `assets/js/push-lib.js` + `service-worker.js`): VAPID keys em `/app/backend/secrets/` + `.env`. Endpoints `/api/push/{public-key,subscribe,unsubscribe}`. Toggle em Configurações liga/desliga a assinatura + auto-resume no load quando permissão já concedida. Fanout automático integrado em `create_follow_notification` e `create_new_post_notifications` via `send_push_to_user()` — prune de 404/410 subs.
+- **Botão Seguir no card** (Home + permalink): `.follow-btn--card` (preto ↔ 'Seguindo' branco com borda). Escondido se autor for o próprio usuário logado ou anônimo.
+- **Botão Favoritar no card** (Home + permalink): coração, vermelho quando ativo, alterna via /api/favorites.
+- **Change email/password via Firebase**: `settings.js` já usa `verifyBeforeUpdateEmail` (email) e `sendPasswordResetEmail` (senha). UI reorganizada em `.settings-actions-row` com 3 botões.
+
 ### Fase D (parcial) — Follows + Foto de perfil + Bug fixes (2026-02-03)
 - **Follow system backend** (`backend/follows.py`): `POST/DELETE /api/follow/{username}`, `GET /api/follow/{username}/status`, `GET /api/users/{username}/followers|following`. Contadores `follower_count`/`following_count` mantidos com `Increment` atômico em `Users/{uid}`.
 - **Follow UI no perfil** (`profile.html` + `profile.js`): botão Seguir/Seguindo com update otimista + rollback em erro, contadores clicáveis, "Editar perfil" quando é o próprio user.

@@ -284,7 +284,7 @@ function refreshPushUI() {
   pushToggle.checked = state === "granted";
   pushDesc.textContent = state === "granted"
     ? "Notificações push ativas."
-    : "Requer permissão do navegador.";
+    : "Clique para ativar. Vamos pedir permissão do navegador.";
 }
 refreshPushUI();
 
