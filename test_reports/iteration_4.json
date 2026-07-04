@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 4 (backfill + notifications + share + post permalink + header standardization) validated end-to-end. Backend pytest 11/11 pass. Frontend Playwright: notif-bell visible on all 10 tested pages logged in (about/gallery/library/settings/office/profile/admin/contact/results/details), badge shows '2' initially, panel opens with correct items ('Bob QA publicou: Diario de Um Fantasma' + 'Bob QA começou a te seguir.' + prior new_post entries), mark-all zeros the badge (hidden). Network share button copies exact URL '.../pages/post.html?id=<id>' to clipboard and toggles text to 'Copiado!' for ~1.6s. Post permalink renders title/author (Bob QA)/area (Livros)/kind (Publicação)/date and post-share-btn also copies URL. Fanout confirmed: Bob criando publicação incrementa unread da Alice (before→after via /api/notifications/me/unread-count) e a nova notif aparece em /api/notifications/me com post_id correspondente. Anon user (localStorage+IndexedDB clear) on /index.html: notif-root está oculto e auth area mostra 'Entrar/Criar conta' — correto.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Auth pages (login.html, register.html, forgot.html, verify.html)", "issues": ["Header nestas páginas NÃO tem a .search-container (#search-input) — divergência do requisito 'todas as páginas com header idêntico ao da Home, exceto Contato'. Contato tem a busca; auth pages não. Se a intenção era permitir header enxuto em auth flows, considerar exceção explícita; caso contrário, adicionar a search-container."]},
+      {"screen": "library.html / results.html / details.html / contact.html", "issues": ["A tag do logo usa `<img class='logo'>` diretamente (sem o wrapper `<a class='logo'><img/></a>` da Home). Cosmético: o logo aparece corretamente, mas o seletor `header a.logo img` do requisito falha nessas páginas. Padronizar para `<a class='logo' href='/'><img .../></a>` como nas demais."]},
+      {"screen": "Home 'Da sua rede' cards", "issues": ["Investigado o 'bar preto no topo' mencionado no risco visual — é intencional: .network-post__meta e .network-post__footer usam mesmo bg escuro do share button, criando um cabeçalho/rodapé escuro consistente em cada card. Não é bug, é design language."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration4_flows.py",
+    "/app/test_reports/pytest/iter4_results.xml"
+  ],
+  "action_items": [
+    "OPCIONAL/LOW: padronizar wrapper `<a class='logo'>` do logo nas páginas library/contact/results/details para bater 100% com o header da Home.",
+    "OPCIONAL/LOW: decidir se .search-container deve aparecer em login/register/forgot/verify — hoje não aparece; requisito diz 'todas exceto contato', então adicionar (ou documentar exceção para auth pages)."
+  ],
+  "critical_code_review_comments": [
+    "notifications.py: fanout usa firestore batch com commit a cada 400 — bom padrão para escala. Ok.",
+    "notifications.py: falha de fanout é silenciada (logger.warning) — bom, não bloqueia a criação do post.",
+    "posts.py: GET /api/posts/{post_id} é público (sem auth) — correto para permalinks compartilháveis. Retorna 404 quando não encontrado.",
+    "notifications.js: mount() aguarda auth.onAuthStateChanged corretamente antes de decidir hidden — ok. Polling de 30s para unread-count é razoável.",
+    "post.js: usa navigator.clipboard.writeText com fallback via window.prompt — bom fallback para navegadores sem permission.",
+    "follows.py: increment/decrement usam firestore.Increment — atômico. Backfill script já normalizou 11 usuários. Contador nunca fica <0 no teste (validado com unfollow+refollow)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration4_flows.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% dos flows críticos"},
+  "test_credentials": "qa.alice@example.com / Test1234! (segue Bob), qa.bob@example.com / Test1234! (curator books/films/series)",
+  "seed_data_creation": "Durante o teste: (1) Bob unfollow+refollow de qa_alice para gerar notif follow. (2) Bob criou publicação 'Diario de Um Fantasma' (id 1c28333d5b58...) para gerar notif new_post + testar permalink+share. Posts efêmeros de pytest são deletados no teardown; o post 'Diario de Um Fantasma' permanece para próxima iteração inspecionar.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend/frontend do iteration 4 100% ok. Se main agent atualizar headers das auth pages (login/register/forgot/verify) ou padronizar wrapper do logo, revalidar seletor `header a.logo img` e presença de #search-input em cada uma. Endpoints validados: GET /api/users/{username} inclui follower_count/following_count (int); GET/POST/DELETE /api/notifications/*; POST /api/notifications/mark-read aceita {all:true} ou {ids:[..]} (400 se nenhum); GET /api/posts/{id} público. Frontend: bell mounta pelo notifications.js dentro do <header> antes de .nav-auth-area; para testar unauth de verdade, limpar localStorage+IndexedDB e recarregar (signOut via dynamic import do firebase-auth NÃO afeta a instância do app).",
+  "rca of the issue": "N/A — nenhum bug crítico encontrado."
+}

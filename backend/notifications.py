@@ -1,0 +1,211 @@
+"""
+In-app notifications — Karaboudjan.art.
+
+Firestore layout:
+    notifications/{notif_id} = {
+        id, user_uid,      # recipient
+        kind,              # "follow" | "new_post"
+        actor_uid, actor_username, actor_name, actor_image,
+        post_id?, post_title?, post_kind?, post_area?,
+        created_at, read (bool)
+    }
+
+Endpoints (all under /api):
+    GET   /notifications/me              — recent (default limit 30, ?unread=1)
+    GET   /notifications/me/unread-count — { count }
+    POST  /notifications/mark-read       — { ids: [..] } or { all: true }
+    DELETE /notifications/{id}
+"""
+from __future__ import annotations
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Optional, List
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from firebase_admin import firestore
+from pydantic import BaseModel, Field
+
+from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user
+
+logger = logging.getLogger(__name__)
+NOTIF_COL = "notifications"
+FOLLOWS_COL = "follows"
+
+notif_router = APIRouter()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _actor_snapshot(actor_uid: str) -> dict:
+    snap = fs.collection(USERS_COL).document(actor_uid).get()
+    if not snap.exists:
+        return {"actor_uid": actor_uid, "actor_username": "", "actor_name": "", "actor_image": ""}
+    p = _serialize_user(actor_uid, snap.to_dict())
+    return {
+        "actor_uid": actor_uid,
+        "actor_username": p.get("username", ""),
+        "actor_name": p.get("name", ""),
+        "actor_image": p.get("image") or "",
+        "actor_verified": bool(p.get("verified")),
+        "actor_is_curator": bool(p.get("is_curator")),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Producers — called by follows.py and posts.py
+# ---------------------------------------------------------------------------
+
+def create_follow_notification(followee_uid: str, follower_uid: str) -> None:
+    if followee_uid == follower_uid:
+        return
+    try:
+        actor = _actor_snapshot(follower_uid)
+        nid = uuid.uuid4().hex
+        doc = {
+            "id": nid,
+            "user_uid": followee_uid,
+            "kind": "follow",
+            "created_at": _now(),
+            "read": False,
+            **actor,
+        }
+        fs.collection(NOTIF_COL).document(nid).set(doc)
+    except Exception as e:
+        logger.warning("follow notif failed: %s", e)
+
+
+def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
+    """Notify everyone who follows the author about a new curator post."""
+    try:
+        # Everybody who follows author_uid
+        q = fs.collection(FOLLOWS_COL).where(
+            filter=firestore.FieldFilter("followee_uid", "==", author_uid)
+        ).limit(2000)
+
+        followers: List[str] = [snap.get("follower_uid") for snap in q.stream()]
+        if not followers:
+            return
+        actor = _actor_snapshot(author_uid)
+
+        batch = fs.batch()
+        n = 0
+        for uid in followers:
+            if uid == author_uid:
+                continue
+            nid = uuid.uuid4().hex
+            doc = {
+                "id": nid,
+                "user_uid": uid,
+                "kind": "new_post",
+                "post_id":    post_doc.get("id"),
+                "post_title": post_doc.get("title", ""),
+                "post_kind":  post_doc.get("kind"),
+                "post_area":  post_doc.get("area"),
+                "created_at": _now(),
+                "read": False,
+                **actor,
+            }
+            batch.set(fs.collection(NOTIF_COL).document(nid), doc)
+            n += 1
+            if n % 400 == 0:
+                batch.commit()
+                batch = fs.batch()
+        batch.commit()
+    except Exception as e:
+        logger.warning("post notif fanout failed: %s", e)
+
+
+# ---------------------------------------------------------------------------
+# Consumer endpoints
+# ---------------------------------------------------------------------------
+
+@notif_router.get("/notifications/me")
+async def list_my_notifications(
+    unread: bool = Query(False),
+    limit: int = Query(30, ge=1, le=100),
+    user: dict = Depends(require_firebase_user),
+):
+    q = fs.collection(NOTIF_COL).where(
+        filter=firestore.FieldFilter("user_uid", "==", user["uid"])
+    ).limit(limit * 4)
+    items: List[dict] = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if unread and d.get("read"):
+            continue
+        items.append(d)
+    items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    return {"results": items[:limit]}
+
+
+@notif_router.get("/notifications/me/unread-count")
+async def unread_count(user: dict = Depends(require_firebase_user)):
+    q = fs.collection(NOTIF_COL).where(
+        filter=firestore.FieldFilter("user_uid", "==", user["uid"])
+    ).limit(200)
+    count = 0
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if not d.get("read"):
+            count += 1
+    return {"count": count}
+
+
+class MarkReadIn(BaseModel):
+    ids: Optional[List[str]] = Field(default=None)
+    all: bool = False
+
+
+@notif_router.post("/notifications/mark-read")
+async def mark_read(body: MarkReadIn, user: dict = Depends(require_firebase_user)):
+    uid = user["uid"]
+    if body.all:
+        q = fs.collection(NOTIF_COL).where(
+            filter=firestore.FieldFilter("user_uid", "==", uid)
+        ).limit(500)
+        batch = fs.batch()
+        n = 0
+        for snap in q.stream():
+            d = snap.to_dict() or {}
+            if d.get("read"):
+                continue
+            batch.set(snap.reference, {"read": True}, merge=True)
+            n += 1
+            if n % 400 == 0:
+                batch.commit()
+                batch = fs.batch()
+        batch.commit()
+        return {"ok": True, "updated": n}
+
+    if not body.ids:
+        raise HTTPException(status_code=400, detail="ids_required")
+    updated = 0
+    for nid in body.ids[:100]:
+        ref = fs.collection(NOTIF_COL).document(nid)
+        snap = ref.get()
+        if not snap.exists:
+            continue
+        d = snap.to_dict() or {}
+        if d.get("user_uid") != uid:
+            continue
+        ref.set({"read": True}, merge=True)
+        updated += 1
+    return {"ok": True, "updated": updated}
+
+
+@notif_router.delete("/notifications/{notif_id}")
+async def delete_notification(notif_id: str, user: dict = Depends(require_firebase_user)):
+    ref = fs.collection(NOTIF_COL).document(notif_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    if (snap.to_dict() or {}).get("user_uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="forbidden")
+    ref.delete()
+    return {"ok": True}
+
+
+__all__ = ["notif_router", "create_follow_notification", "create_new_post_notifications"]

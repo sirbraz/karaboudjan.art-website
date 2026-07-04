@@ -527,3 +527,303 @@ img.network-post__avatar { object-fit: cover; }
 @media (max-width: 500px) {
     .network-feed__header h2 { font-size: 1.25rem; }
 }
+
+/* ============================================================
+   Notification bell (universal — mounted on every page)
+   ============================================================ */
+
+.notif-root {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin-right: 6px;
+}
+
+.notif-bell {
+    background: transparent;
+    border: none;
+    color: #fbfbfb;
+    padding: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    transition: background 0.15s ease;
+    position: relative;
+}
+.notif-bell:hover { background: rgba(255, 255, 255, 0.08); }
+
+.notif-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    line-height: 1.2;
+    min-width: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #24252A;
+}
+
+.notif-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 340px;
+    max-width: 92vw;
+    background: #fff;
+    color: #24252A;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    z-index: 500;
+    overflow: hidden;
+}
+
+.notif-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #f3f4f6;
+    font-size: 0.9rem;
+}
+.notif-panel__head strong {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+}
+.notif-mark-all {
+    background: transparent;
+    border: none;
+    color: #0088A9;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-family: "Poppins", sans-serif;
+}
+.notif-mark-all:hover { text-decoration: underline; }
+
+.notif-panel__list {
+    max-height: 380px;
+    overflow-y: auto;
+}
+
+.notif-empty {
+    padding: 30px 20px;
+    color: #9ca3af;
+    text-align: center;
+    font-size: 0.88rem;
+    font-style: italic;
+}
+
+.notif-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 16px;
+    text-decoration: none;
+    color: inherit;
+    border-bottom: 1px solid #f9fafb;
+    transition: background 0.15s ease;
+    position: relative;
+}
+.notif-item:hover { background: #f9fafb; }
+.notif-item.is-unread { background: rgba(0, 136, 169, 0.04); }
+
+.notif-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.88rem;
+    overflow: hidden;
+}
+img.notif-avatar { object-fit: cover; }
+
+.notif-item__body { flex: 1; min-width: 0; }
+.notif-item__text {
+    color: #24252A;
+    font-size: 0.85rem;
+    line-height: 1.35;
+    margin-bottom: 3px;
+}
+.notif-item__text em { font-style: normal; color: #0088A9; font-weight: 500; }
+.notif-item__time {
+    font-size: 0.72rem;
+    color: #9ca3af;
+}
+
+.notif-item__dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #0088A9;
+    flex-shrink: 0;
+}
+
+@media (max-width: 500px) {
+    .notif-panel { right: -12px; }
+}
+
+/* Share button on network posts */
+.network-post__footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #f3f4f6;
+}
+.network-post__share {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    color: #6b7280;
+    font-size: 0.78rem;
+    font-family: "Poppins", sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.network-post__share:hover {
+    background: #f9fafb;
+    color: #24252A;
+    border-color: #d1d5db;
+}
+.network-post__share.is-copied {
+    background: #10b981;
+    color: #fff;
+    border-color: #10b981;
+}
+.network-post__title-link {
+    color: inherit;
+    text-decoration: none;
+}
+.network-post__title-link:hover .network-post__title { color: #0088A9; }
+
+/* Post permalink view */
+.post-shell {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+}
+
+.post-loading, .post-notfound {
+    padding: 60px 20px;
+    text-align: center;
+    color: #6b7280;
+}
+.post-notfound h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+    margin-bottom: 10px;
+}
+.post-notfound a { color: #0088A9; text-decoration: none; }
+
+.post-view {
+    background: #fff;
+    padding: 40px 44px;
+    border-radius: 14px;
+    box-shadow: 0 20px 50px -30px rgba(0, 30, 45, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.post-view__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: #6b7280;
+    margin-bottom: 18px;
+}
+.post-view__author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: #24252A;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+.post-view__avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    font-weight: 600;
+    overflow: hidden;
+}
+.post-view__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.post-view__author-name { display: inline-flex; align-items: center; gap: 4px; }
+
+.post-view__area {
+    background: rgba(0, 136, 169, 0.1);
+    color: #0088A9;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+.post-view__kind {
+    color: #9ca3af;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+}
+.post-view__time { color: #9ca3af; margin-left: auto; }
+
+.post-view__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.7rem;
+    color: #24252A;
+    line-height: 1.25;
+    margin-bottom: 12px;
+    letter-spacing: -0.01em;
+}
+.post-view__blurb {
+    font-size: 1rem;
+    color: #374151;
+    line-height: 1.6;
+    padding: 14px 18px;
+    background: rgba(0, 136, 169, 0.05);
+    border-left: 3px solid #0088A9;
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+.post-view__body {
+    color: #24252A;
+    font-size: 1rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.post-view__footer {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid #f3f4f6;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+    .post-view { padding: 28px 22px; }
+    .post-view__title { font-size: 1.35rem; }
+}

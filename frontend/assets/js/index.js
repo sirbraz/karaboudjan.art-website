@@ -197,6 +197,7 @@ async function loadNetworkFeed() {
         : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
       const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
       const preview = (p.blurb || p.body || "").slice(0, 200);
+      const shareUrl = `${window.location.origin}/pages/post.html?id=${encodeURIComponent(p.id)}`;
       return `
         <article class="network-post" data-testid="network-post-${p.id}">
           <header class="network-post__meta">
@@ -208,9 +209,31 @@ async function loadNetworkFeed() {
             <span class="network-post__kind">${kindLabel}</span>
             <time class="network-post__time">${fmtDate(p.created_at)}</time>
           </header>
-          <h3 class="network-post__title">${esc(p.title)}</h3>
+          <a class="network-post__title-link" href="pages/post.html?id=${encodeURIComponent(p.id)}">
+            <h3 class="network-post__title">${esc(p.title)}</h3>
+          </a>
           <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+          <footer class="network-post__footer">
+            <button class="network-post__share" data-share="${shareUrl}" data-testid="network-share-${p.id}" aria-label="Compartilhar">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span>Compartilhar</span>
+            </button>
+          </footer>
         </article>`;
     }).join("");
+
+    // Share button — copy URL to clipboard, transient "Copiado!" state.
+    wrap.querySelectorAll(".network-post__share").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const url = btn.dataset.share;
+        try { await navigator.clipboard.writeText(url); }
+        catch { window.prompt("Copie o link:", url); }
+        const span = btn.querySelector("span");
+        const original = span.textContent;
+        span.textContent = "Copiado!";
+        btn.classList.add("is-copied");
+        setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+      });
+    });
   } catch (e) { console.warn("network feed failed", e); }
 }

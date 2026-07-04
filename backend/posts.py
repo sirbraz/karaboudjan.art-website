@@ -117,6 +117,7 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
     }
     _attach_author(user["uid"], profile, doc)
     fs.collection(POSTS_COL).document(pid).set(doc)
+    _fanout_new_post(user["uid"], doc)
     return _serialize_post(doc)
 
 
@@ -133,22 +134,16 @@ async def create_recommendation(body: RecommendationIn, user: dict = Depends(req
     }
     _attach_author(user["uid"], profile, doc)
     fs.collection(POSTS_COL).document(pid).set(doc)
+    _fanout_new_post(user["uid"], doc)
     return _serialize_post(doc)
 
 
-@posts_router.delete("/posts/{post_id}")
-async def delete_post(post_id: str, user: dict = Depends(require_firebase_user)):
-    ref = fs.collection(POSTS_COL).document(post_id)
-    snap = ref.get()
-    if not snap.exists:
-        raise HTTPException(status_code=404, detail="not_found")
-    doc = snap.to_dict() or {}
-    caller = fs.collection(USERS_COL).document(user["uid"]).get()
-    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
-    if doc.get("author_uid") != user["uid"] and not is_admin:
-        raise HTTPException(status_code=403, detail="forbidden")
-    ref.delete()
-    return {"ok": True}
+def _fanout_new_post(author_uid: str, doc: dict) -> None:
+    try:
+        from notifications import create_new_post_notifications
+        create_new_post_notifications(author_uid, doc)
+    except Exception as e:
+        logger.warning("post notif fanout skipped: %s", e)
 
 
 @posts_router.get("/posts/me")
@@ -169,6 +164,30 @@ async def list_my_posts(
         out.append(_serialize_post(d))
     out.sort(key=lambda x: x.get("created_at") or "", reverse=True)
     return {"results": out[:limit]}
+
+
+@posts_router.get("/posts/{post_id}")
+async def get_post(post_id: str):
+    """Public permalink for a single publication/recommendation."""
+    snap = fs.collection(POSTS_COL).document(post_id).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    return _serialize_post(snap.to_dict() or {})
+
+
+@posts_router.delete("/posts/{post_id}")
+async def delete_post(post_id: str, user: dict = Depends(require_firebase_user)):
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    caller = fs.collection(USERS_COL).document(user["uid"]).get()
+    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
+    if doc.get("author_uid") != user["uid"] and not is_admin:
+        raise HTTPException(status_code=403, detail="forbidden")
+    ref.delete()
+    return {"ok": True}
 
 
 @posts_router.get("/posts")

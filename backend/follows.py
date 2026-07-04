@@ -74,6 +74,12 @@ async def follow_user(username: str, user: dict = Depends(require_firebase_user)
         {"following_count": firestore.Increment(1)}, merge=True)
     fs.collection(USERS_COL).document(followee_uid).set(
         {"follower_count": firestore.Increment(1)}, merge=True)
+    # Fire in-app notification for the followee
+    try:
+        from notifications import create_follow_notification
+        create_follow_notification(followee_uid, user["uid"])
+    except Exception as e:
+        logger.warning("follow notif skipped: %s", e)
     return {"ok": True}
 
 

@@ -488,12 +488,14 @@ from follows import follows_router as _follows_router  # noqa: E402
 from user_uploads import uploads_router as _uploads_router  # noqa: E402
 from wall import wall_router as _wall_router  # noqa: E402
 from posts import posts_router as _posts_router  # noqa: E402
+from notifications import notif_router as _notif_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
 api_router.include_router(_uploads_router)
 api_router.include_router(_wall_router)
 api_router.include_router(_posts_router)
+api_router.include_router(_notif_router)
 
 # Include the router in the main app
 app.include_router(api_router)
