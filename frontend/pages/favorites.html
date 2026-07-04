@@ -37,11 +37,31 @@
       <p class="favorites-desc">
         Publicações e recomendações que você marcou para revisitar.
       </p>
-      <div id="fav-loading" class="post-loading">Carregando…</div>
-      <div id="fav-empty" class="post-loading" data-testid="favorites-empty" hidden>
-        Você ainda não tem nada favoritado. Clique no coração de qualquer post pra guardar aqui.
-      </div>
-      <div id="fav-list" class="network-feed__items" data-testid="favorites-list"></div>
+
+      <section class="collections" data-testid="collections-section">
+        <div class="collections__header">
+          <h2>Minhas coleções</h2>
+          <button class="collections__new" id="col-new-btn" data-testid="col-new-btn">+ Nova coleção</button>
+        </div>
+        <form class="collections__form" id="col-form" data-testid="col-form" hidden>
+          <input type="text" class="input" id="col-name" placeholder='Ex: "Livros pra ler no verão"' maxlength="80" required data-testid="col-name" />
+          <input type="text" class="input" id="col-desc" placeholder="Descrição (opcional)" maxlength="280" data-testid="col-desc" />
+          <div class="collections__form-actions">
+            <button type="button" id="col-cancel" data-testid="col-cancel">Cancelar</button>
+            <button type="submit" class="settings-action-btn" data-testid="col-save">Criar</button>
+          </div>
+        </form>
+        <div class="collections__list" id="col-list" data-testid="col-list"></div>
+      </section>
+
+      <section data-testid="favorites-all-section">
+        <h2 class="favorites-subtitle">Todos os favoritos</h2>
+        <div id="fav-loading" class="post-loading">Carregando…</div>
+        <div id="fav-empty" class="post-loading" data-testid="favorites-empty" hidden>
+          Você ainda não tem nada favoritado. Clique no coração de qualquer post pra guardar aqui.
+        </div>
+        <div id="fav-list" class="network-feed__items" data-testid="favorites-list"></div>
+      </section>
     </main>
 
     <footer><p>© 2026 Karaboudjan. Todos os direitos reservados.</p></footer>

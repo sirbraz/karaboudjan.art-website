@@ -58,6 +58,11 @@ async function render() {
     }
     document.getElementById("post-body").innerHTML = esc(p.body || "").replace(/\n/g, "<br/>");
 
+    // Stats
+    document.getElementById("post-fav-count").textContent = p.favorite_count || 0;
+    document.getElementById("post-cmt-count").textContent = p.comment_count || 0;
+    document.getElementById("post-shr-count").textContent = p.share_count || 0;
+
     // Share
     document.title = `${p.title} — Karaboudjan.art`;
     document.getElementById("post-share-btn").addEventListener("click", async (e) => {
@@ -70,11 +75,154 @@ async function render() {
       span.textContent = "Copiado!";
       btn.classList.add("is-copied");
       setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+      if (auth.currentUser) {
+        try {
+          const r = await apiFetch(`/posts/${encodeURIComponent(p.id)}/share`, { method: "POST" });
+          if (r.ok) {
+            const { share_count } = await r.json();
+            document.getElementById("post-shr-count").textContent = share_count;
+          }
+        } catch { void 0; }
+      }
     });
 
     await renderFollowAndFav(p);
+    await renderComments(p);
   } catch {
     showNotFound();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+let currentPost = null;
+let isAdmin = false;
+let myUid = null;
+
+function esc2(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => (
+    { "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]
+  ));
+}
+function fmtRel(iso) {
+  try {
+    const then = new Date(iso).getTime();
+    const now = Date.now();
+    const s = Math.max(1, Math.floor((now - then) / 1000));
+    if (s < 60)   return `há ${s}s`;
+    if (s < 3600) return `há ${Math.floor(s / 60)}min`;
+    if (s < 86400) return `há ${Math.floor(s / 3600)}h`;
+    if (s < 86400 * 7) return `há ${Math.floor(s / 86400)}d`;
+    return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+  } catch { return ""; }
+}
+
+async function renderComments(p) {
+  currentPost = p;
+  const feed = document.getElementById("comments-feed");
+  const form = document.getElementById("comment-form");
+  const cta  = document.getElementById("comment-cta");
+  const errEl = document.getElementById("comment-err");
+  const bodyEl = document.getElementById("comment-body");
+  const rem = document.getElementById("comment-remaining");
+
+  bodyEl.addEventListener("input", () => {
+    rem.textContent = `${800 - bodyEl.value.length} caracteres`;
+  });
+
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  if (auth.currentUser) {
+    myUid = auth.currentUser.uid;
+    form.hidden = false;
+    cta.hidden = true;
+    try {
+      const r = await apiFetch("/users/me");
+      if (r.ok) isAdmin = !!(await r.json()).is_admin;
+    } catch { void 0; }
+  } else {
+    form.hidden = true;
+    cta.hidden = false;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errEl.textContent = "";
+    const body = bodyEl.value.trim();
+    if (body.length < 2) { errEl.textContent = "Escreva algo (mín 2 caracteres)."; return; }
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = "Publicando…";
+    try {
+      const r = await apiFetch(`/posts/${encodeURIComponent(p.id)}/comments`, {
+        method: "POST", body: JSON.stringify({ body }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      bodyEl.value = "";
+      rem.textContent = "800 caracteres";
+      await loadComments(p.id);
+      // bump counter
+      const el = document.getElementById("post-cmt-count");
+      el.textContent = (parseInt(el.textContent, 10) || 0) + 1;
+    } catch (e) {
+      errEl.textContent = `Erro: ${e.message}`;
+    } finally {
+      btn.disabled = false; btn.textContent = "Publicar";
+    }
+  });
+
+  await loadComments(p.id);
+}
+
+async function loadComments(postId) {
+  const feed = document.getElementById("comments-feed");
+  try {
+    const r = await fetch(`${API}/posts/${encodeURIComponent(postId)}/comments?limit=50`);
+    if (!r.ok) throw new Error("fail");
+    const { results } = await r.json();
+    if (!results.length) {
+      feed.innerHTML = `<div class="comments__empty" data-testid="comments-empty">Seja o primeiro a comentar.</div>`;
+      return;
+    }
+    feed.innerHTML = results.map((c) => {
+      const canDelete = myUid && (
+        c.author_uid === myUid ||
+        isAdmin ||
+        (currentPost && currentPost.author_uid === myUid)
+      );
+      const av = c.author_image
+        ? `<img class="wall-avatar" src="${c.author_image.startsWith('/api/') ? c.author_image : proxied(c.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
+        : `<span class="wall-avatar wall-avatar--initial">${(c.author_name || c.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
+      const profileHref = `profile.html?u=${encodeURIComponent(c.author_username || "")}`;
+      return `
+        <article class="wall-item" data-testid="comment-${c.id}">
+          <a class="wall-item__avatar-link" href="${profileHref}">${av}</a>
+          <div class="wall-item__body">
+            <header class="wall-item__meta">
+              <a class="wall-item__name" href="${profileHref}">${esc2(c.author_name || c.author_username)}</a>
+              <span class="wall-item__handle">@${esc2(c.author_username || "")}</span>
+              <span class="wall-item__dot">·</span>
+              <time class="wall-item__time">${fmtRel(c.created_at)}</time>
+              ${canDelete ? `<button class="wall-item__delete" data-cid="${c.id}" data-testid="comment-delete-${c.id}" aria-label="Apagar">×</button>` : ""}
+            </header>
+            <p class="wall-item__text">${esc2(c.body).replace(/\n/g, "<br/>")}</p>
+          </div>
+        </article>`;
+    }).join("");
+    feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Apagar este comentário?")) return;
+        const r = await apiFetch(`/comments/${btn.dataset.cid}`, { method: "DELETE" });
+        if (r.ok) {
+          await loadComments(postId);
+          const el = document.getElementById("post-cmt-count");
+          const cur = parseInt(el.textContent, 10) || 0;
+          el.textContent = Math.max(0, cur - 1);
+        }
+      });
+    });
+  } catch {
+    feed.innerHTML = `<div class="comments__empty">Não foi possível carregar os comentários.</div>`;
   }
 }
 
@@ -135,6 +283,10 @@ async function renderFollowAndFav(p) {
         method: was ? "DELETE" : "POST",
       });
       if (!r.ok) throw new Error(await r.text());
+      // update fav counter
+      const el = document.getElementById("post-fav-count");
+      const cur = parseInt(el.textContent, 10) || 0;
+      el.textContent = Math.max(0, cur + (was ? -1 : 1));
     } catch { setFavState(favBtn, was); }
     finally { favBtn.disabled = false; }
   });

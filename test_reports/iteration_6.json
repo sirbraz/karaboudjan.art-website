@@ -1,0 +1,32 @@
+{
+  "summary": "Batch 7 (stats counters + notifications + public comments + favorite collections) validated end-to-end. Backend pytest 14/14 pass on new module test_iteration6_flows.py; regression iter5 10/10 also pass. Home cards expose data-testid=network-stats-<id> with stat-fav/cmt/shr-<id>; clicking network-favorite-<id> decrements ❤ from 1→0 (toggle) and clicking network-share-<id> increments ↗ from 1→2 in real-time. Permalink /pages/post.html?id=<id> renders data-testid=post-stats with 3 counters (post-fav-count/post-cmt-count/post-shr-count) initialised from GET /api/posts/{id}. Comment flow works: comments-section visible, comment-form visible when logged-in (hidden when anon), submitting via comment-body+comment-submit creates the comment article with data-testid=comment-<id>, comment-delete-<id> appears for author, post-cmt-count increments +1 and decrements on delete. Anonymous permalink hides the form (display:none, hidden attribute set) and shows data-testid=comment-cta with Entrar+Criar conta links; stats still render for anon. Collections page has all expected testids present: col-new-btn, col-form, col-name, col-desc, col-save, col-list, col-card-<id>, col-rename-<id>, col-delete-<id>, col-add-select-<pid> (verified options include all user's collections), favorite-post-<id>, favorites-remove-<id>. Bob's notification feed contains kinds post_favorited + post_shared + post_commented as expected. Backend endpoints validated by pytest: POST /api/posts/{id}/share (+notif), POST/GET/DELETE /api/posts/{id}/comments (post owner can delete anyone's, min-length validation 400/422, unauth 401/403, public list works), POST/GET/PATCH/DELETE /api/collections + /items + /reorder (owner-only, idempotent add, reorder persists via GET, public GET /api/collections/{id} works without auth returning {collection, posts}). GET /api/posts/{id} returns favorite_count/share_count/comment_count as int. Regression tests iter5 continue to pass (favorites CRUD, push endpoints, service worker).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration6_flows.py",
+    "/app/test_reports/pytest/iter6_results.xml",
+    "/app/backend/tests/test_iteration5_flows.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "comments.py: on delete, decrement uses Firestore Increment(-1) but reads current value first for a >0 gate — a minor race between read and write could allow underflow if two deletes hit concurrently. Consider a transaction, or clamp with max(0, ...) after write via a separate get.",
+    "favorite_collections.py::reorder_items silently appends leftovers not in body.post_ids — good defensive default. Consider returning a warning in payload when leftovers > 0 for debuggability.",
+    "favorite_collections.py stores items as list — atomic per-user ops; safe at expected scale. If a collection grows past a few hundred items, migrate to sub-collection to avoid the 1MB doc cap.",
+    "post.js:82 shr count updated only when server returns share_count via response — good; guards against double-count if API changes.",
+    "index.js:230-232 uses inline emojis + text nodes; ensure accessibility labels for screen readers on ❤/💬/↗ stats (add sr-only text or aria-label wrapping).",
+    "favorites.js col-add-select uses a native <select>; Playwright select_option() times out because the select sits inside a hover-overlay card actions div (visibility toggled by CSS on hover). Consider display:block always, or expose a stable data-testid on the wrapper. Not a functional bug — dispatching change event works and options are correctly populated.",
+    "Renamed collections.py → favorite_collections.py is correct — Python's stdlib `collections` was shadowed; import order safe now."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration6_flows.py"],
+  "success_rate": {"backend": "100% (14/14 iter6 + 10/10 iter5 regression)", "frontend": "100% of key flows validated (stats +/- counters, share, comment CRUD, anon CTA, collections testids + add-select options + creation UI)"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "pytest creates ephemeral Bob posts for each session and cleans up on teardown; a persistent QA collection was created and then deleted through the /api/collections DELETE endpoint at end of the Playwright run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Batch 7 shipped and green. New endpoints in /app/backend/comments.py and /app/backend/favorite_collections.py, wired at server.py:494-506. Data-testids per Batch 7: network-stats-<id>, stat-fav-<id>, stat-cmt-<id>, stat-shr-<id>, post-stats, post-fav-count, post-cmt-count, post-shr-count, comments-section, comment-form, comment-cta, comments-feed, comments-empty, comment-body, comment-submit, comment-<id>, comment-delete-<id>, col-new-btn, col-form, col-name, col-desc, col-save, col-list, col-card-<id>, col-rename-<id>, col-delete-<id>, col-empty, col-item-<pid>, col-up-<pid>, col-down-<pid>, col-remove-<pid>, col-add-select-<pid>. NOTE: Playwright's native `select_option` on col-add-select-<pid> may time out on visibility because the select is inside a hover-shown actions div — dispatch a JS `change` event instead (already used in tests). window.firebase is available on most pages but sometimes takes an extra beat after login/redirect — use `page.wait_for_function('() => window.firebase?.auth?.().currentUser', timeout=10000)` before evaluating.",
+  "rca of the issue": "N/A — all features working."
+}

@@ -58,6 +58,111 @@ def _actor_snapshot(actor_uid: str) -> dict:
 # Producers — called by follows.py and posts.py
 # ---------------------------------------------------------------------------
 
+
+def create_favorite_notification(author_uid: str, actor_uid: str, post_doc: dict) -> None:
+    """Notify a curator when someone favorites their post."""
+    if author_uid == actor_uid:
+        return
+    try:
+        actor = _actor_snapshot(actor_uid)
+        nid = uuid.uuid4().hex
+        doc = {
+            "id": nid,
+            "user_uid": author_uid,
+            "kind": "post_favorited",
+            "post_id":    post_doc.get("id"),
+            "post_title": post_doc.get("title", ""),
+            "post_kind":  post_doc.get("kind"),
+            "post_area":  post_doc.get("area"),
+            "created_at": _now(),
+            "read": False,
+            **actor,
+        }
+        fs.collection(NOTIF_COL).document(nid).set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                author_uid,
+                title="Novo favorito",
+                body_text=f"{actor.get('actor_name') or actor.get('actor_username')} favoritou '{post_doc.get('title', '')}'.",
+                url=f"/pages/post.html?id={post_doc.get('id', '')}",
+            )
+        except Exception as e:
+            logger.warning("push (favorite) skipped: %s", e)
+    except Exception as e:
+        logger.warning("favorite notif failed: %s", e)
+
+
+def create_share_notification(author_uid: str, actor_uid: str, post_doc: dict) -> None:
+    """Notify a curator when someone shares their post."""
+    if author_uid == actor_uid:
+        return
+    try:
+        actor = _actor_snapshot(actor_uid)
+        nid = uuid.uuid4().hex
+        doc = {
+            "id": nid,
+            "user_uid": author_uid,
+            "kind": "post_shared",
+            "post_id":    post_doc.get("id"),
+            "post_title": post_doc.get("title", ""),
+            "post_kind":  post_doc.get("kind"),
+            "post_area":  post_doc.get("area"),
+            "created_at": _now(),
+            "read": False,
+            **actor,
+        }
+        fs.collection(NOTIF_COL).document(nid).set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                author_uid,
+                title="Post compartilhado",
+                body_text=f"{actor.get('actor_name') or actor.get('actor_username')} compartilhou '{post_doc.get('title', '')}'.",
+                url=f"/pages/post.html?id={post_doc.get('id', '')}",
+            )
+        except Exception as e:
+            logger.warning("push (share) skipped: %s", e)
+    except Exception as e:
+        logger.warning("share notif failed: %s", e)
+
+
+def create_comment_notification(author_uid: str, actor_uid: str, post_doc: dict, comment_text: str) -> None:
+    """Notify the post author when someone comments on their post."""
+    if author_uid == actor_uid:
+        return
+    try:
+        actor = _actor_snapshot(actor_uid)
+        nid = uuid.uuid4().hex
+        preview = (comment_text or "").strip()[:100]
+        doc = {
+            "id": nid,
+            "user_uid": author_uid,
+            "kind": "post_commented",
+            "post_id":    post_doc.get("id"),
+            "post_title": post_doc.get("title", ""),
+            "post_kind":  post_doc.get("kind"),
+            "post_area":  post_doc.get("area"),
+            "comment_preview": preview,
+            "created_at": _now(),
+            "read": False,
+            **actor,
+        }
+        fs.collection(NOTIF_COL).document(nid).set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                author_uid,
+                title="Novo comentário",
+                body_text=f"{actor.get('actor_name') or actor.get('actor_username')}: {preview}",
+                url=f"/pages/post.html?id={post_doc.get('id', '')}",
+            )
+        except Exception as e:
+            logger.warning("push (comment) skipped: %s", e)
+    except Exception as e:
+        logger.warning("comment notif failed: %s", e)
+
+
 def create_follow_notification(followee_uid: str, follower_uid: str) -> None:
     if followee_uid == follower_uid:
         return
@@ -233,4 +338,11 @@ async def delete_notification(notif_id: str, user: dict = Depends(require_fireba
     return {"ok": True}
 
 
-__all__ = ["notif_router", "create_follow_notification", "create_new_post_notifications"]
+__all__ = [
+    "notif_router",
+    "create_follow_notification",
+    "create_new_post_notifications",
+    "create_favorite_notification",
+    "create_share_notification",
+    "create_comment_notification",
+]

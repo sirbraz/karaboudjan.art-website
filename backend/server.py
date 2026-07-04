@@ -491,6 +491,8 @@ from posts import posts_router as _posts_router  # noqa: E402
 from notifications import notif_router as _notif_router  # noqa: E402
 from favorites import favorites_router as _favorites_router  # noqa: E402
 from webpush_module import push_router as _push_router  # noqa: E402
+from comments import comments_router as _comments_router  # noqa: E402
+from favorite_collections import collections_router as _collections_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -500,6 +502,8 @@ api_router.include_router(_posts_router)
 api_router.include_router(_notif_router)
 api_router.include_router(_favorites_router)
 api_router.include_router(_push_router)
+api_router.include_router(_comments_router)
+api_router.include_router(_collections_router)
 
 # Include the router in the main app
 app.include_router(api_router)

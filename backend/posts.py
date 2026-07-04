@@ -92,6 +92,9 @@ def _serialize_post(doc: dict) -> dict:
         "author_verified": doc.get("author_verified", False),
         "author_is_curator": doc.get("author_is_curator", False),
         "created_at": doc.get("created_at"),
+        "favorite_count": int(doc.get("favorite_count") or 0),
+        "share_count": int(doc.get("share_count") or 0),
+        "comment_count": int(doc.get("comment_count") or 0),
     }
 
 
@@ -173,6 +176,25 @@ async def get_post(post_id: str):
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     return _serialize_post(snap.to_dict() or {})
+
+
+@posts_router.post("/posts/{post_id}/share")
+async def register_share(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Bump share_count + notify author. Called when a user clicks Compartilhar."""
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    ref.set({"share_count": firestore.Increment(1)}, merge=True)
+    post_doc = snap.to_dict() or {}
+    author_uid = post_doc.get("author_uid")
+    if author_uid and author_uid != user["uid"]:
+        try:
+            from notifications import create_share_notification
+            create_share_notification(author_uid, user["uid"], post_doc)
+        except Exception as e:
+            logger.warning("share notif skipped: %s", e)
+    return {"ok": True, "share_count": (post_doc.get("share_count") or 0) + 1}
 
 
 @posts_router.delete("/posts/{post_id}")

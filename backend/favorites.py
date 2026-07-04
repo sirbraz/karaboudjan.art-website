@@ -35,24 +35,47 @@ def _key(uid: str, post_id: str) -> str:
 
 @favorites_router.post("/favorites/{post_id}")
 async def add_favorite(post_id: str, user: dict = Depends(require_firebase_user)):
-    post_snap = fs.collection(POSTS_COL).document(post_id).get()
+    from firebase_admin import firestore
+    post_ref = fs.collection(POSTS_COL).document(post_id)
+    post_snap = post_ref.get()
     if not post_snap.exists:
         raise HTTPException(status_code=404, detail="post_not_found")
     uid = user["uid"]
-    fs.collection(FAV_COL).document(_key(uid, post_id)).set({
+    fav_ref = fs.collection(FAV_COL).document(_key(uid, post_id))
+    already = fav_ref.get().exists
+    fav_ref.set({
         "uid": uid,
         "post_id": post_id,
         "created_at": _now(),
     }, merge=True)
+    if not already:
+        post_ref.set({"favorite_count": firestore.Increment(1)}, merge=True)
+        # Notify the post author (dopamine loop)
+        try:
+            from notifications import create_favorite_notification
+            post_doc = post_snap.to_dict() or {}
+            author_uid = post_doc.get("author_uid")
+            if author_uid and author_uid != uid:
+                create_favorite_notification(author_uid, uid, post_doc)
+        except Exception as e:
+            logger.warning("fav notif skipped: %s", e)
     return {"ok": True, "favorited": True}
 
 
 @favorites_router.delete("/favorites/{post_id}")
 async def remove_favorite(post_id: str, user: dict = Depends(require_firebase_user)):
+    from firebase_admin import firestore
     uid = user["uid"]
     ref = fs.collection(FAV_COL).document(_key(uid, post_id))
-    if ref.get().exists:
+    existed = ref.get().exists
+    if existed:
         ref.delete()
+        post_ref = fs.collection(POSTS_COL).document(post_id)
+        if post_ref.get().exists:
+            # Never go below 0 — read current value first
+            cur = (post_ref.get().to_dict() or {}).get("favorite_count", 0) or 0
+            if cur > 0:
+                post_ref.set({"favorite_count": firestore.Increment(-1)}, merge=True)
     return {"ok": True, "favorited": False}
 
 

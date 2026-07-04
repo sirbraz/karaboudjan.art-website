@@ -47,6 +47,11 @@
         <h1 class="post-view__title" id="post-title" data-testid="post-title"></h1>
         <p class="post-view__blurb" id="post-blurb" data-testid="post-blurb" hidden></p>
         <div class="post-view__body" id="post-body" data-testid="post-body"></div>
+        <div class="post-view__stats" data-testid="post-stats">
+          <span class="stat" data-testid="post-fav-count"><span class="stat__icon">❤</span> <span id="post-fav-count">0</span></span>
+          <span class="stat" data-testid="post-cmt-count"><span class="stat__icon">💬</span> <span id="post-cmt-count">0</span></span>
+          <span class="stat" data-testid="post-shr-count"><span class="stat__icon">↗</span> <span id="post-shr-count">0</span></span>
+        </div>
         <footer class="post-view__footer">
           <button class="follow-btn follow-btn--card" id="post-follow-btn" data-testid="post-follow-btn" hidden>…</button>
           <button class="favorite-btn" id="post-fav-btn" data-testid="post-fav-btn" hidden aria-label="Favoritar">
@@ -59,7 +64,32 @@
           </button>
         </footer>
       </article>
-      <div id="notfound" class="post-notfound" data-testid="post-notfound" hidden>
+
+      <section class="comments" data-testid="comments-section">
+        <div class="comments__header">
+          <h2>Comentários</h2>
+          <p>Deixe um comentário público sobre esta publicação.</p>
+        </div>
+
+        <form class="comments__form" id="comment-form" data-testid="comment-form" hidden>
+          <textarea id="comment-body" class="input" placeholder="Escreva seu comentário..." maxlength="800" required data-testid="comment-body"></textarea>
+          <div class="comments__actions">
+            <span class="comments__hint" id="comment-remaining">800 caracteres</span>
+            <button type="submit" class="comments__submit" data-testid="comment-submit">Publicar</button>
+          </div>
+          <div class="auth-error" id="comment-err" data-testid="comment-error"></div>
+        </form>
+
+        <div class="comments__cta" id="comment-cta" data-testid="comment-cta" hidden>
+          <p>Entre para comentar. <a href="login.html">Entrar</a> · <a href="register.html">Criar conta</a></p>
+        </div>
+
+        <div class="comments__feed" id="comments-feed" data-testid="comments-feed">
+          <div class="comments__empty">Carregando…</div>
+        </div>
+      </section>
+
+      <div id="notfound" class="post-notfound" data-testid="post-notfound" hidden>>
         <h2>Publicação não encontrada</h2>
         <p><a href="/">Voltar para a home</a></p>
       </div>

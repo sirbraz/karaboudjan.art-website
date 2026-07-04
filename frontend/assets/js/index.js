@@ -226,6 +226,11 @@ async function loadNetworkFeed() {
             <h3 class="network-post__title">${esc(p.title)}</h3>
           </a>
           <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+          <div class="network-post__stats" data-testid="network-stats-${p.id}">
+            <span class="stat" data-testid="stat-fav-${p.id}"><span class="stat__icon">❤</span> ${p.favorite_count || 0}</span>
+            <span class="stat" data-testid="stat-cmt-${p.id}"><span class="stat__icon">💬</span> ${p.comment_count || 0}</span>
+            <span class="stat" data-testid="stat-shr-${p.id}"><span class="stat__icon">↗</span> ${p.share_count || 0}</span>
+          </div>
           <footer class="network-post__footer">
             ${isOwnPost ? "" : `
               <button class="follow-btn follow-btn--card" data-follow="${p.author_username || ''}" data-testid="network-follow-${p.id}" hidden>…</button>
@@ -242,7 +247,7 @@ async function loadNetworkFeed() {
         </article>`;
     }).join("");
 
-    // Share button — copy URL to clipboard, transient "Copiado!" state.
+    // Share button — copy URL to clipboard AND ping backend to notify author.
     wrap.querySelectorAll(".network-post__share").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const url = btn.dataset.share;
@@ -253,10 +258,22 @@ async function loadNetworkFeed() {
         span.textContent = "Copiado!";
         btn.classList.add("is-copied");
         setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+        // Register share (fire-and-forget) if logged in
+        const card = btn.closest("article.network-post");
+        const postId = card?.dataset.postId;
+        if (postId && auth.currentUser) {
+          try {
+            const r = await apiFetch(`/posts/${postId}/share`, { method: "POST" });
+            if (r.ok) {
+              const shr = card?.querySelector(`[data-testid="stat-shr-${postId}"]`);
+              if (shr) shr.innerHTML = `<span class="stat__icon">↗</span> ${(await r.json()).share_count}`;
+            }
+          } catch { void 0; }
+        }
       });
     });
 
-    // Favorite button — POST/DELETE /api/favorites/{post_id}
+    // Favorite button — POST/DELETE /api/favorites/{post_id} + update local counter
     for (const btn of wrap.querySelectorAll(".favorite-btn")) {
       const postId = btn.dataset.post;
       try {
@@ -273,6 +290,14 @@ async function loadNetworkFeed() {
         try {
           const r = await apiFetch(`/favorites/${postId}`, { method: was ? "DELETE" : "POST" });
           if (!r.ok) throw new Error(await r.text());
+          // Update visible fav counter optimistically
+          const card = btn.closest("article.network-post");
+          const stat = card?.querySelector(`[data-testid="stat-fav-${postId}"]`);
+          if (stat) {
+            const cur = parseInt(stat.textContent.replace(/\D/g, ""), 10) || 0;
+            const next = Math.max(0, cur + (was ? -1 : 1));
+            stat.innerHTML = `<span class="stat__icon">❤</span> ${next}`;
+          }
         } catch {
           setFavState(btn, was);
         } finally { btn.disabled = false; }

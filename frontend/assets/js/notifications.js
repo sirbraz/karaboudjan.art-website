@@ -80,6 +80,16 @@ function renderItem(n) {
     const kindLabel = n.post_kind === "recommendation" ? "recomendou" : "publicou";
     text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> ${kindLabel}: <em>${esc(n.post_title || "")}</em>`;
     href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
+  } else if (n.kind === "post_favorited") {
+    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> favoritou <em>${esc(n.post_title || "")}</em>`;
+    href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
+  } else if (n.kind === "post_shared") {
+    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> compartilhou <em>${esc(n.post_title || "")}</em>`;
+    href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
+  } else if (n.kind === "post_commented") {
+    const preview = n.comment_preview ? `: "${esc(n.comment_preview)}"` : "";
+    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> comentou em <em>${esc(n.post_title || "")}</em>${preview}`;
+    href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
   } else {
     text = "Nova notificação.";
     href = "#";
