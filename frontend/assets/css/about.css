@@ -1,0 +1,176 @@
+/* ============================================================
+   About page — hero, values, sustainability widget
+   ============================================================ */
+
+.about-shell {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+}
+
+.about-hero h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 2.2rem;
+    color: #24252A;
+    margin-bottom: 16px;
+    letter-spacing: -0.02em;
+}
+.about-hero p {
+    font-size: 1.02rem;
+    color: #374151;
+    line-height: 1.65;
+    max-width: 720px;
+}
+
+.about-values {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 20px;
+}
+.about-value {
+    padding: 22px 22px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: 0 20px 40px -30px rgba(0, 30, 45, 0.25);
+}
+.about-value h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.1rem;
+    color: #24252A;
+    margin-bottom: 8px;
+}
+.about-value p {
+    color: #6b7280;
+    line-height: 1.5;
+    font-size: 0.9rem;
+}
+
+.about-sustainability {
+    padding: 32px 28px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
+    border: 1px solid rgba(5, 150, 105, 0.16);
+}
+.about-sustainability h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #065F46;
+    font-size: 1.35rem;
+    margin-bottom: 6px;
+}
+.about-sustainability .section-desc {
+    color: #047857;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    margin-bottom: 22px;
+    max-width: 720px;
+}
+
+.sust-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.sust-stat {
+    padding: 18px 16px;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 10px;
+    border: 1px solid rgba(5, 150, 105, 0.12);
+    text-align: left;
+}
+.sust-stat__value {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: #065F46;
+    line-height: 1.1;
+    margin-bottom: 4px;
+}
+.sust-stat__label {
+    color: #047857;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+}
+
+.sust-bar {
+    height: 8px;
+    background: rgba(5, 150, 105, 0.14);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+.sust-bar__fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10B981, #059669);
+    border-radius: 999px;
+    transition: width 0.5s ease;
+}
+.sust-note {
+    font-size: 0.75rem;
+    color: #047857;
+    opacity: 0.7;
+}
+.sust-note code {
+    background: rgba(5, 150, 105, 0.1);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: "Menlo", monospace;
+    font-size: 0.72rem;
+}
+
+.about-cta {
+    text-align: center;
+    padding: 40px 24px;
+    border-radius: 14px;
+    background: #24252A;
+    color: #fbfbfb;
+}
+.about-cta h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.6rem;
+    margin-bottom: 8px;
+}
+.about-cta p {
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 22px;
+}
+.about-cta__actions {
+    display: inline-flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.btn1--primary {
+    background: #0088A9;
+    color: #fff;
+    text-decoration: none;
+    padding: 12px 26px;
+    border-radius: 999px;
+    font-weight: 600;
+    display: inline-block;
+    transition: background 0.15s ease;
+}
+.btn1--primary:hover { background: #007693; }
+.btn1--ghost {
+    background: transparent;
+    color: #fff;
+    text-decoration: none;
+    padding: 12px 26px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+    display: inline-block;
+    transition: background 0.15s ease;
+}
+.btn1--ghost:hover { background: rgba(255, 255, 255, 0.08); }
+
+@media (max-width: 600px) {
+    .about-hero h1 { font-size: 1.7rem; }
+    .about-sustainability { padding: 24px 20px; }
+}

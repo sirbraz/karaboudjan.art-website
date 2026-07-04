@@ -486,10 +486,14 @@ from auth_firebase import auth_router as _auth_router  # noqa: E402
 from reading_lists import lists_router as _lists_router  # noqa: E402
 from follows import follows_router as _follows_router  # noqa: E402
 from user_uploads import uploads_router as _uploads_router  # noqa: E402
+from wall import wall_router as _wall_router  # noqa: E402
+from posts import posts_router as _posts_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
 api_router.include_router(_uploads_router)
+api_router.include_router(_wall_router)
+api_router.include_router(_posts_router)
 
 # Include the router in the main app
 app.include_router(api_router)

@@ -15,6 +15,17 @@
   background: linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
 }
 
+@media (max-width: 500px) {
+  .auth-shell {
+    padding: 24px 16px;
+    align-items: flex-start;
+    padding-top: 32px;
+  }
+  .auth-card {
+    padding: 28px 22px !important;
+  }
+}
+
 .auth-card {
   width: 100%;
   max-width: 420px;
@@ -726,3 +737,16 @@
 .profile-actions { display: flex; gap: 10px; margin: 4px 0 14px; flex-wrap: wrap; }
 .follow-btn--edit { text-decoration: none; display: inline-flex; align-items: center; background: #fff; color: #24252A; border-color: #e5e7eb; }
 .follow-btn--edit:hover { background: #f3f4f6; }
+
+.profile-milestone {
+  display: inline-block;
+  margin: 4px 0 12px;
+  padding: 6px 14px;
+  background: linear-gradient(135deg, rgba(184, 134, 11, 0.16), rgba(184, 134, 11, 0.08));
+  color: #8B6A08;
+  border: 1px solid rgba(184, 134, 11, 0.28);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

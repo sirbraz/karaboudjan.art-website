@@ -88,7 +88,7 @@ async function globalSearch(text) {
         u.is_curator ? `<span class="curator-badge curator-badge--search">${CURATOR_SVG}</span>` : "",
       ].filter(Boolean).join("");
       const av = u.image
-        ? `<img class="suggestion-avatar" src="${proxied(u.image, { w: 64, q: 80 })}" alt="" />`
+        ? `<img class="suggestion-avatar" src="${u.image.startsWith('/api/') ? u.image : proxied(u.image, { w: 64, q: 80 })}" alt="" />`
         : `<span class="suggestion-avatar suggestion-avatar--initial">${(u.name || u.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
       item.innerHTML = `${av}<div class="suggestion-user"><strong>${u.name || u.username}</strong><span>@${u.username} ${badges}</span></div>`;
       item.onclick = () => { window.location.href = profileHref(u.username); };

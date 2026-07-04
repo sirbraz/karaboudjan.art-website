@@ -212,3 +212,158 @@
     .contact { padding: 28px 22px; }
     .contact__title { font-size: 1.35rem; }
 }
+
+/* ============================================================
+   Public message wall
+   ============================================================ */
+
+.wall {
+    max-width: 720px;
+    width: 100%;
+    margin: 40px auto 0;
+    padding: 0 20px;
+}
+
+.wall__header {
+    margin-bottom: 20px;
+    text-align: center;
+}
+.wall__header h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.35rem;
+    color: #24252A;
+    margin-bottom: 6px;
+}
+.wall__header p {
+    color: #6b7280;
+    font-size: 0.88rem;
+}
+
+.wall__form {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 12px 30px -22px rgba(0,30,45,0.25);
+    margin-bottom: 24px;
+}
+
+.wall__form-row { margin-bottom: 12px; }
+.wall__form-row textarea.input {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.wall__form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.wall__hint {
+    font-size: 0.75rem;
+    color: #9ca3af;
+}
+
+.wall__submit {
+    padding: 10px 20px;
+    background: #0088A9;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.88rem;
+    transition: background 0.15s ease;
+}
+.wall__submit:hover:not(:disabled) { background: #007693; }
+.wall__submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.wall__cta {
+    text-align: center;
+    padding: 20px;
+    background: rgba(0, 136, 169, 0.06);
+    border-radius: 10px;
+    color: #24252A;
+    font-size: 0.9rem;
+    margin-bottom: 24px;
+}
+.wall__cta a {
+    color: #0088A9;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.wall__feed {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.wall__empty {
+    text-align: center;
+    color: #9ca3af;
+    padding: 40px 20px;
+    font-style: italic;
+}
+
+.wall-item {
+    display: flex;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px -8px rgba(0,30,45,0.15);
+}
+
+.wall-item__avatar-link { display: block; flex-shrink: 0; }
+.wall-avatar {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 600; font-size: 1rem;
+    overflow: hidden;
+}
+.wall-avatar img { width: 100%; height: 100%; object-fit: cover; }
+img.wall-avatar { object-fit: cover; }
+
+.wall-item__body { flex: 1; min-width: 0; }
+.wall-item__meta {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.82rem; color: #6b7280;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+}
+.wall-item__name {
+    color: #24252A; font-weight: 600; text-decoration: none;
+    font-size: 0.9rem;
+}
+.wall-item__handle { color: #9ca3af; }
+.wall-item__dot { color: #d1d5db; }
+
+.wall-item__delete {
+    margin-left: auto;
+    background: transparent; border: none; cursor: pointer;
+    color: #9ca3af; font-size: 1.2rem; line-height: 1;
+    padding: 2px 6px; border-radius: 4px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.wall-item__delete:hover { background: #FEE2E2; color: #991B1B; }
+
+.wall-item__topic {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.98rem;
+    color: #24252A;
+    margin-bottom: 4px;
+}
+.wall-item__text {
+    color: #374151;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}

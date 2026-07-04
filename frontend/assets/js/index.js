@@ -154,4 +154,63 @@ async function loadFeed() {
 }
 
 // Carrega o feed quando o DOM estiver pronto
-window.addEventListener('DOMContentLoaded', loadFeed);
+window.addEventListener('DOMContentLoaded', () => {
+  loadFeed();
+  loadNetworkFeed();
+});
+
+// -----------------------------------------------------------------------
+// "Da sua rede" — personalized feed of posts from users we follow
+// -----------------------------------------------------------------------
+import { auth, apiFetch } from "./auth-lib.js";
+
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+function fmtDate(iso) {
+  try { return new Date(iso).toLocaleString("pt-BR", { day: "numeric", month: "short" }); }
+  catch { return ""; }
+}
+function esc(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => ({"<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;"}[m]));
+}
+
+async function loadNetworkFeed() {
+  // Wait for auth state
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  if (!auth.currentUser) return;
+  const section = document.getElementById("network-feed");
+  const wrap    = document.getElementById("network-feed-items");
+  if (!section || !wrap) return;
+
+  try {
+    const r = await apiFetch("/feed?limit=12");
+    if (!r.ok) return;
+    const { results } = await r.json();
+    if (!results || !results.length) return;
+
+    section.hidden = false;
+    wrap.innerHTML = results.map((p) => {
+      const av = p.author_image
+        ? `<img class="network-post__avatar" src="${p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
+        : `<span class="network-post__avatar network-post__avatar--initial">${(p.author_name || p.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
+      const badge = p.author_is_curator
+        ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
+        : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
+      const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
+      const preview = (p.blurb || p.body || "").slice(0, 200);
+      return `
+        <article class="network-post" data-testid="network-post-${p.id}">
+          <header class="network-post__meta">
+            <a class="network-post__author" href="pages/profile.html?u=${encodeURIComponent(p.author_username || '')}">
+              ${av}
+              <span class="network-post__name">${esc(p.author_name || p.author_username)}${badge}</span>
+            </a>
+            <span class="network-post__area">${AREA_LABEL[p.area] || p.area}</span>
+            <span class="network-post__kind">${kindLabel}</span>
+            <time class="network-post__time">${fmtDate(p.created_at)}</time>
+          </header>
+          <h3 class="network-post__title">${esc(p.title)}</h3>
+          <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+        </article>`;
+    }).join("");
+  } catch (e) { console.warn("network feed failed", e); }
+}

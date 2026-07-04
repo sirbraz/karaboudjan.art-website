@@ -94,6 +94,25 @@ async function renderLists(lists) {
   await showList(activeKey);
 }
 
+function renderMilestone(p) {
+  const el = document.getElementById("profile-milestone");
+  if (!el) return;
+  const c = Number(p.follower_count || 0);
+  const tiers = [
+    { min: 10000, label: "10 mil seguidores", emoji: "🚀" },
+    { min: 1000,  label: "1000 seguidores",   emoji: "🏆" },
+    { min: 500,   label: "500 seguidores",    emoji: "✨" },
+    { min: 100,   label: "100 seguidores",    emoji: "🌟" },
+    { min: 10,    label: "10 seguidores",     emoji: "🌱" },
+  ];
+  const t = tiers.find((x) => c >= x.min);
+  if (!t) { el.hidden = true; return; }
+  const year = new Date().getFullYear();
+  el.textContent = `${t.emoji} ${t.label} desde ${year}`;
+  el.hidden = false;
+}
+
+
 async function renderFollowActions(p, viewerUid) {
   const actions = document.querySelector(".profile-actions");
   const followBtn = document.getElementById("follow-btn");
@@ -192,6 +211,7 @@ async function render() {
     document.getElementById("profile-bio").textContent = p.userbio || "";
     document.getElementById("profile-followers").textContent = p.follower_count || 0;
     document.getElementById("profile-following").textContent = p.following_count || 0;
+    renderMilestone(p);
 
     const av = document.getElementById("profile-avatar");
     if (p.image) {

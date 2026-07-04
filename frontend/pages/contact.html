@@ -23,6 +23,17 @@
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="contact-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
       <div class="nav-auth-area" data-auth-nav></div>
     </header>
 
@@ -106,6 +117,36 @@
           <button onclick="closeConfirmationPopup()" data-testid="contact-confirmation-close">Fechar</button>
         </div>
       </div>
+
+      <!-- Quadro de recados público -->
+      <section class="wall" data-testid="wall-section">
+        <div class="wall__header">
+          <h2>Quadro de recados</h2>
+          <p>Sugestões, elogios, ideias — mensagens públicas da comunidade Karaboudjan.art.</p>
+        </div>
+
+        <form class="wall__form" id="wall-form" data-testid="wall-form" hidden>
+          <div class="wall__form-row">
+            <input type="text" id="wall-topic" class="input" placeholder="Sobre o que é? (título curto)" maxlength="80" required data-testid="wall-topic" />
+          </div>
+          <div class="wall__form-row">
+            <textarea id="wall-body" class="input" placeholder="Escreva sua mensagem pública..." maxlength="500" required data-testid="wall-body"></textarea>
+          </div>
+          <div class="wall__form-actions">
+            <span class="wall__hint" id="wall-remaining">500 caracteres</span>
+            <button type="submit" class="wall__submit" data-testid="wall-submit">Publicar recado</button>
+          </div>
+          <div class="auth-error" id="wall-err" data-testid="wall-error"></div>
+        </form>
+
+        <div class="wall__cta" id="wall-cta" data-testid="wall-cta" hidden>
+          <p>Entre para deixar um recado público. <a href="login.html">Entrar</a> · <a href="register.html">Criar conta</a></p>
+        </div>
+
+        <div class="wall__feed" id="wall-feed" data-testid="wall-feed">
+          <div class="wall__empty" data-testid="wall-empty">Carregando recados…</div>
+        </div>
+      </section>
     </main>
 
     <footer>
@@ -134,5 +175,7 @@
       mountAuthNav();
     </script>
     <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/wall.js"></script>
   </body>
 </html>

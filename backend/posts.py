@@ -1,0 +1,231 @@
+"""
+Curator publications + recommendations — Karaboudjan.art (Fase D).
+
+Curators (Users/{uid}.curator == "true" with `curator_areas` covering the
+posted area) can publish two kinds of content:
+
+  1. **Publications** — long-form essay/review type posts (title + body).
+     Fields: title, area, body, created_at.
+
+  2. **Recommendations** — quick "should-read/should-watch" items,
+     optionally tied to a `book_id` (for now — films/series soon).
+     Fields: area, book_id?, title, blurb, created_at.
+
+Both live under a single flat collection `curator_posts` with `kind`
+distinguishing them. This keeps a personalised feed query trivial:
+    curator_posts.where(author_uid in <followed_uids>).orderBy(created_at desc)
+
+The Home page uses `GET /api/feed` to render items authored by users the
+caller follows.
+"""
+from __future__ import annotations
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Optional, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from firebase_admin import firestore
+from pydantic import BaseModel, Field
+
+from auth_firebase import (
+    require_firebase_user, fs, USERS_COL, _serialize_user,
+)
+
+logger = logging.getLogger(__name__)
+POSTS_COL = "curator_posts"
+FOLLOWS_COL = "follows"
+
+ALLOWED_KINDS = {"publication", "recommendation"}
+ALLOWED_AREAS = {"books", "films", "series"}
+
+posts_router = APIRouter()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _load_profile(uid: str) -> dict:
+    snap = fs.collection(USERS_COL).document(uid).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="profile_not_found")
+    return _serialize_user(uid, snap.to_dict())
+
+
+def _require_curator_for_area(uid: str, area: str) -> dict:
+    profile = _load_profile(uid)
+    if not profile.get("is_curator"):
+        raise HTTPException(status_code=403, detail="not_curator")
+    if area not in (profile.get("curator_areas") or []):
+        raise HTTPException(status_code=403, detail="area_not_allowed")
+    return profile
+
+
+class PublicationIn(BaseModel):
+    area: Literal["books", "films", "series"]
+    title: str = Field(min_length=3, max_length=140)
+    body:  str = Field(min_length=10, max_length=8000)
+
+
+class RecommendationIn(BaseModel):
+    area: Literal["books", "films", "series"]
+    title: str = Field(min_length=2, max_length=140)
+    blurb: str = Field(min_length=4, max_length=500)
+    book_id: Optional[str] = Field(default=None, max_length=64)
+
+
+def _serialize_post(doc: dict) -> dict:
+    # Ensure minimal shape
+    return {
+        "id": doc.get("id"),
+        "kind": doc.get("kind"),
+        "area": doc.get("area"),
+        "title": doc.get("title"),
+        "body": doc.get("body", ""),
+        "blurb": doc.get("blurb", ""),
+        "book_id": doc.get("book_id"),
+        "author_uid": doc.get("author_uid"),
+        "author_username": doc.get("author_username"),
+        "author_name": doc.get("author_name"),
+        "author_image": doc.get("author_image"),
+        "author_verified": doc.get("author_verified", False),
+        "author_is_curator": doc.get("author_is_curator", False),
+        "created_at": doc.get("created_at"),
+    }
+
+
+def _attach_author(uid: str, profile: dict, payload: dict) -> dict:
+    payload["author_uid"] = uid
+    payload["author_username"] = profile.get("username")
+    payload["author_name"] = profile.get("name")
+    payload["author_image"] = profile.get("image") or ""
+    payload["author_verified"] = profile.get("verified", False)
+    payload["author_is_curator"] = profile.get("is_curator", False)
+    return payload
+
+
+@posts_router.post("/posts/publications")
+async def create_publication(body: PublicationIn, user: dict = Depends(require_firebase_user)):
+    profile = _require_curator_for_area(user["uid"], body.area)
+    pid = uuid.uuid4().hex
+    doc = {
+        "id": pid, "kind": "publication",
+        "area": body.area, "title": body.title.strip(),
+        "body": body.body.strip(),
+        "created_at": _now(),
+    }
+    _attach_author(user["uid"], profile, doc)
+    fs.collection(POSTS_COL).document(pid).set(doc)
+    return _serialize_post(doc)
+
+
+@posts_router.post("/posts/recommendations")
+async def create_recommendation(body: RecommendationIn, user: dict = Depends(require_firebase_user)):
+    profile = _require_curator_for_area(user["uid"], body.area)
+    pid = uuid.uuid4().hex
+    doc = {
+        "id": pid, "kind": "recommendation",
+        "area": body.area, "title": body.title.strip(),
+        "blurb": body.blurb.strip(),
+        "book_id": (body.book_id or "").strip() or None,
+        "created_at": _now(),
+    }
+    _attach_author(user["uid"], profile, doc)
+    fs.collection(POSTS_COL).document(pid).set(doc)
+    return _serialize_post(doc)
+
+
+@posts_router.delete("/posts/{post_id}")
+async def delete_post(post_id: str, user: dict = Depends(require_firebase_user)):
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    caller = fs.collection(USERS_COL).document(user["uid"]).get()
+    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
+    if doc.get("author_uid") != user["uid"] and not is_admin:
+        raise HTTPException(status_code=403, detail="forbidden")
+    ref.delete()
+    return {"ok": True}
+
+
+@posts_router.get("/posts/me")
+async def list_my_posts(
+    kind: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    user: dict = Depends(require_firebase_user),
+):
+    """Author's own posts (for the My Office page)."""
+    q = fs.collection(POSTS_COL).where(
+        filter=firestore.FieldFilter("author_uid", "==", user["uid"])
+    ).limit(limit * 2)
+    out = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if kind and d.get("kind") != kind:
+            continue
+        out.append(_serialize_post(d))
+    out.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    return {"results": out[:limit]}
+
+
+@posts_router.get("/posts")
+async def list_public_posts(
+    kind: Optional[str] = Query(None),
+    area: Optional[str] = Query(None),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Public feed of all curator posts (for Home/Gallery landing)."""
+    q = (
+        fs.collection(POSTS_COL)
+        .order_by("created_at", direction=firestore.Query.DESCENDING)
+        .limit(limit * 2)  # over-fetch so kind/area filters still meet limit
+    )
+    out = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if kind and d.get("kind") != kind:
+            continue
+        if area and d.get("area") != area:
+            continue
+        out.append(_serialize_post(d))
+        if len(out) >= limit:
+            break
+    return {"results": out}
+
+
+@posts_router.get("/feed")
+async def personalized_feed(
+    limit: int = Query(30, ge=1, le=50),
+    user: dict = Depends(require_firebase_user),
+):
+    """Home page personalized feed — posts by users the caller follows."""
+    q_follows = fs.collection(FOLLOWS_COL).where(
+        filter=firestore.FieldFilter("follower_uid", "==", user["uid"])
+    ).limit(500)
+    followed = [snap.get("followee_uid") for snap in q_follows.stream()]
+    if not followed:
+        return {"results": [], "reason": "not_following_anyone"}
+
+    # Firestore `in` filter supports up to 30 values per query; chunk it.
+    # We skip order_by(created_at) here because combining `in` + order_by
+    # requires a composite index; instead we fetch a slightly larger window
+    # per chunk and sort in-memory afterwards.
+    items: list[dict] = []
+    for i in range(0, len(followed), 30):
+        chunk = followed[i:i+30]
+        q = (
+            fs.collection(POSTS_COL)
+            .where(filter=firestore.FieldFilter("author_uid", "in", chunk))
+            .limit(limit * 3)
+        )
+        for snap in q.stream():
+            items.append(_serialize_post(snap.to_dict() or {}))
+    # Merge sort + trim to limit
+    items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    return {"results": items[:limit]}
+
+
+__all__ = ["posts_router"]

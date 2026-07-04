@@ -1,0 +1,31 @@
+{
+  "summary": "Batch de melhorias iter 3 validado end-to-end via pytest (backend, 11/11 pass) + Playwright (frontend, todas as 12 áreas testadas). Bug fix da visibilidade OK (PATCH /api/users/me com list_visibility retorna 200), register mobile alinhado ao login (padding lateral 16px em vw=375), search bar padronizada em gallery/settings/about/contact/admin/office (mesmo placeholder, mesmo estilo), ícone lupa mobile presente em todas essas 6 páginas quando o header renderiza, widget Sustentabilidade com stats reais (94% hit / 87 files / 125 MB / 2×304 / barra 94.5%), Office nega Alice ('Só curadores') e permite Bob criar publicação + recomendação, feed 'Da sua rede' aparece só logado com posts do Bob, quadro de recados mostra CTA quando unauth e formulário quando logado (Alice criou e apareceu no topo), profile-milestone existe hidden como esperado (Bob tem <10 seguidores), sugestões de busca retornam @qa_alice + @qa_bob.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SettingsListVisibility", "issue": "Race condition: se o usuário clica em um toggle de visibilidade IMEDIATAMENTE após settings.js carregar (antes de o token Firebase ser refrescado), a primeira PATCH /api/users/me sai sem Authorization e retorna 401 com banner 'Não foi possível atualizar a visibilidade: {\"detail\":\"Missing bearer token\"}'. Cliques subsequentes funcionam (200). Não reproduz com timing humano normal, mas expõe uma janela de ~200-500ms. Sugestão: em settings.js aguardar `await auth.authStateReady?.()` antes de habilitar os toggles, ou desabilitar visualmente até `me` ter sido carregado.", "selector": "#vis-read #vis-reading #vis-dropped #vis-want", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration3_flows.py", "/app/test_reports/pytest/iter3_results.xml"],
+  "action_items": [
+    "OPCIONAL/MEDIUM: em /app/frontend/assets/js/settings.js proteger os change-listeners contra a race de auth token — só habilitar toggles após `apiFetch('/users/me')` inicial retornar; hoje é possível disparar PATCH sem Bearer se o clique ocorrer antes do refresh do token (banner de erro é exibido)."
+  ],
+  "critical_code_review_comments": [
+    "posts.py evita necessidade de índices Firestore fazendo filtro/sort em memória para o feed personalizado — ok para escala atual (<1k posts).",
+    "index.js loadNetworkFeed() aguarda auth.onAuthStateChanged corretamente antes de decidir se mostra o feed; a seção começa com atributo `hidden` no HTML — comportamento correto para unauth.",
+    "wall.js: form.hidden começa true; CTA/form são alternados corretamente após checar /users/me. Ok.",
+    "about.js consome /api/img/stats e computa % — considerar cache do lado do cliente (não crítico).",
+    "profile.js renderMilestone() acionado após load — elemento profile-milestone permanece hidden para <10 followers (esperado).",
+    "settings.js: sugerir aguardar hidratação (await me) antes de habilitar toggles para eliminar a janela de race de 401 descrita no ui_bugs."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration3_flows.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% funcional, 1 race condition minor"},
+  "test_credentials": "qa.alice@example.com/Test1234! (admin, segue Bob), qa.bob@example.com/Test1234! (curator books/films/series)",
+  "seed_data_creation": "Criados via UI e via curl durante o teste: 1 wall message da Alice (topic 'QA-UI-*'), 1 publication da Bob (title 'QA-UI-pub-*'). O código de teste cria e deleta seus próprios registros para não vazar dados.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration 3 validada. Endpoints comprovadamente OK via pytest: PATCH /api/users/me (list_visibility subset de read/reading/dropped/want — NÃO 'stopped'), GET/POST/DELETE /api/wall/messages, POST /api/posts/publications, POST /api/posts/recommendations (só curator; Alice retorna 403 'not_curator'), DELETE /api/posts/{id}, GET /api/feed (requer auth), GET /api/img/stats. Frontend: todas as data-testids listadas no request existem e são acionáveis (settings-vis-* são checkboxes hidden — usar page.evaluate ou click no label). Firebase auth persiste via IndexedDB, então limpeza de localStorage/cookies NÃO desloga; use um novo browser context para testar cenários unauth de verdade (confirmei que unauth funciona: network-feed hidden, wall-form hidden, wall-cta visible).",
+  "rca of the issue": "Bug original da visibilidade era 500 no backend — RESOLVIDO por current.to_dict().get em auth_firebase.py:336-354. Novo minor: settings.js dispara PATCH antes de o Firebase ID token estar disponível se o usuário clicar num toggle imediatamente após navegar para /settings; solução recomendada é aguardar hydration antes de habilitar toggles."
+}

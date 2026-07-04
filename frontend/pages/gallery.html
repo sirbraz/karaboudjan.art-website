@@ -19,6 +19,17 @@
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="gallery-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
       <div class="nav-auth-area" data-auth-nav></div>
     </header>
 
@@ -61,6 +72,7 @@
 
     <script type="module" src="../assets/js/header-toggle.js"></script>
     <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
     <script type="module">
       import { mountAuthNav } from "../assets/js/auth-lib.js";
       mountAuthNav();

@@ -345,10 +345,10 @@ async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_firebase
         updates["cover"] = body.cover.strip()
     if body.list_visibility is not None:
         current = fs.collection(USERS_COL).document(uid).get()
-        current_vis = (
-            current.get("list_visibility") if current.exists and isinstance(current.get("list_visibility"), dict)
-            else _default_visibility()
-        )
+        current_doc = current.to_dict() if current.exists else {}
+        current_vis = current_doc.get("list_visibility")
+        if not isinstance(current_vis, dict):
+            current_vis = _default_visibility()
         current_vis.update(body.list_visibility)
         updates["list_visibility"] = current_vis
     fs.collection(USERS_COL).document(uid).set(updates, merge=True)

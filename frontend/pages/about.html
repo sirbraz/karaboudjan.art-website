@@ -1,20 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="description" content="" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Karaboudjan.art | About</title>
+    <meta name="description" content="Sobre o Karaboudjan.art — livros, cinema, séries e curadoria." />
+    <title>Karaboudjan.art | Sobre</title>
     <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/about.css" />
   </head>
   <body>
-    <!--=============== NAV HEADER ===============-->
     <header>
-      <a href="../index.html" class="nav__logo">
-        <img class="logo" src="../assets/img/logo.svg" alt="logo" />
-      </a>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
       <nav>
         <ul class="nav__links">
           <li><a href="library.html">Library</a></li>
@@ -22,23 +20,101 @@
           <li><a href="about.html">About</a></li>
         </ul>
       </nav>
-            <a class="cta" href="contact.html">
-        <button class="btn1">Contact</button>
-      </a>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="about-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <a class="cta" href="contact.html"><button class="btn1" data-testid="about-contact-cta">Contato</button></a>
       <div class="nav-auth-area" data-auth-nav></div>
     </header>
-    <!--=============== MAIN CONTENT ===============-->
-    <main>
-      <div class="feed"></div>
+
+    <main class="about-shell">
+      <section class="about-hero" data-testid="about-hero">
+        <h1>Sobre o Karaboudjan.art</h1>
+        <p>
+          Uma casa digital para leitores, cinéfilos e curiosos culturais.
+          Curamos livros, filmes e séries que vale a pena guardar — e damos
+          ferramentas pra você organizar o que já leu, o que quer ler, o que
+          largou no meio, e seguir gente com quem vale trocar figurinha.
+        </p>
+      </section>
+
+      <section class="about-values" data-testid="about-values">
+        <article class="about-value">
+          <h2>Curadoria humana</h2>
+          <p>Nada de ranking algorítmico ansioso. Nossos curadores escrevem sobre o que leem, veem e recomendam.</p>
+        </article>
+        <article class="about-value">
+          <h2>Suas listas, do seu jeito</h2>
+          <p>Já li, Lendo, Parei, Quero ler — quatro listas, cada uma pública ou privada conforme sua escolha.</p>
+        </article>
+        <article class="about-value">
+          <h2>Sem hotlink, sem quebra</h2>
+          <p>Um proxy próprio garante que capas antigas continuem carregando mesmo quando o servidor original desistiu.</p>
+        </article>
+      </section>
+
+      <section class="about-sustainability" data-testid="about-sustainability">
+        <h2>🌱 Sustentabilidade digital</h2>
+        <p class="section-desc">
+          Cada capa servida do nosso cache economiza uma requisição no servidor de origem.
+          Isso reduz banda, energia gasta em servidores externos e a chance da imagem quebrar
+          quando o upstream tem soluços.
+        </p>
+        <div class="sust-grid" id="sust-grid">
+          <div class="sust-stat">
+            <div class="sust-stat__value" id="sust-hit-ratio" data-testid="sust-hit-ratio">—</div>
+            <div class="sust-stat__label">Requisições servidas do cache</div>
+          </div>
+          <div class="sust-stat">
+            <div class="sust-stat__value" id="sust-cached-files" data-testid="sust-cached-files">—</div>
+            <div class="sust-stat__label">Imagens em cache</div>
+          </div>
+          <div class="sust-stat">
+            <div class="sust-stat__value" id="sust-bytes" data-testid="sust-bytes">—</div>
+            <div class="sust-stat__label">Banda economizada (est.)</div>
+          </div>
+          <div class="sust-stat">
+            <div class="sust-stat__value" id="sust-304" data-testid="sust-304">—</div>
+            <div class="sust-stat__label">Revalidações 304</div>
+          </div>
+        </div>
+        <div class="sust-bar" data-testid="sust-bar">
+          <div class="sust-bar__fill" id="sust-bar-fill" style="width:0%"></div>
+        </div>
+        <p class="sust-note">
+          Atualizado em tempo real. Fonte: <code>/api/img/stats</code>.
+        </p>
+      </section>
+
+      <section class="about-cta" data-testid="about-cta">
+        <h2>Faz parte disso</h2>
+        <p>Crie conta grátis, monte suas listas e siga quem lê com atenção.</p>
+        <div class="about-cta__actions">
+          <a class="btn1 btn1--primary" href="register.html" data-testid="about-register-cta">Criar conta</a>
+          <a class="btn1 btn1--ghost" href="library.html" data-testid="about-library-cta">Explorar biblioteca</a>
+        </div>
+      </section>
     </main>
 
     <footer>
-      <p>Copyright &copy; 2024 Karaboudjan. Todos os direitos reservados.</p>
+      <p>© 2026 Karaboudjan. Todos os direitos reservados.</p>
     </footer>
-      <script type="module">
+
+    <script type="module" src="../assets/js/about.js"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module">
       import { mountAuthNav } from "../assets/js/auth-lib.js";
       mountAuthNav();
     </script>
-      <script type="module" src="../assets/js/header-toggle.js"></script>
   </body>
 </html>

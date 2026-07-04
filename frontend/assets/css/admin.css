@@ -208,3 +208,134 @@
   border-radius: 10px;
   margin-top: 20px;
 }
+
+/* ============================================================
+   My Office — publications + recommendations forms
+   ============================================================ */
+
+.office-form {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: 0 12px 30px -22px rgba(0,30,45,0.25);
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.office-form__row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.office-form__row label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #374151;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.office-form .input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: "Poppins", sans-serif;
+    background: #fff;
+    color: #24252A;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.office-form .input:focus {
+    outline: none;
+    border-color: #0088A9;
+    box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.14);
+}
+.office-form textarea.input { resize: vertical; }
+
+.office-form__actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.office-list-title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.05rem;
+    color: #24252A;
+    margin: 20px 0 12px;
+}
+
+.office-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.office-item {
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 10px;
+    position: relative;
+}
+
+.office-item__meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    color: #6b7280;
+    margin-bottom: 6px;
+}
+
+.office-item__area {
+    background: rgba(0, 136, 169, 0.1);
+    color: #0088A9;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+}
+
+.office-item__delete {
+    margin-left: auto;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 1.15rem;
+    color: #9ca3af;
+    padding: 2px 8px;
+    line-height: 1;
+    border-radius: 4px;
+}
+.office-item__delete:hover { background: #FEE2E2; color: #991B1B; }
+
+.office-item h4 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+    font-size: 1rem;
+    margin-bottom: 6px;
+}
+.office-item p {
+    color: #374151;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.office-empty {
+    padding: 30px 20px;
+    text-align: center;
+    color: #9ca3af;
+    font-style: italic;
+    border: 1px dashed #e5e7eb;
+    border-radius: 10px;
+}
