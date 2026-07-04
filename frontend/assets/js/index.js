@@ -227,9 +227,9 @@ async function loadNetworkFeed() {
           </a>
           <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
           <div class="network-post__stats" data-testid="network-stats-${p.id}">
-            <span class="stat" data-testid="stat-fav-${p.id}"><span class="stat__icon">❤</span> ${p.favorite_count || 0}</span>
-            <span class="stat" data-testid="stat-cmt-${p.id}"><span class="stat__icon">💬</span> ${p.comment_count || 0}</span>
-            <span class="stat" data-testid="stat-shr-${p.id}"><span class="stat__icon">↗</span> ${p.share_count || 0}</span>
+            <span class="stat" data-testid="stat-fav-${p.id}" aria-label="${p.favorite_count || 0} favoritos"><span class="stat__icon" aria-hidden="true">❤</span> ${p.favorite_count || 0}</span>
+            <span class="stat" data-testid="stat-cmt-${p.id}" aria-label="${p.comment_count || 0} comentários"><span class="stat__icon" aria-hidden="true">💬</span> ${p.comment_count || 0}</span>
+            <span class="stat" data-testid="stat-shr-${p.id}" aria-label="${p.share_count || 0} compartilhamentos"><span class="stat__icon" aria-hidden="true">↗</span> ${p.share_count || 0}</span>
           </div>
           <footer class="network-post__footer">
             ${isOwnPost ? "" : `

@@ -209,6 +209,16 @@ FRONTEND_URL=https://karaboudjan.art
 ### Fase D (parcial) — Follows + Foto de perfil + Bug fixes (2026-02-03)
 - **Follow system backend** (`backend/follows.py`): `POST/DELETE /api/follow/{username}`, `GET /api/follow/{username}/status`, `GET /api/users/{username}/followers|following`. Contadores `follower_count`/`following_count` mantidos com `Increment` atômico em `Users/{uid}`.
 - **Follow UI no perfil** (`profile.html` + `profile.js`): botão Seguir/Seguindo com update otimista + rollback em erro, contadores clicáveis, "Editar perfil" quando é o próprio user.
+
+### Fase D (batch 7) — Contadores sociais, Notif fav/share/comment, Comentários, Coleções (2026-02-07)
+- **Contadores nos posts** (`posts.py`, `favorites.py`): `favorite_count`, `share_count`, `comment_count` no doc do post via `firestore.Increment` atômico. Exibidos como '❤ N 💬 N ↗ N' nos cards da Home e no permalink.
+- **Compartilhar agora "conta"** (`posts.py`: `POST /api/posts/{id}/share`): incrementa share_count e notifica o autor (in-app + push).
+- **Notificações fav/share/comment** (`notifications.py`): 3 novos producers — `create_favorite_notification`, `create_share_notification`, `create_comment_notification`. Todos disparam fanout push via `send_push_to_user`.
+- **Comentários públicos** (`backend/comments.py` + comments-section em `post.html`/`post.js`): `POST/GET /api/posts/{id}/comments`, `DELETE /api/comments/{id}`. Autor do comentário, admin e dono do post podem apagar. Contador `comment_count` mantido no post.
+- **Coleções de favoritos** (`backend/favorite_collections.py` + UI em `favorites.html`/`favorites.js`): `POST/GET/PATCH/DELETE /api/collections`, `/items` (add/remove) e `/reorder`. Ordem persistida na array de items. UI com nome/descrição, lista expansível, reorder via ▲▼, remover, renomear, apagar. Select "Adicionar a coleção" em cada card de favorito. `GET /api/collections/{id}` público para futuros links compartilháveis.
+- **Módulo renomeado**: `collections.py` → `favorite_collections.py` para evitar conflito com stdlib Python.
+- **Acessibilidade**: emojis dos stats agora com `aria-hidden` + `aria-label` no span externo.
+
 - **Upload de foto de perfil** (`backend/user_uploads.py`, `settings.js`): `POST /api/users/me/photo` (multipart) processa via Pillow (EXIF rotate, downscale 512x512, JPEG q85), salva em `USER_UPLOADS_DIR=/app/backend/.user_uploads/`, atualiza `Users/{uid}.image = /api/users/photo/{uid}.jpg?v=<ts>`. `DELETE /api/users/me/photo` remove. `GET /api/users/photo/{filename}` serve com `Cache-Control: 86400`. Client-side downscale via Canvas antes do upload para economizar banda.
 - **Bug fix admin curator 500** (`auth_firebase.py`): `admin_set_curator` usa `allowed_areas = {books, films, series}` local, sem referência a variável indefinida.
 - **QA test accounts** semeadas: `qa.alice@example.com` (admin) e `qa.bob@example.com` (curator) com senha `Test1234!` e email_verified=true.
