@@ -175,6 +175,18 @@ FRONTEND_URL=https://karaboudjan.art
 - **Fase E**: Widget "Sustentabilidade digital" na About com métricas de todos os assets.
 - **Melhorias**: Gallery grid layout responsivo em telas grandes; suporte a login social (Google/Apple) quando o usuário quiser.
 
+
+### Fase D (batch grande) — Milestones, Sustentabilidade, Editor de curadores, Feed personalizado, Quadro de recados (2026-02-04)
+- **Bug fix visibility 500** (`auth_firebase.py:336-354`): PATCH /users/me com `list_visibility` agora usa `snap.to_dict().get(...)`.
+- **Bug fix register mobile alignment** (`auth.css`): `@media (max-width: 500px)` para `.auth-shell` e `.auth-card`.
+- **Padronização de search** — 6 páginas atualizadas (`about.html`, `gallery.html`, `settings.html`, `contact.html`, `admin.html`, `office.html`) com `.search-container.search-container--header` + `search-lib.js`. Placeholder unificado 'Buscar livros, filmes, séries, pessoas...'.
+- **Milestone badge no perfil**: tiers 10 / 100 / 500 / 1000 / 10 mil seguidores. Ex: "🌟 100 seguidores desde 2026".
+- **Widget Sustentabilidade Digital** na About: 4 stats live + barra, consumindo `/api/img/stats` a cada 15s.
+- **Editor de curadores My Office**: formulário Publicações + Recomendações com validação, listagem, delete. Backend: `posts.py` (`/api/posts/publications`, `/api/posts/recommendations`, `/api/posts/me`, `/api/posts/{id}` DELETE, `/api/posts`, `/api/feed`).
+- **Feed personalizado "Da sua rede" na Home**: consome `/api/feed?limit=12` (posts dos usuários seguidos).
+- **Quadro de recados no Contato**: `wall.py` com POST/GET/DELETE `/api/wall/messages`. Delete pelo autor ou admin.
+- **Race condition fix** (`settings.js`): toggles de visibilidade `disabled` até `/users/me` carregar.
+
 ### Fase D (parcial) — Follows + Foto de perfil + Bug fixes (2026-02-03)
 - **Follow system backend** (`backend/follows.py`): `POST/DELETE /api/follow/{username}`, `GET /api/follow/{username}/status`, `GET /api/users/{username}/followers|following`. Contadores `follower_count`/`following_count` mantidos com `Increment` atômico em `Users/{uid}`.
 - **Follow UI no perfil** (`profile.html` + `profile.js`): botão Seguir/Seguindo com update otimista + rollback em erro, contadores clicáveis, "Editar perfil" quando é o próprio user.

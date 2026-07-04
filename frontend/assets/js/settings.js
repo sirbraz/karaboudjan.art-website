@@ -72,6 +72,15 @@ async function init() {
   document.getElementById("vis-dropped").checked = !!vis.dropped;
   document.getElementById("vis-want").checked = !!vis.want;
 
+  // Only wire the visibility toggles AFTER we have a valid session + profile
+  // hydrated. Otherwise a rapid click before the ID token is ready sends a
+  // PATCH without Authorization and gets 401.
+  ["read","reading","dropped","want"].forEach((k) => {
+    const box = document.getElementById(`vis-${k}`);
+    box.disabled = false;
+    box.addEventListener("change", () => updateVisibility(k, box.checked));
+  });
+
   loading.hidden = true;
   app.hidden = false;
 }
@@ -111,8 +120,10 @@ async function updateVisibility(key, value) {
 }
 
 ["read","reading","dropped","want"].forEach((k) => {
+  // Start disabled — init() will enable and wire the change handler after
+  // the profile is loaded and Firebase ID token is ready.
   const box = document.getElementById(`vis-${k}`);
-  box.addEventListener("change", () => updateVisibility(k, box.checked));
+  if (box) box.disabled = true;
 });
 
 document.getElementById("change-password-btn").addEventListener("click", async (e) => {

@@ -1,5 +1,9 @@
 """Backend tests for iteration 3: visibility fix, wall, posts, feed, sustainability stats."""
-import os, json, uuid, requests, pytest
+import os
+import json
+import uuid
+import requests
+import pytest
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "https://cover-fetch.preview.emergentagent.com").rstrip("/")
 API_KEY = "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4"
