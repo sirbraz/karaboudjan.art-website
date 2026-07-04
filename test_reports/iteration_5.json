@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 5 (favorites, web push, network card buttons, permalink follow/fav, settings change email/password) validated end-to-end. Backend pytest 10/10 pass + prior iter4 11/11 regression pass. Frontend Playwright: HOME .network-post cards expose data-testid=network-follow-<id>, network-favorite-<id>, network-share-<id> — Seguir <-> Seguindo toggle persists; favorite toggle adds .is-favorited and creates the row in Firestore (verified by /pages/favorites.html listing 'Diario de Um Fantasma' card with data-testid=favorite-post-<id>); favorites-remove-<id> removes and empty state (data-testid=favorites-empty) reappears. Post permalink (/pages/post.html?id=…) shows post-follow-btn (toggles 'Seguindo'<->'Seguir autor'), post-fav-btn (adds .is-favorited), post-share-btn. When anonymous, both post-follow-btn and post-fav-btn are rendered but offsetParent=null (hidden) — share stays visible. Settings: change-password-btn triggers sendPasswordResetEmail and #info shows 'Enviamos um link para trocar sua senha…'; change-email-btn opens prompt, accepts new email, and #info shows 'Enviamos um link para qa.alice+e2e@example.com. Clique nele para confirmar a troca.' — no page errors on either. Regression: notif-bell still opens panel with fanout items ('Bob QA publicou: QA-permalink…'). Backend endpoints validated by curl+pytest: GET /api/push/public-key returns 88-char base64url VAPID key, POST /api/push/subscribe requires auth and persists sub, POST /api/push/unsubscribe removes it, /service-worker.js served at root with Content-Type application/javascript. Favorites CRUD (POST/DELETE/status/list) all 200 with correct payloads and 404 for missing post. Push toggle in Playwright ran as 'denied' because chromium context did not accept the pre-grant for notifications origin at this preview host — outside app control; app correctly shows disabled toggle + 'Permissão negada' message. Push fanout (webpush.send from create_new_post_notifications) not E2E-validated because Playwright has no push endpoint; accepted per PRD as partial (subscription is stored, endpoints work, frontend flow reachable).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Settings — push section", "issues": ["When Notification.permission==='default' the description says 'Permissão negada. Habilite nas configurações do navegador.' (verified in settings.js line 280 — the message is only rendered for 'denied', but Playwright's grant_permissions did not propagate here, so this observation is UI-correct). No action required unless UX wants a distinct 'default' copy."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration5_flows.py",
+    "/app/test_reports/pytest/iter5_results.xml",
+    "/app/backend/tests/test_iteration4_flows.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "favorites.py: uses composite doc id `{uid}_{post_id}` — idempotent add/delete. Good.",
+    "favorites.py::list_favorites orders in-memory after fetching limit*2 rows and drops broken post_ids — acceptable at small scale; add a proper `order_by('created_at', DESCENDING)` + composite index for growth.",
+    "webpush_module.py::send_push_to_user prunes 404/410 subs automatically and caps at 20 subs per user — good defaults.",
+    "webpush_module.py loads VAPID PEM once at import — correct; missing PEM silently returns 0 sends (logger.warning). Consider surfacing a health metric.",
+    "index.js: favorite/follow buttons keep async status GET race-safe by setting classList after fetch; click handler uses classList as source of truth — clean.",
+    "post.js: hides post-follow-btn / post-fav-btn when unauth (offsetParent null in test). Ok.",
+    "service-worker.js served with cache-control:no-store — correct for SW; scope defaults to /, allowing full-site push.",
+    "settings.js: change-email uses window.prompt — non-blocking for keyboard users but works; consider a Shadcn dialog for polish. Not a blocker."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration5_flows.py"],
+  "success_rate": {"backend": "100% (10/10 iter5 + 11/11 iter4 regression)", "frontend": "100% flows validated except Playwright-only push permission (env limitation)"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "pytest ephemeral Bob posts created and deleted in teardown; a persistent 'Diario de Um Fantasma' from iter4 is favorited/removed cleanly.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All Batch 6 features shipped and green. Endpoints available: /api/favorites/{post_id} POST/DELETE, /api/favorites/{post_id}/status GET, /api/favorites/me GET; /api/push/public-key GET, /api/push/subscribe POST, /api/push/unsubscribe POST. Service worker at /service-worker.js. Data-testids: network-follow-<id>, network-favorite-<id>, network-share-<id> on Home cards; favorites-empty, favorites-list, favorite-post-<id>, favorites-remove-<id>; settings-push-toggle, settings-push-status, settings-change-password-btn, settings-change-email-btn; post-follow-btn, post-fav-btn, post-share-btn. To validate push fanout E2E, would need a push service mock — currently accepted as (a) sub persisted in Firestore, (b) endpoints functional. When testing push toggle=on in Chromium, use `await context.grant_permissions(['notifications'], origin=BASE)` BEFORE `context.new_page()` and reload; note the preview host may or may not accept the grant depending on chromium version.",
+  "rca of the issue": "N/A — all features working."
+}

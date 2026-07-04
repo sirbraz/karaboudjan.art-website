@@ -163,6 +163,18 @@ window.addEventListener('DOMContentLoaded', () => {
 // "Da sua rede" — personalized feed of posts from users we follow
 // -----------------------------------------------------------------------
 import { auth, apiFetch } from "./auth-lib.js";
+import { autoResumePush } from "./push-lib.js";
+autoResumePush();
+
+function setFavState(btn, favorited) {
+  btn.classList.toggle("is-favorited", favorited);
+  const span = btn.querySelector("span");
+  if (span) span.textContent = favorited ? "Favorito" : "Favoritar";
+}
+function setFollowBtnState(btn, following) {
+  btn.classList.toggle("is-following", following);
+  btn.textContent = following ? "Seguindo" : "Seguir";
+}
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
 function fmtDate(iso) {
@@ -198,8 +210,9 @@ async function loadNetworkFeed() {
       const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
       const preview = (p.blurb || p.body || "").slice(0, 200);
       const shareUrl = `${window.location.origin}/pages/post.html?id=${encodeURIComponent(p.id)}`;
+      const isOwnPost = auth.currentUser && p.author_uid === auth.currentUser.uid;
       return `
-        <article class="network-post" data-testid="network-post-${p.id}">
+        <article class="network-post" data-testid="network-post-${p.id}" data-post-id="${p.id}" data-author="${p.author_username || ''}" data-author-uid="${p.author_uid || ''}">
           <header class="network-post__meta">
             <a class="network-post__author" href="pages/profile.html?u=${encodeURIComponent(p.author_username || '')}">
               ${av}
@@ -214,6 +227,13 @@ async function loadNetworkFeed() {
           </a>
           <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
           <footer class="network-post__footer">
+            ${isOwnPost ? "" : `
+              <button class="follow-btn follow-btn--card" data-follow="${p.author_username || ''}" data-testid="network-follow-${p.id}" hidden>…</button>
+            `}
+            <button class="favorite-btn" data-post="${p.id}" data-testid="network-favorite-${p.id}" aria-label="Favoritar">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              <span>Favoritar</span>
+            </button>
             <button class="network-post__share" data-share="${shareUrl}" data-testid="network-share-${p.id}" aria-label="Compartilhar">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
               <span>Compartilhar</span>
@@ -235,5 +255,54 @@ async function loadNetworkFeed() {
         setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
       });
     });
+
+    // Favorite button — POST/DELETE /api/favorites/{post_id}
+    for (const btn of wrap.querySelectorAll(".favorite-btn")) {
+      const postId = btn.dataset.post;
+      try {
+        const r = await apiFetch(`/favorites/${postId}/status`);
+        if (r.ok) {
+          const { favorited } = await r.json();
+          setFavState(btn, !!favorited);
+        }
+      } catch { void 0; }
+      btn.addEventListener("click", async () => {
+        const was = btn.classList.contains("is-favorited");
+        btn.disabled = true;
+        setFavState(btn, !was);
+        try {
+          const r = await apiFetch(`/favorites/${postId}`, { method: was ? "DELETE" : "POST" });
+          if (!r.ok) throw new Error(await r.text());
+        } catch {
+          setFavState(btn, was);
+        } finally { btn.disabled = false; }
+      });
+    }
+
+    // Follow button — POST/DELETE /api/follow/{username}
+    for (const btn of wrap.querySelectorAll(".follow-btn--card")) {
+      const uname = btn.dataset.follow;
+      if (!uname) continue;
+      btn.hidden = false;
+      try {
+        const r = await apiFetch(`/follow/${encodeURIComponent(uname)}/status`);
+        if (r.ok) {
+          const { following, self } = await r.json();
+          if (self) { btn.hidden = true; continue; }
+          setFollowBtnState(btn, !!following);
+        }
+      } catch { void 0; }
+      btn.addEventListener("click", async () => {
+        const was = btn.classList.contains("is-following");
+        btn.disabled = true;
+        setFollowBtnState(btn, !was);
+        try {
+          const r = await apiFetch(`/follow/${encodeURIComponent(uname)}`, { method: was ? "DELETE" : "POST" });
+          if (!r.ok) throw new Error(await r.text());
+        } catch {
+          setFollowBtnState(btn, was);
+        } finally { btn.disabled = false; }
+      });
+    }
   } catch (e) { console.warn("network feed failed", e); }
 }

@@ -29,3 +29,5 @@ emergentintegrations==0.2.0
 httpx==0.28.1
 pillow==12.3.0
 firebase-admin==7.5.0
+py-vapid==1.9.4
+pywebpush==2.3.0

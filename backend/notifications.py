@@ -73,6 +73,16 @@ def create_follow_notification(followee_uid: str, follower_uid: str) -> None:
             **actor,
         }
         fs.collection(NOTIF_COL).document(nid).set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                followee_uid,
+                title="Novo seguidor",
+                body_text=f"{actor.get('actor_name') or actor.get('actor_username')} começou a te seguir.",
+                url=f"/pages/profile.html?u={actor.get('actor_username') or ''}",
+            )
+        except Exception as e:
+            logger.warning("push (follow) skipped: %s", e)
     except Exception as e:
         logger.warning("follow notif failed: %s", e)
 
@@ -89,6 +99,16 @@ def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
         if not followers:
             return
         actor = _actor_snapshot(author_uid)
+
+        # Prepare push payload once
+        push_title = f"Novo post de {actor.get('actor_name') or actor.get('actor_username')}"
+        push_body = post_doc.get("title", "")
+        push_url = f"/pages/post.html?id={post_doc.get('id', '')}"
+        try:
+            from webpush_module import send_push_to_user  # noqa
+            _pusher = send_push_to_user
+        except Exception:
+            _pusher = None
 
         batch = fs.batch()
         n = 0
@@ -109,6 +129,11 @@ def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
                 **actor,
             }
             batch.set(fs.collection(NOTIF_COL).document(nid), doc)
+            if _pusher is not None:
+                try:
+                    _pusher(uid, push_title, push_body, push_url)
+                except Exception as e:
+                    logger.warning("push (post) skipped: %s", e)
             n += 1
             if n % 400 == 0:
                 batch.commit()

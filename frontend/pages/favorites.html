@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Karaboudjan.art | Favoritos</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="favorites-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="post-shell">
+      <h1 class="favorites-title">Meus favoritos</h1>
+      <p class="favorites-desc">
+        Publicações e recomendações que você marcou para revisitar.
+      </p>
+      <div id="fav-loading" class="post-loading">Carregando…</div>
+      <div id="fav-empty" class="post-loading" data-testid="favorites-empty" hidden>
+        Você ainda não tem nada favoritado. Clique no coração de qualquer post pra guardar aqui.
+      </div>
+      <div id="fav-list" class="network-feed__items" data-testid="favorites-list"></div>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
+
+    <script type="module" src="../assets/js/favorites.js"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script type="module" src="../assets/js/notifications.js"></script>
+  </body>
+</html>

@@ -827,3 +827,82 @@ img.notif-avatar { object-fit: cover; }
     .post-view { padding: 28px 22px; }
     .post-view__title { font-size: 1.35rem; }
 }
+
+/* ============================================================
+   Favorite button (network card) + Follow--card variant
+   ============================================================ */
+
+.favorite-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    color: #6b7280;
+    font-size: 0.78rem;
+    font-family: "Poppins", sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.favorite-btn:hover:not(:disabled) {
+    background: #FEE2E2;
+    color: #DC2626;
+    border-color: #FCA5A5;
+}
+.favorite-btn.is-favorited {
+    background: #FEE2E2;
+    color: #DC2626;
+    border-color: #DC2626;
+}
+.favorite-btn.is-favorited svg {
+    fill: currentColor;
+}
+.favorite-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.follow-btn--card {
+    padding: 6px 14px !important;
+    font-size: 0.78rem !important;
+    border-radius: 999px !important;
+    background: #24252A;
+    color: #fff;
+    border: 1px solid #24252A;
+    cursor: pointer;
+    font-weight: 600;
+    font-family: "Poppins", sans-serif;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.follow-btn--card:hover:not(:disabled) { background: #000; }
+.follow-btn--card.is-following {
+    background: transparent;
+    color: #24252A;
+    border-color: #d1d5db;
+}
+.follow-btn--card.is-following:hover:not(:disabled) {
+    background: #FEE2E2;
+    color: #991B1B;
+    border-color: #FCA5A5;
+}
+
+/* Favorites page title */
+.favorites-title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.8rem;
+    color: #24252A;
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+}
+.favorites-desc {
+    color: #6b7280;
+    font-size: 0.92rem;
+    margin-bottom: 26px;
+}
+
+.settings-actions-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}

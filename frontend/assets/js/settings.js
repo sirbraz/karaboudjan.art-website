@@ -4,6 +4,7 @@
  */
 import { auth, apiFetch, mountAuthNav, actionCodeSettings } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { subscribePush, unsubscribePush, getPushState, isPushSupported } from "./push-lib.js";
 import {
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -255,6 +256,63 @@ photoRemove.addEventListener("click", async () => {
   } catch (e) {
     photoStatus.textContent = "";
     say(`Erro ao remover: ${e.message}`, true);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Push notification toggle
+// ---------------------------------------------------------------------------
+const pushToggle = document.getElementById("push-toggle");
+const pushDesc   = document.getElementById("push-desc");
+const pushStatus = document.getElementById("push-status");
+
+function refreshPushUI() {
+  if (!isPushSupported()) {
+    pushToggle.disabled = true;
+    pushToggle.checked = false;
+    pushDesc.textContent = "Não suportado neste navegador.";
+    return;
+  }
+  const state = getPushState();
+  if (state === "denied") {
+    pushToggle.disabled = true;
+    pushToggle.checked = false;
+    pushDesc.textContent = "Permissão negada. Habilite nas configurações do navegador.";
+    return;
+  }
+  pushToggle.disabled = false;
+  pushToggle.checked = state === "granted";
+  pushDesc.textContent = state === "granted"
+    ? "Notificações push ativas."
+    : "Requer permissão do navegador.";
+}
+refreshPushUI();
+
+pushToggle.addEventListener("change", async () => {
+  pushStatus.hidden = true;
+  const want = pushToggle.checked;
+  pushToggle.disabled = true;
+  try {
+    if (want) {
+      const r = await subscribePush();
+      if (!r.ok) {
+        pushToggle.checked = false;
+        pushStatus.hidden = false;
+        pushStatus.textContent = r.reason === "denied"
+          ? "Permissão negada pelo navegador."
+          : "Não foi possível ativar as notificações push.";
+      } else {
+        pushStatus.hidden = false;
+        pushStatus.textContent = "Notificações push ativadas ✓";
+      }
+    } else {
+      await unsubscribePush();
+      pushStatus.hidden = false;
+      pushStatus.textContent = "Notificações push desativadas.";
+    }
+  } finally {
+    pushToggle.disabled = false;
+    refreshPushUI();
   }
 });
 

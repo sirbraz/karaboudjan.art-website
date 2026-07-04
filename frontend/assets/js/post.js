@@ -2,7 +2,7 @@
  * post.js — Full render of a single publication or recommendation
  * via /api/posts/{id}. Includes share-to-clipboard button.
  */
-import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, auth, apiFetch } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
@@ -71,9 +71,85 @@ async function render() {
       btn.classList.add("is-copied");
       setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
     });
+
+    await renderFollowAndFav(p);
   } catch {
     showNotFound();
   }
+}
+
+async function renderFollowAndFav(p) {
+  // Wait for auth
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  const followBtn = document.getElementById("post-follow-btn");
+  const favBtn    = document.getElementById("post-fav-btn");
+  if (!auth.currentUser) {
+    // Anonymous — show CTAs disabled or hidden entirely
+    followBtn.hidden = true;
+    favBtn.hidden = true;
+    return;
+  }
+  // Follow button — only if not own post
+  if (p.author_uid === auth.currentUser.uid) {
+    followBtn.hidden = true;
+  } else {
+    followBtn.hidden = false;
+    followBtn.textContent = "…";
+    followBtn.disabled = true;
+    try {
+      const r = await apiFetch(`/follow/${encodeURIComponent(p.author_username)}/status`);
+      if (r.ok) {
+        const { following } = await r.json();
+        setFollowState(followBtn, !!following);
+      } else setFollowState(followBtn, false);
+    } catch { setFollowState(followBtn, false); }
+    followBtn.addEventListener("click", async () => {
+      const was = followBtn.classList.contains("is-following");
+      followBtn.disabled = true;
+      setFollowState(followBtn, !was);
+      try {
+        const r = await apiFetch(`/follow/${encodeURIComponent(p.author_username)}`, {
+          method: was ? "DELETE" : "POST",
+        });
+        if (!r.ok) throw new Error(await r.text());
+      } catch { setFollowState(followBtn, was); }
+      finally { followBtn.disabled = false; }
+    });
+  }
+
+  // Favorite button
+  favBtn.hidden = false;
+  try {
+    const r = await apiFetch(`/favorites/${encodeURIComponent(p.id)}/status`);
+    if (r.ok) {
+      const { favorited } = await r.json();
+      setFavState(favBtn, !!favorited);
+    }
+  } catch { void 0; }
+  favBtn.addEventListener("click", async () => {
+    const was = favBtn.classList.contains("is-favorited");
+    favBtn.disabled = true;
+    setFavState(favBtn, !was);
+    try {
+      const r = await apiFetch(`/favorites/${encodeURIComponent(p.id)}`, {
+        method: was ? "DELETE" : "POST",
+      });
+      if (!r.ok) throw new Error(await r.text());
+    } catch { setFavState(favBtn, was); }
+    finally { favBtn.disabled = false; }
+  });
+}
+
+function setFollowState(btn, following) {
+  btn.disabled = false;
+  btn.classList.toggle("is-following", following);
+  btn.textContent = following ? "Seguindo" : "Seguir autor";
+}
+function setFavState(btn, favorited) {
+  btn.disabled = false;
+  btn.classList.toggle("is-favorited", favorited);
+  const span = btn.querySelector("span");
+  if (span) span.textContent = favorited ? "Favorito" : "Favoritar";
 }
 
 function showNotFound() {
