@@ -233,6 +233,14 @@ FRONTEND_URL=https://karaboudjan.art
 - **QA test accounts** semeadas: `qa.alice@example.com` (admin) e `qa.bob@example.com` (curator) com senha `Test1234!` e email_verified=true.
 - **Testes automatizados** (`backend/tests/test_p0_flows.py`): 9/9 pytest passaram. Frontend testado via Playwright — 100%.
 
+### Fase E (Iteração 8) — Explorar Coleções, reorder de coleções, depth cap (2026-02-05)
+- **Home — "Explorar coleções"** (`frontend/index.html`, `assets/js/index.js`, `assets/css/style.css`): nova seção `#explore-collections` renderiza cards com mosaico 2×2 de avatares (com fallback tint por área), owner, nome, descrição e badge de contagem. Consome `GET /api/collections/popular?limit=12` (público). Section fica `hidden` quando não há resultados.
+- **Reorder de coleções** (`favorites.js`, `favorite_collections.py`): novos botões ▲/▼ (`col-move-up-*` / `col-move-down-*`) em cada `col-card`, swap local + persist via `POST /api/collections/reorder` (payload `{col_ids:[...]}`). Backend também aceita ids desconhecidos ignorando-os e faz append das coleções owned que não estão no payload.
+- **Comment thread depth cap** (`backend/comments.py`): `MAX_THREAD_DEPTH=3`, helper `_thread_depth()` faz walk até raiz (com hop cap 8). Se um reply chegaria em depth ≥ MAX, o `effective_parent_id` é silenciosamente remapeado para o ancestor mais raso ainda dentro do limite — nunca 500, sempre 200 com doc.
+- **Popular endpoint** (`GET /api/collections/popular`): agrega `favorite_count` dos posts (cap 30) de cada coleção; preview_posts com 4 primeiros items; retorna também `owner` snapshot para render sem N+1 no cliente.
+- **Testes iteração 8**: 6/6 backend (`test_iteration8_flows.py`) + 100% frontend (Playwright).
+
+
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
