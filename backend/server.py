@@ -572,7 +572,72 @@ async def _stats_flush_loop():
 # always warm during operating hours.
 # ---------------------------------------------------------------------------
 POPULAR_WARMER_INTERVAL = 15 * 60  # 15 min
+STREAK_REMINDER_CHECK_INTERVAL = 60 * 60  # hourly check; sends only on Sunday 20-22h America/Sao_Paulo
 _popular_warmer_task: Optional[asyncio.Task] = None
+_streak_reminder_task: Optional[asyncio.Task] = None
+_streak_reminder_last_sent_iso_week: Optional[str] = None
+
+
+async def _streak_at_risk_reminder():
+    """Once per week (Sunday between 20:00-22:00 America/Sao_Paulo which is
+    23:00-01:00 UTC), send a web push to curators whose current streak is
+    >= 2 and who have NOT published this ISO week yet — the classic
+    loss-aversion nudge."""
+    global _streak_reminder_last_sent_iso_week
+    try:
+        await asyncio.sleep(60)  # let app finish bootstrapping
+    except asyncio.CancelledError:
+        return
+    while True:
+        try:
+            from datetime import datetime, timezone
+            now = datetime.now(timezone.utc)
+            # 23:00-01:59 UTC ~= 20:00-22:59 America/Sao_Paulo (UTC-3, no DST)
+            hour_ok = now.hour in (23, 0, 1)
+            # weekday(): Mon=0..Sun=6. In BRT the target is Sunday; UTC 23h on
+            # Sunday is still Sunday, but 00-01h UTC on Monday is Sunday BRT.
+            weekday_ok = (now.weekday() == 6 and now.hour == 23) or \
+                         (now.weekday() == 0 and now.hour in (0, 1))
+            iso_year, iso_week, _ = now.isocalendar()
+            current_iso_week = f"{iso_year}-W{iso_week:02d}"
+            if hour_ok and weekday_ok and _streak_reminder_last_sent_iso_week != current_iso_week:
+                await asyncio.to_thread(_send_streak_reminders, current_iso_week)
+                _streak_reminder_last_sent_iso_week = current_iso_week
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("streak reminder error: %s", e)
+        try:
+            await asyncio.sleep(STREAK_REMINDER_CHECK_INTERVAL)
+        except asyncio.CancelledError:
+            break
+
+
+def _send_streak_reminders(current_iso_week: str) -> None:
+    from auth_firebase import fs, USERS_COL
+    try:
+        from webpush_module import send_push_to_user
+    except Exception:
+        logger.warning("webpush unavailable — streak reminders skipped")
+        return
+    sent = 0
+    for snap in fs.collection(USERS_COL).limit(2000).stream():
+        d = snap.to_dict() or {}
+        weeks = int(d.get("posts_streak_weeks") or 0)
+        last = d.get("posts_streak_last_iso_week") or ""
+        if weeks < 2 or last == current_iso_week:
+            continue
+        try:
+            send_push_to_user(
+                snap.id,
+                f"🔥 Sua sequência de {weeks} semanas termina hoje!",
+                "Publique uma nova recomendação antes das 23:59 para manter o streak.",
+                "/pages/office.html",
+            )
+            sent += 1
+        except Exception as e:
+            logger.warning("streak push to %s failed: %s", snap.id, e)
+    logger.info("streak-at-risk reminders sent: %d", sent)
 
 
 async def _popular_cache_warmer():
@@ -600,15 +665,16 @@ async def _popular_cache_warmer():
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
+    _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task
-    for t in (_stats_flush_task, _popular_warmer_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task):
         if t is not None:
             t.cancel()
             try:

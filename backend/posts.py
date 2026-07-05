@@ -254,7 +254,12 @@ async def list_public_posts(
     area: Optional[str] = Query(None),
     limit: int = Query(30, ge=1, le=100),
 ):
-    """Public feed of all curator posts (for Home/Gallery landing)."""
+    """Public feed of all curator posts (for Home/Gallery landing).
+
+    Marks the top-3 posts (by favorite_count + share_count*2 + comment_count)
+    among the returned window as `is_trending=True` — powers the "🔥 Em alta"
+    badge on the Home cards.
+    """
     q = (
         fs.collection(POSTS_COL)
         .order_by("created_at", direction=firestore.Query.DESCENDING)
@@ -270,6 +275,21 @@ async def list_public_posts(
         out.append(_serialize_post(d))
         if len(out) >= limit:
             break
+
+    # Trending: engagement-weighted top slice of the window. Only consider
+    # posts published in the last 14 days so old evergreen hits don't stay
+    # pinned forever.
+    from datetime import datetime, timezone, timedelta
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    candidates = [p for p in out if (p.get("created_at") or "") >= cutoff]
+    candidates.sort(
+        key=lambda p: p.get("favorite_count", 0) + p.get("share_count", 0) * 2 + p.get("comment_count", 0),
+        reverse=True,
+    )
+    trending_ids = {p["id"] for p in candidates[:3]
+                    if (p.get("favorite_count", 0) + p.get("share_count", 0) + p.get("comment_count", 0)) > 0}
+    for p in out:
+        p["is_trending"] = p["id"] in trending_ids
     return {"results": out}
 
 

@@ -2091,6 +2091,152 @@ img.exp-col-card__avatar { object-fit: cover; }
     text-align: center;
 }
 
+/* Trending badge on Home curator-post cards */
+.curator-post-card__trending {
+    margin-left: auto;
+    background: linear-gradient(135deg, #ef4444, #f97316);
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    box-shadow: 0 4px 10px -4px rgba(239,68,68,0.6);
+    animation: trendingPulse 2.6s ease-in-out infinite;
+}
+@keyframes trendingPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+}
+.curator-post-card__meta { justify-content: flex-start; }
+
+/* Trophy link on the Curadores page hero */
+.curators-hero { position: relative; }
+.hof-trophy-link {
+    position: absolute;
+    top: -6px;
+    right: 0;
+    display: inline-flex;
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #fff;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    text-decoration: none;
+    box-shadow: 0 8px 18px -8px rgba(245,158,11,0.65);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.hof-trophy-link:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 14px 22px -8px rgba(245,158,11,0.8); }
+
+/* Hall of Fame page */
+.hof-shell { max-width: 720px; margin: 30px auto; padding: 0 24px 60px; }
+.hof-hero {
+    text-align: center;
+    padding: 20px 0 30px;
+}
+.hof-hero__trophy { font-size: 3.4rem; line-height: 1; margin-bottom: 8px; }
+.hof-hero h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 2rem;
+    color: #24252A;
+    margin: 0 0 6px;
+}
+.hof-hero p { color: #6b7280; font-size: 0.95rem; margin: 0; }
+.hof-list {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.hof-item {
+    display: grid;
+    grid-template-columns: 44px 44px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 12px;
+    transition: transform 0.15s ease;
+}
+.hof-item:hover { transform: translateY(-1px); }
+.hof-item:nth-child(1) { border-color: rgba(245,158,11,0.6); background: linear-gradient(90deg, rgba(251,191,36,0.10), transparent 50%); }
+.hof-item:nth-child(2) { border-color: rgba(148,163,184,0.6); }
+.hof-item:nth-child(3) { border-color: rgba(180,83,9,0.6); }
+.hof-item__medal { font-size: 1.8rem; text-align: center; }
+.hof-item__rank {
+    color: #6b7280;
+    font-weight: 700;
+    font-size: 1.1rem;
+    text-align: center;
+}
+.hof-item__avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-weight: 700;
+    font-size: 1rem;
+}
+.hof-item__name {
+    color: #24252A;
+    text-decoration: none;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.hof-item__name:hover { color: #0088A9; }
+.hof-item__handle {
+    color: #6b7280;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 400;
+    margin-left: 4px;
+}
+.hof-item__stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 0.85rem;
+    color: #B45309;
+    text-align: right;
+}
+.hof-item__best strong { color: #7C2D12; font-size: 1.05rem; }
+.hof-item__current { color: #6b7280; font-size: 0.75rem; }
+.hof-empty { color: #6b7280; text-align: center; padding: 30px 20px; list-style: none; }
+
+/* Editor picker: disabled state message */
+.office-picker__disabled-msg {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    background: #fef3c7;
+    border-left: 3px solid #f59e0b;
+    color: #78350f;
+    font-size: 0.82rem;
+    border-radius: 4px;
+}
+
+    padding: 12px 14px;
+    color: #6b7280;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
 
 @keyframes fadeInUp { from { opacity:0; transform:translateY(20px);} to { opacity:1; transform:none;} }
 

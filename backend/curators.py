@@ -127,6 +127,25 @@ def _build_featured() -> list[dict]:
     return results
 
 
+@curators_router.get("/curators/hall-of-fame")
+async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
+    """Public — top curators by all-time best publication streak.
+    Feeds /pages/hall-of-fame.html trophy page. Small enough to skip caching."""
+    results = []
+    for snap in fs.collection(USERS_COL).limit(1000).stream():
+        d = snap.to_dict() or {}
+        best = int(d.get("posts_streak_best") or 0)
+        if best <= 0:
+            continue
+        results.append({
+            "curator": _serialize_user(snap.id, d),
+            "streak_best": best,
+            "streak_current": int(d.get("posts_streak_weeks") or 0),
+        })
+    results.sort(key=lambda r: (r["streak_best"], r["streak_current"]), reverse=True)
+    return {"results": results[:limit]}
+
+
 @curators_router.get("/curators/featured")
 async def curators_featured(
     limit: int = Query(12, ge=1, le=30),

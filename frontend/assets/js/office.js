@@ -73,6 +73,9 @@ function renderPane(kind) {
                 <span data-role="label"></span>
                 <button type="button" class="office-picker__clear" data-testid="office-picker-clear-${kind}" aria-label="Remover">×</button>
               </div>
+              <p class="office-picker__disabled-msg" data-role="disabled-msg" hidden data-testid="office-picker-disabled-${kind}">
+                Ainda não é possível vincular filmes/séries à recomendação — em breve.
+              </p>
               <div class="office-picker__suggestions" data-role="suggestions"></div>
             </div>
           </div>
@@ -211,6 +214,8 @@ function wireBookPicker(form) {
   const label = selected.querySelector('[data-role="label"]');
   const clearBtn = selected.querySelector(".office-picker__clear");
   const suggBox = picker.querySelector('[data-role="suggestions"]');
+  const disabledMsg = picker.querySelector('[data-role="disabled-msg"]');
+  const areaSelect = form.querySelector('select[name="area"]');
 
   let debounce = null;
 
@@ -223,10 +228,28 @@ function wireBookPicker(form) {
   }
   clearBtn.addEventListener("click", reset);
 
+  function applyAreaFilter() {
+    const area = areaSelect ? areaSelect.value : "books";
+    if (area === "books") {
+      input.disabled = false;
+      input.placeholder = "Digite o nome do livro…";
+      if (disabledMsg) disabledMsg.hidden = true;
+    } else {
+      // Only `books` Firestore collection exists today; disable picker
+      // for films/series until dedicated collections are seeded.
+      reset();
+      input.disabled = true;
+      input.placeholder = "Vincular disponível apenas para Livros por enquanto.";
+      if (disabledMsg) disabledMsg.hidden = false;
+    }
+  }
+  if (areaSelect) areaSelect.addEventListener("change", applyAreaFilter);
+  applyAreaFilter();
+
   input.addEventListener("input", () => {
     clearTimeout(debounce);
     const term = input.value.trim();
-    if (!term) { suggBox.innerHTML = ""; return; }
+    if (!term || input.disabled) { suggBox.innerHTML = ""; return; }
     debounce = setTimeout(async () => {
       try {
         const { getFirestore, collection, query, where, orderBy, limit, getDocs } =

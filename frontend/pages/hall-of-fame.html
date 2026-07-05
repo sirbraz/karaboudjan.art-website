@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hall of Fame — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Estante</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="curators.html">Curadores</a></li>
+          <li><a href="about.html">Sobre</a></li>
+        </ul>
+      </nav>
+      <div class="search-container search-container--header">
+        <input type="text" id="search-input" placeholder="Buscar…" oninput="searchBooks(this.value)" />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="hof-shell">
+      <a class="followers-back" href="curators.html">← Voltar para Curadores</a>
+      <section class="hof-hero">
+        <div class="hof-hero__trophy" aria-hidden="true">🏆</div>
+        <h1>Hall of Fame</h1>
+        <p>Os curadores com as maiores sequências de publicação semanal de todos os tempos.</p>
+      </section>
+      <ol class="hof-list" id="hof-list" data-testid="hof-list" aria-live="polite">
+        <li class="hof-empty">Carregando…</li>
+      </ol>
+    </main>
+
+    <footer class="site-footer">
+      <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/hall-of-fame.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script type="module" src="../assets/js/notifications.js"></script>
+  </body>
+</html>

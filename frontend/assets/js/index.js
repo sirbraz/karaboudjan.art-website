@@ -43,6 +43,7 @@ async function loadFeed() {
       link.innerHTML = `
         <div class="curator-post-card__meta">
           <span class="curator-post-card__area curator-post-card__area--${p.area || 'books'}">${areaLabel}</span>
+          ${p.is_trending ? `<span class="curator-post-card__trending" data-testid="home-trending-${p.id}" aria-label="Em alta">🔥 Em alta</span>` : ""}
         </div>
         <h3 class="curator-post-card__title">${shortTitle.replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]))}</h3>
         <p class="curator-post-card__author">${author.replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]))}</p>`;
