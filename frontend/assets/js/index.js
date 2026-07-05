@@ -10,6 +10,7 @@ import { autoResumePush } from "./push-lib.js";
 import { db } from "./home-search.js";
 import { loadNetworkFeed } from "./network-feed.js";
 import { loadExploreCollections, loadRecentCollections, wireExploreFilters } from "./explore-collections.js";
+import { loadTrendingHero } from "./trending-hero.js";
 
 autoResumePush();
 
@@ -62,6 +63,7 @@ async function loadFeed() {
 
 window.addEventListener("DOMContentLoaded", () => {
   loadFeed();
+  loadTrendingHero();
   loadNetworkFeed();
   loadExploreCollections();
   loadRecentCollections();

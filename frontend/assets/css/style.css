@@ -2243,6 +2243,147 @@ img.exp-col-card__avatar { object-fit: cover; }
 
 /* =========================================================================
    Estante (Library) page
+
+/* =========================================================================
+   Trending esta semana — hero at the top of the Home page
+   ========================================================================= */
+.trending-hero {
+    max-width: 1180px;
+    margin: 30px auto 20px;
+    padding: 0 24px;
+}
+.trending-hero__header {
+    margin-bottom: 16px;
+}
+.trending-hero__header h2 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.6rem;
+    color: #24252A;
+    margin: 0 0 4px;
+}
+.trending-hero__header p {
+    color: #6b7280;
+    font-size: 0.9rem;
+    margin: 0;
+}
+.trending-hero__rail {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+@media (max-width: 900px) {
+    .trending-hero__rail { grid-template-columns: 1fr; }
+}
+.trending-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    aspect-ratio: 4 / 3;
+    border-radius: 16px;
+    overflow: hidden;
+    color: #fff;
+    background: #24252A center / cover;
+    text-decoration: none;
+    box-shadow: 0 24px 48px -22px rgba(0,30,45,0.55);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.trending-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 30px 56px -22px rgba(239,68,68,0.35), 0 24px 48px -22px rgba(0,30,45,0.55);
+}
+.trending-card::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.1) 100%);
+    pointer-events: none;
+}
+.trending-card > * { position: relative; z-index: 1; }
+.trending-card__rank {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(239,68,68,0.95);
+    color: #fff;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px -4px rgba(239,68,68,0.55);
+    z-index: 2;
+}
+.trending-card__meta {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px 6px;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    justify-content: flex-end;
+}
+.trending-card__area {
+    background: rgba(255,255,255,0.22);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    backdrop-filter: blur(6px);
+}
+.trending-card__area--films  { background: rgba(139,92,246,0.6); }
+.trending-card__area--series { background: rgba(16,185,129,0.6); }
+.trending-card__area--books  { background: rgba(0,136,169,0.6); }
+.trending-card__badge {
+    background: linear-gradient(135deg, #ef4444, #f97316);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    box-shadow: 0 4px 10px -3px rgba(239,68,68,0.6);
+}
+.trending-card__body { padding: 0 16px 16px; }
+.trending-card__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.15rem;
+    line-height: 1.25;
+    margin: 0 0 10px;
+}
+.trending-card__author {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.trending-card__avatar {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-weight: 700;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.4);
+}
+.trending-card__author-name {
+    color: #fff;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.trending-card__stats {
+    display: flex;
+    gap: 14px;
+    font-size: 0.82rem;
+    opacity: 0.92;
+}
+
    ========================================================================= */
 .library-hero {
     max-width: 1180px;

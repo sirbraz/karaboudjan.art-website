@@ -179,6 +179,36 @@ async def list_my_posts(
     return {"results": out[:limit]}
 
 
+@posts_router.get("/posts/trending")
+async def list_trending_posts(limit: int = Query(3, ge=1, le=10)):
+    """Public — top posts by engagement in the last 7 days. Powers the
+    'Trending esta semana' hero at the top of the Home page."""
+    q = (
+        fs.collection(POSTS_COL)
+        .order_by("created_at", direction=firestore.Query.DESCENDING)
+        .limit(80)
+    )
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    candidates = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if (d.get("created_at") or "") < cutoff:
+            continue
+        p = _serialize_post(d)
+        engagement = (
+            (p.get("favorite_count") or 0)
+            + (p.get("share_count") or 0) * 2
+            + (p.get("comment_count") or 0)
+        )
+        if engagement <= 0:
+            continue
+        p["engagement_score"] = engagement
+        p["is_trending"] = True
+        candidates.append(p)
+    candidates.sort(key=lambda p: p["engagement_score"], reverse=True)
+    return {"results": candidates[:limit]}
+
+
 @posts_router.get("/posts/{post_id}")
 async def get_post(post_id: str):
     """Public permalink for a single publication/recommendation."""

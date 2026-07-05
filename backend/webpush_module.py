@@ -137,7 +137,17 @@ def send_push_to_user(user_uid: str, title: str, body_text: str, url: str = "/")
             else:
                 logger.warning("webpush failed: %s", e)
         except Exception as e:  # pragma: no cover
-            logger.warning("webpush unexpected: %s", e)
+            # Malformed p256dh/auth keys (ASN.1 parsing errors, InvalidKey, etc.)
+            # will never succeed — drop the subscription so we stop retrying.
+            msg = str(e).lower()
+            if "asn.1" in msg or "invalidkey" in msg or "deserialize key" in msg or "invalid length" in msg:
+                logger.warning("webpush: dropping malformed subscription %s (%s)", snap.id, e)
+                try:
+                    snap.reference.delete()
+                except Exception:
+                    pass
+            else:
+                logger.warning("webpush unexpected: %s", e)
     return sent
 
 

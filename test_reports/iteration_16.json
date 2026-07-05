@@ -1,0 +1,22 @@
+{
+  "summary": "Iteration 16 fully validated. Backend: GET /api/posts/trending?limit=3 returns {results:[...]} with each entry is_trending=true, engagement_score>0, created_at within 7 days, sorted DESC by score. limit=10 caps count and keeps engagement>0 filter. Route order verified — /posts/trending is NOT shadowed by /posts/{post_id} (response has 'results' array, not a single post 404). GET /api/curators/hall-of-fame returns {results, cached:bool}; cache warm — both calls return cached:true with identical results (TTL 15 min, primed by earlier warmup). Frontend Home: #trending-hero visible (hidden attr removed), .trending-hero__rail has 2 children == 2 .trending-card elements (no fragmentation bug), each with unique data-rank 1,2, .trending-card__rank text '#1'/'#2', .trending-card__meta with LIVROS + 🔥 Em alta pills, .trending-card__title 'Diario de Um Fantasma', .trending-card__author with SPAN.trending-card__author-name (Bob QA) — NOT anchor, zero nested <a>. .trending-card__stats renders ❤ 💬 ↗ counts. Clicking card #1 navigates to /pages/post.html?id=1c28333d5b584a2089a125959becb136. Regression: 🔥 Em alta badges still render on feed cards (2 present). All 5 pytest cases pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter16_trending_hof_cache.py",
+    "/app/test_reports/pytest/iter16.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "HoF cache freshness: 'cached' returned true on very first call in this test window — cache document persists across backend restarts because it lives in Firestore. That's the intent, but if you need to observe a cached:false miss in CI, expose an admin flush endpoint or key the doc by a version salt.",
+    "webpush_module.py — expanded except clause now drops malformed subs from Firestore; verify the delete path uses `.delete()` on the doc ref (not just the local dict) and add a debug log so ops can quantify how many subs are being reaped.",
+    "trending endpoint recomputes engagement_score inline per request; at scale, consider denormalising engagement_score on write (same pattern as is_trending flag from iter15) and adding a compound Firestore index (created_at DESC + engagement_score DESC)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter16_trending_hof_cache.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / Test1234! (not required for this iteration — all endpoints public)",
+  "seed_data_creation": "None. Used existing Bob QA posts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter16 green. HoF cache in Firestore doc system/hall_of_fame_cache is persistent across restarts, so first-call cached:false is only observable immediately after doc deletion. Two seed posts feed the trending hero; adding a third would exercise the #3 rank badge (currently only #1 and #2 are populated)."
+}

@@ -127,10 +127,23 @@ def _build_featured() -> list[dict]:
     return results
 
 
+HOF_CACHE_TTL_SECONDS = 15 * 60
+HOF_CACHE_DOC = ("system", "hall_of_fame_cache")
+
+
 @curators_router.get("/curators/hall-of-fame")
 async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
     """Public — top curators by all-time best publication streak.
-    Feeds /pages/hall-of-fame.html trophy page. Small enough to skip caching."""
+    Cached 15 min in Firestore to avoid rescanning 1000 users each request."""
+    cache_ref = fs.collection(HOF_CACHE_DOC[0]).document(HOF_CACHE_DOC[1])
+    cache_snap = cache_ref.get()
+    cache = cache_snap.to_dict() if cache_snap.exists else None
+    if cache:
+        dt = _parse_iso(cache.get("updated_at") or "")
+        fresh = dt is not None and (datetime.now(timezone.utc) - dt).total_seconds() < HOF_CACHE_TTL_SECONDS
+        if fresh and isinstance(cache.get("results"), list):
+            return {"results": cache["results"][:limit], "cached": True}
+
     results = []
     for snap in fs.collection(USERS_COL).limit(1000).stream():
         d = snap.to_dict() or {}
@@ -143,7 +156,9 @@ async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
             "streak_current": int(d.get("posts_streak_weeks") or 0),
         })
     results.sort(key=lambda r: (r["streak_best"], r["streak_current"]), reverse=True)
-    return {"results": results[:limit]}
+    results = results[:20]  # cache the top 20 so different limits hit cache
+    cache_ref.set({"results": results, "updated_at": _now_iso()}, merge=False)
+    return {"results": results[:limit], "cached": False}
 
 
 @curators_router.get("/curators/featured")
