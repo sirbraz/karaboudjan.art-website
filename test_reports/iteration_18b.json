@@ -1,0 +1,53 @@
+{
+  "summary": "Iter18b retest: HIGH-priority regression from iter18 is FIXED. Nested <header>/<footer> inside main/section/article no longer inherit dark backgrounds or oversized padding across all target pages. Top-level body>header and body>footer keep their dark theme. Curator share modal, streak chart, and OG image endpoint all still work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_details": {
+    "post_page": {
+      "url": "/pages/post.html?id=1c28333d5b584a2089a125959becb136",
+      "body_gt_header_bg": "rgb(36, 37, 42) (dark, correct)",
+      "body_gt_footer_bg": "rgb(36, 37, 42) (dark, correct)",
+      "nested_elements_found": [
+        {"tag": "FOOTER.post-view__footer", "bg": "rgba(0, 0, 0, 0)", "padding": "20px 0px 0px"},
+        {"tag": "HEADER.wall-item__meta (x3)", "bg": "rgba(0, 0, 0, 0)", "padding": "0px"}
+      ],
+      "compartilhar_button": "No longer inside a dark rectangle (verified visually and via parent_bg=rgba(0,0,0,0))"
+    },
+    "sanity_pages": {
+      "/": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0",
+      "/pages/library.html": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0",
+      "/pages/gallery.html": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0",
+      "/pages/curators.html": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0",
+      "/pages/hall-of-fame.html": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0",
+      "/pages/curator.html?u=qa_bob": "topH=rgb(36,37,42) topF=rgb(36,37,42) badNested=0"
+    },
+    "curator_share": {
+      "share_button": "present and clickable",
+      "modal": "opens with streak preview + Baixar imagem/Copiar link/Twitter/WhatsApp/Telegram actions",
+      "streak_chart": "renders (canvas/chart element present)"
+    },
+    "og_image": {
+      "endpoint": "/api/curators/qa_bob/streak-og.png",
+      "status": 200,
+      "content_type": "image/png",
+      "dimensions": "1200x630",
+      "size_bytes": 36291
+    }
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "CSS scoping via body > header / body > footer is the right long-term choice given multiple JS emitters (post.js, wall.js, network-feed.js) render semantic <header>/<footer> children. No further action needed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only retest)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter18 HIGH-priority regression is confirmed FIXED in iter18b. CSS rules in style.css/library.css/results.css/details.css correctly scoped to body>header and body>footer. All top-level chrome preserved; all nested <header class='wall-item__meta'> and <footer class='post-view__footer'> render transparent with 0px padding.",
+  "rca of the issue": "N/A - fix verified"
+}

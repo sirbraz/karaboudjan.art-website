@@ -41,8 +41,8 @@ li, a, button {
     text-decoration: none;
 }
 
-/* Header Styling */
-header {
+/* Header Styling — scoped to top-level page header only */
+body > header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -209,8 +209,8 @@ header {
     color: #777;
 }
 
-/* Footer styling */
-footer {
+/* Footer styling — scoped to top-level footer only */
+body > footer {
     background-color: var(--off-dark);
     color: #fff;
     text-align: center;
@@ -219,7 +219,7 @@ footer {
     font-size: 0.9em;
 }
 
-footer p {
+body > footer p {
     margin: 0;
     opacity: 0.8;
 }

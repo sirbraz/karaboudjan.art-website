@@ -41,8 +41,10 @@ li, a, button {
     text-decoration: none;
 }
 
-/* Header Styling */
-header {
+/* Header Styling — scoped to the top-level page header ONLY.
+   Any nested <header> inside main/section/article uses its own class
+   rules, and MUST NOT inherit the dark background / large padding. */
+body > header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -269,11 +271,11 @@ header {
 }
 
 /* Header uses flex-nowrap so everything stays on ONE line and squeezes */
-header {
+body > header {
     flex-wrap: nowrap;
     gap: 14px;
 }
-header nav .nav__links {
+body > header nav .nav__links {
     display: flex;
     gap: 16px;
     white-space: nowrap;
@@ -292,8 +294,8 @@ header nav .nav__links {
 }
 
 @media (max-width: 760px) {
-    header nav { display: none; }
-    header nav.is-open {
+    body > header nav { display: none; }
+    body > header nav.is-open {
         display: block;
         position: absolute;
         top: 100%; left: 0; right: 0;
@@ -302,7 +304,7 @@ header nav .nav__links {
         border-top: 1px solid rgba(255,255,255,0.08);
         z-index: 55;
     }
-    header nav.is-open .nav__links {
+    body > header nav.is-open .nav__links {
         flex-direction: column;
         gap: 12px;
     }
@@ -382,7 +384,10 @@ header nav .nav__links {
     grid-column-start: span 3;
 }
 
-footer {
+/* Site footer — scoped to the top-level page footer only (never leaks
+   into nested <footer> tags like .post-view__footer). */
+body > footer,
+body > footer.site-footer {
     background-color: var(--off-dark);
     color: #fff;
     text-align: center;
@@ -391,7 +396,8 @@ footer {
     font-size: 0.9em;
 }
 
-footer p {
+body > footer p,
+body > footer.site-footer p {
     margin: 0;
     opacity: 0.8;
 }

@@ -160,8 +160,8 @@ li, a, button {
     color: #005f7a;
 }
 
-/* Footer styling */
-footer {
+/* Footer styling — scoped to top-level footer only */
+body > footer {
     background-color: var(--off-dark);
     color: #fff;
     text-align: center;
@@ -170,7 +170,7 @@ footer {
     font-size: 0.9em;
 }
 
-footer p {
+body > footer p {
     margin: 0;
     opacity: 0.8;
 }
