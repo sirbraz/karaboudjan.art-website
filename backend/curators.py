@@ -1,0 +1,152 @@
+"""
+Featured curators endpoint — powers /pages/curators.html.
+
+Ranks users where `curator=true` by recent activity: the sum of
+`favorite_score` across their non-empty collections plus the number of posts
+they published in the last 30 days.
+
+Result is cached in `system/curators_cache` for 30 min. The cache stores the
+full unfiltered list; `?area=...` filters in-memory over `curator_areas`.
+"""
+from __future__ import annotations
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Query
+from google.cloud import firestore
+
+from auth_firebase import fs, USERS_COL, _serialize_user, _is_verified
+from favorite_collections import (
+    COL_COL, _load_items, _parse_iso, _serialize as _serialize_col,
+)
+
+logger = logging.getLogger(__name__)
+curators_router = APIRouter()
+
+POSTS_COL = "curator_posts"
+CACHE_DOC = ("system", "curators_cache")
+CACHE_TTL_SECONDS = 30 * 60
+ACTIVITY_WINDOW_DAYS = 30
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _build_featured() -> list[dict]:
+    """Compute the featured-curators list (uncached). O(curators)."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=ACTIVITY_WINDOW_DAYS)
+
+    # 1. Load every curator (small population, one scan)
+    curators: list[tuple[str, dict]] = []
+    for snap in fs.collection(USERS_COL).limit(500).stream():
+        d = snap.to_dict() or {}
+        if _is_verified(d.get("curator")):
+            curators.append((snap.id, d))
+    if not curators:
+        return []
+
+    # 2. Fan-out score computation
+    results = []
+    for uid, udoc in curators:
+        # Sum favorite_score across all this curator's collections
+        cols_score = 0
+        top_col = None
+        top_col_score = -1
+        col_items_cache: dict[str, list] = {}
+        for c_snap in (
+            fs.collection(COL_COL)
+            .where(filter=firestore.FieldFilter("uid", "==", uid))
+            .limit(100)
+            .stream()
+        ):
+            cd = c_snap.to_dict() or {}
+            s = int(cd.get("favorite_score") or 0)
+            cols_score += s
+            items = _load_items(cd, c_snap.id)
+            if not items:
+                continue
+            col_items_cache[c_snap.id] = items
+            if s > top_col_score:
+                top_col_score = s
+                top_col = {"doc": cd, "id": c_snap.id, "items": items}
+
+        # Count posts in the last 30 days
+        recent_posts = 0
+        for p_snap in (
+            fs.collection(POSTS_COL)
+            .where(filter=firestore.FieldFilter("author_uid", "==", uid))
+            .limit(200)
+            .stream()
+        ):
+            pd = p_snap.to_dict() or {}
+            dt = _parse_iso(pd.get("created_at") or "")
+            if dt and dt >= cutoff:
+                recent_posts += 1
+
+        # Score: give recent posts more weight than accumulated favs
+        score = cols_score + recent_posts * 5
+        if score <= 0 and not top_col:
+            continue  # skip curators with no signal at all
+
+        # Preview posts from the top collection (for the card)
+        preview_posts = []
+        if top_col:
+            from posts import _serialize_post
+            for it in top_col["items"][:4]:
+                pid = it.get("post_id")
+                if not pid:
+                    continue
+                ps = fs.collection(POSTS_COL).document(pid).get()
+                if ps.exists:
+                    preview_posts.append(_serialize_post(ps.to_dict() or {}))
+
+        results.append({
+            "curator": _serialize_user(uid, udoc),
+            "score": score,
+            "recent_posts_30d": recent_posts,
+            "favorite_score_total": cols_score,
+            "top_collection": (
+                _serialize_col(top_col["doc"], top_col["items"]) if top_col else None
+            ),
+            "top_collection_preview": preview_posts,
+        })
+
+    results.sort(key=lambda r: r["score"], reverse=True)
+    return results
+
+
+@curators_router.get("/curators/featured")
+async def curators_featured(
+    limit: int = Query(12, ge=1, le=30),
+    area: Optional[str] = Query(None, pattern="^(books|films|series)$"),
+):
+    """Public — top curators by recent activity. Cached 30 min in Firestore."""
+    cache_ref = fs.collection(CACHE_DOC[0]).document(CACHE_DOC[1])
+    cache_snap = cache_ref.get()
+    cache = cache_snap.to_dict() if cache_snap.exists else None
+    fresh = False
+    if cache:
+        dt = _parse_iso(cache.get("updated_at") or "")
+        fresh = dt is not None and (datetime.now(timezone.utc) - dt).total_seconds() < CACHE_TTL_SECONDS
+
+    if fresh and isinstance(cache.get("results"), list):
+        results = cache["results"]
+        cached = True
+    else:
+        results = _build_featured()
+        cache_ref.set({"results": results, "updated_at": _now_iso()}, merge=False)
+        cached = False
+
+    # Filter by area (checks curator_areas array)
+    if area:
+        results = [
+            r for r in results
+            if area in (r.get("curator") or {}).get("curator_areas", [])
+        ]
+
+    return {"results": results[:limit], "cached": cached}
+
+
+__all__ = ["curators_router"]

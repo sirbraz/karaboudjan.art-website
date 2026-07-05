@@ -1,0 +1,19 @@
+{
+  "summary": "Iteration 12 fully validated. Backend curators/featured endpoint (shape, cache, area filters, 422 on invalid area) passes 5/5 tests; collection followers cursor pagination (default, before-cursor with next_cursor, exhausted-cursor) passes 2/2 tests. Total 7/7 pytest tests green. Frontend: /pages/curators.html renders Bob's card only (Alice absent as expected), area filter chips work for books/films/series, profile link href resolves to profile.html?u=qa_bob. 'Curadores' nav link present on home, gallery, collection, profile pages. Empty-state UX on 'Coleções que sigo' renders correctly with copy 'Você ainda não segue nenhuma coleção' and links to curators.html and /. Regression: followed collections still render when user follows something (2 cards for Bob restored).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter12_curators.py", "/app/test_reports/pytest/iter12_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "curators.py _build_featured iterates all collections + posts per curator with Firestore queries — fine at current scale (small user base) but will need indexing/aggregation once curator count grows past ~50. The 30-min cache mitigates this.",
+    "favorite_collections.py cursor pagination fetches up to 500 followers then filters in-memory. Acceptable for MVP but should switch to server-side order_by + start_after once follower counts exceed ~500 per collection."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter12_curators.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / Test1234!, qa.alice@example.com / Test1234!",
+  "seed_data_creation": "During empty-state test, temporarily unfollowed Bob's 2 followed collections (bbdcba066c5f4d058ee7ccf876f73e17, 092ba98c7f0b4c3fa34a721ab1ac848f) then re-followed both to restore prior state.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob follows two Alice-owned collections again (state restored). curators_cache doc in system/ was cleared during first cache test then re-populated; expect cached:true on ambient calls for 30 min after last miss.",
+  "rca of the issue": "N/A — no issues found."
+}

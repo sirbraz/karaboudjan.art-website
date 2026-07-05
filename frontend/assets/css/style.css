@@ -1753,6 +1753,159 @@ img.exp-col-card__avatar { object-fit: cover; }
 @media (max-width: 500px) {
     .profile-followed-collections { padding: 0 16px; }
 }
+.profile-followed-empty {
+    background: #fff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    color: #6b7280;
+    font-size: 0.92rem;
+}
+.profile-followed-empty a { color: #0088A9; font-weight: 600; }
+
+/* =========================================================================
+   Curadores em destaque — /pages/curators.html
+   ========================================================================= */
+.curators-shell {
+    max-width: 1180px;
+    margin: 30px auto;
+    padding: 0 24px 60px;
+}
+.curators-hero h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 2rem;
+    color: #24252A;
+    margin: 0 0 6px;
+}
+.curators-hero p {
+    color: #4b5563;
+    font-size: 0.95rem;
+    margin: 0 0 20px;
+}
+.curators-shell .explore-filters { margin: 0 0 22px; }
+.curators-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px;
+}
+.curator-card {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 14px 32px -24px rgba(0,30,45,0.28);
+}
+.curator-card__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.curator-card__avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.2rem;
+}
+.curator-card__name {
+    color: #24252A;
+    text-decoration: none;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.curator-card__name:hover { color: #0088A9; }
+.curator-card__handle { color: #6b7280; font-size: 0.82rem; }
+.curator-card__areas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.curator-card__area {
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: #4b5563;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.curator-card__area--books  { background: rgba(0,136,169,0.12); color: #0088A9; }
+.curator-card__area--films  { background: rgba(91,33,182,0.12); color: #5B21B6; }
+.curator-card__area--series { background: rgba(6,95,70,0.12);  color: #065F46; }
+.curator-card__stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.82rem;
+    color: #4b5563;
+    border-top: 1px solid #f3f4f6;
+    padding-top: 10px;
+}
+.curator-card__stats strong { color: #24252A; }
+.curator-card__top {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+    background: #f9fafb;
+    border-radius: 10px;
+    padding: 8px;
+    transition: background 0.15s ease;
+}
+.curator-card__top:hover { background: #f3f4f6; }
+.curator-card__cover {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 2px;
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #eef2f4;
+}
+.curator-card__cover-tile { background-size: cover; background-position: center; background-color: #eef2f4; }
+.curator-card__top-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.curator-card__top-label { font-size: 0.72rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+.curator-card__top-meta strong {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.95rem;
+    color: #24252A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.curator-card__top-count { font-size: 0.78rem; color: #6b7280; }
+.curators-loading, .curators-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #6b7280;
+    padding: 40px 20px;
+    font-size: 0.95rem;
+}
+@media (max-width: 500px) {
+    .curators-shell { padding: 0 16px 40px; }
+    .curators-grid { grid-template-columns: 1fr; }
+}
 
 /* =========================================================================
    Area filter chips on the "Explorar coleções" home section

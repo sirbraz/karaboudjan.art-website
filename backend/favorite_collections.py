@@ -727,9 +727,19 @@ async def collection_follow_status(col_id: str, request: Request):
 
 
 @collections_router.get("/collections/{col_id}/followers")
-async def collection_followers(col_id: str, limit: int = Query(12, ge=1, le=60)):
+async def collection_followers(
+    col_id: str,
+    limit: int = Query(12, ge=1, le=60),
+    before: Optional[str] = Query(None, description="ISO timestamp for cursor pagination — returns followers older than this."),
+):
     """Public — list up to `limit` followers of a collection (newest first).
-    Powers the social-proof avatars on the public collection page."""
+    Powers the social-proof avatars on the public collection page.
+
+    Supports simple cursor pagination via `?before=<created_at>` — the client
+    receives the last item's `followed_at` and passes it back for the next
+    page. This lets us keep the query bounded at 500 in-memory sort while
+    still supporting arbitrarily-large follower lists in the future.
+    """
     from auth_firebase import USERS_COL, _serialize_user
 
     col_ref = fs.collection(COL_COL).document(col_id)
@@ -738,24 +748,36 @@ async def collection_followers(col_id: str, limit: int = Query(12, ge=1, le=60))
         raise HTTPException(status_code=404, detail="not_found")
     total = int((col_snap.to_dict() or {}).get("follower_count") or 0)
 
-    # Fetch matching follows (no order_by to avoid needing a composite index),
-    # then sort in-memory. Follower counts are already bounded to a sane range.
+    # Fetch matching follows (no order_by → no composite index required).
     q = (
         fs.collection(COL_FOLLOWS_COL)
         .where(filter=firestore.FieldFilter("col_id", "==", col_id))
         .limit(500)
     )
     raw = [snap.to_dict() or {} for snap in q.stream()]
+    if before:
+        raw = [d for d in raw if (d.get("created_at") or "") < before]
     raw.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+
     results = []
+    last_created_at = None
     for d in raw[:limit]:
         uid = d.get("follower_uid")
         if not uid:
             continue
         us = fs.collection(USERS_COL).document(uid).get()
         if us.exists:
-            results.append(_serialize_user(uid, us.to_dict()))
-    return {"results": results, "follower_count": total}
+            u = _serialize_user(uid, us.to_dict())
+            u["followed_at"] = d.get("created_at")
+            results.append(u)
+            last_created_at = d.get("created_at")
+
+    next_cursor = last_created_at if len(raw) > limit else None
+    return {
+        "results": results,
+        "follower_count": total,
+        "next_cursor": next_cursor,
+    }
 
 
 @collections_router.get("/collections/me/following")

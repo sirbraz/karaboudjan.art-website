@@ -1,0 +1,110 @@
+/*
+ * curators.js — /pages/curators.html
+ *
+ * Renders the "Curadores em destaque" grid (public). Reads /api/curators/featured
+ * with optional ?area=books|films|series filter. Each card links to the
+ * curator's profile.
+ */
+import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { proxied } from "./proxied.js";
+
+function esc(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]));
+}
+
+function areaLabel(a) { return a === "films" ? "Filmes" : a === "series" ? "Séries" : "Livros"; }
+
+function tileFor(p) {
+  if (p && p.author_image) {
+    const url = p.author_image.startsWith("/api/") ? p.author_image : proxied(p.author_image, { w: 240, q: 80 });
+    return `<div class="curator-card__cover-tile" style="background-image:url('${url}')"></div>`;
+  }
+  if (p) {
+    const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
+    const initial = (p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    return `<div class="curator-card__cover-tile" style="background:linear-gradient(135deg, ${areaColor}, #24252A);display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Libre Baskerville',serif;font-size:0.9rem;">${initial}</div>`;
+  }
+  return `<div class="curator-card__cover-tile"></div>`;
+}
+
+function renderCard(entry) {
+  const c = entry.curator || {};
+  const top = entry.top_collection;
+  const preview = entry.top_collection_preview || [];
+  const areas = (c.curator_areas || []).map((a) => `<span class="curator-card__area curator-card__area--${a}">${areaLabel(a)}</span>`).join("");
+  const badge = c.is_curator
+    ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
+    : (c.verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
+
+  const av = c.image
+    ? `<img class="curator-card__avatar" src="${c.image.startsWith('/api/') ? c.image : proxied(c.image, { w: 128, q: 80 })}" alt="" onerror="this.remove()"/>`
+    : `<span class="curator-card__avatar curator-card__avatar--initial">${(c.name || c.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
+
+  const tiles = [];
+  for (let i = 0; i < 4; i++) tiles.push(tileFor(preview[i]));
+
+  const topBlock = top
+    ? `
+      <a class="curator-card__top" href="collection.html?id=${encodeURIComponent(top.id)}" data-testid="curator-top-col-${top.id}">
+        <div class="curator-card__cover">${tiles.join("")}</div>
+        <div class="curator-card__top-meta">
+          <span class="curator-card__top-label">Coleção em destaque</span>
+          <strong>${esc(top.name)}</strong>
+          <span class="curator-card__top-count">${top.item_count || 0} ${top.item_count === 1 ? "item" : "itens"}</span>
+        </div>
+      </a>`
+    : "";
+
+  return `
+    <article class="curator-card" data-testid="curator-card-${c.username}" data-uid="${c.uid || ''}">
+      <div class="curator-card__header">
+        ${av}
+        <div>
+          <a class="curator-card__name" href="profile.html?u=${encodeURIComponent(c.username || '')}" data-testid="curator-profile-link-${c.username}">
+            ${esc(c.name || c.username || "Anônimo")}${badge}
+          </a>
+          <div class="curator-card__handle">@${esc(c.username || "")}</div>
+        </div>
+      </div>
+      <div class="curator-card__areas">${areas || `<span class="curator-card__area">Sem áreas definidas</span>`}</div>
+      <div class="curator-card__stats">
+        <span data-testid="curator-recent-posts-${c.username}"><strong>${entry.recent_posts_30d || 0}</strong> publicações · 30d</span>
+        <span data-testid="curator-fav-score-${c.username}"><strong>${entry.favorite_score_total || 0}</strong> favoritos totais</span>
+      </div>
+      ${topBlock}
+    </article>`;
+}
+
+async function load(area) {
+  const grid = document.getElementById("curators-grid");
+  grid.innerHTML = `<p class="curators-loading" data-testid="curators-loading">Carregando…</p>`;
+  try {
+    const url = area ? `${API}/curators/featured?limit=18&area=${area}` : `${API}/curators/featured?limit=18`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const { results } = await r.json();
+    if (!Array.isArray(results) || results.length === 0) {
+      grid.innerHTML = `<p class="curators-empty" data-testid="curators-empty">Nenhum curador ativo nesta área nos últimos 30 dias.</p>`;
+      return;
+    }
+    grid.innerHTML = results.map(renderCard).join("");
+  } catch (e) {
+    console.warn("curators load failed", e);
+    grid.innerHTML = `<p class="curators-empty">Não foi possível carregar os curadores. Tente novamente em instantes.</p>`;
+  }
+}
+
+function wireFilters() {
+  const chips = document.querySelectorAll("#curators-filters .explore-filter");
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      chips.forEach((c) => c.setAttribute("aria-pressed", c === chip ? "true" : "false"));
+      load(chip.dataset.area || "");
+    });
+  });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  load("");
+  wireFilters();
+});

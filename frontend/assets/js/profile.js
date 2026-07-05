@@ -267,8 +267,16 @@ async function loadFollowedCollections() {
     const r = await apiFetch("/collections/me/following?limit=24");
     if (!r.ok) return;
     const { results } = await r.json();
-    if (!Array.isArray(results) || results.length === 0) return;
     section.hidden = false;
+    if (!Array.isArray(results) || results.length === 0) {
+      grid.innerHTML = `
+        <p class="profile-followed-empty" data-testid="profile-followed-empty">
+          Você ainda não segue nenhuma coleção. Descubra curadores no
+          <a href="curators.html">Curadores em destaque</a>
+          ou explore no <a href="/">Home</a>.
+        </p>`;
+      return;
+    }
     grid.innerHTML = results.map((entry) => renderFollowedCard(entry)).join("");
   } catch (e) {
     console.warn("followed collections failed", e);
