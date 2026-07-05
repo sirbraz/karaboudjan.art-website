@@ -51,6 +51,24 @@ function renderBadge(stats) {
   el.appendChild(title);
   el.appendChild(stat);
 
+  // Restore collapsed state from session (persists across pages/refresh)
+  if (sessionStorage.getItem("bw-badge-collapsed") === "1") {
+    el.classList.add("is-collapsed");
+  }
+  el.setAttribute("role", "button");
+  el.setAttribute("tabindex", "0");
+  el.setAttribute("aria-label", "Otimização de banda ativa — clique para minimizar");
+  el.dataset.testid = "bw-badge";
+
+  const toggle = () => {
+    el.classList.toggle("is-collapsed");
+    sessionStorage.setItem("bw-badge-collapsed", el.classList.contains("is-collapsed") ? "1" : "0");
+  };
+  el.addEventListener("click", toggle);
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+  });
+
   document.body.appendChild(el);
   // trigger transition
   requestAnimationFrame(() => el.classList.add("is-visible"));

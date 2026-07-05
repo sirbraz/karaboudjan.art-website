@@ -183,7 +183,7 @@ async function wireFollowButton(colId) {
 
     // Anon users: keep the button but redirect to login on click.
     if (!auth.currentUser) {
-      label.textContent = "Seguir esta coleção";
+      label.textContent = "Seguir coleção";
       btn.addEventListener("click", () => {
         const next = encodeURIComponent(window.location.pathname + window.location.search);
         window.location.href = `login.html?next=${next}`;
@@ -219,7 +219,7 @@ async function wireFollowButton(colId) {
 function setFollowState(btn, label, following) {
   btn.classList.toggle("is-following", following);
   btn.setAttribute("aria-pressed", following ? "true" : "false");
-  label.textContent = following ? "Seguindo" : "Seguir esta coleção";
+  label.textContent = following ? "Seguindo" : "Seguir coleção";
 }
 
 function showNotFound() {

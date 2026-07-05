@@ -1,9 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import { getFirestore, collection, getDocs, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
-import { proxied } from "./proxied.js";
 import { applyCover } from "./cover-fallback.js";
 
-// Configuração do Firebase
 const firebaseConfig = {
   apiKey: "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4",
   authDomain: "blog-212cc.firebaseapp.com",
@@ -13,16 +11,14 @@ const firebaseConfig = {
   appId: "1:129403661971:web:c5378f587ff417e3732766",
   measurementId: "G-YBBXBBLZ8R"
 };
-
-// Inicializar Firebase e Firestore
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-/**
- * Library-scoped search: books only. Overrides any global searchBooks so the
- * library page never surfaces users in its suggestions.
- */
-window.searchBooks = async function(searchText) {
+const PAGE_SIZE = 12;
+let allBooks = [];   // cached in-memory for pagination
+let currentPage = 1;
+
+window.searchBooks = async function (searchText) {
   const box = document.getElementById("suggestions");
   if (!box) return;
   box.innerHTML = "";
@@ -47,85 +43,77 @@ window.searchBooks = async function(searchText) {
   box.style.display = "block";
 };
 
-// Função auxiliar para extrair o ano de uma string de data
 function getYearFromDateString(dateString) {
-  if (!dateString) return "Ano desconhecido";
-  
-  if (/^\d{4}$/.test(dateString)) {
-    // Caso a data seja apenas um ano (exemplo: "2023")
-    return dateString;
-  } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
-    // Caso a data esteja no formato completo "dd/mm/yyyy"
-    const [day, month, year] = dateString.split("/").map(Number);
-    return new Date(year, month - 1, day).getFullYear();
-  }
-  return "Ano desconhecido";
+  if (!dateString) return "";
+  if (/^\d{4}$/.test(dateString)) return dateString;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) return dateString.split("/")[2];
+  return "";
 }
 
-// Função para exibir todos os livros da coleção "library"
-async function displayLibraryBooks() {
-  const libraryContainer = document.querySelector(".feed");
-  libraryContainer.innerHTML = "<p>Carregando livros...</p>"; // Mensagem de carregamento
+function renderPage() {
+  const grid = document.getElementById("library-grid");
+  const info = document.getElementById("library-pager-info");
+  const prev = document.getElementById("library-prev");
+  const next = document.getElementById("library-next");
+  const totalPages = Math.max(1, Math.ceil(allBooks.length / PAGE_SIZE));
+  if (currentPage < 1) currentPage = 1;
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const slice = allBooks.slice(start, start + PAGE_SIZE);
 
+  grid.innerHTML = "";
+  if (slice.length === 0) {
+    grid.innerHTML = `<p class="library-empty">Nenhum livro encontrado.</p>`;
+  } else {
+    slice.forEach(({ id, book }) => {
+      const item = document.createElement("div");
+      item.classList.add("book-item");
+      item.dataset.testid = `library-book-${id}`;
+      const cover = document.createElement("div");
+      cover.classList.add("cover");
+      applyCover(cover, book.cover, book.name, { w: 400, q: 80 });
+      const title = document.createElement("h3");
+      const name = book.name || "Título desconhecido";
+      title.textContent = name.length > 30 ? name.slice(0, 30) + "..." : name;
+      const year = document.createElement("p");
+      year.textContent = getYearFromDateString(book.date);
+      item.appendChild(cover);
+      item.appendChild(title);
+      if (year.textContent) item.appendChild(year);
+      item.addEventListener("click", () => { window.location.href = `details.html?id=${id}`; });
+      grid.appendChild(item);
+    });
+  }
+  info.textContent = `${currentPage} / ${totalPages}`;
+  prev.disabled = currentPage <= 1;
+  next.disabled = currentPage >= totalPages;
+}
+
+async function loadAllBooks() {
+  const grid = document.getElementById("library-grid");
+  grid.innerHTML = `<p class="library-empty">Carregando livros…</p>`;
   try {
-    const booksRef = collection(db, "books");
-    const querySnapshot = await getDocs(booksRef);
-
-    libraryContainer.innerHTML = ""; // Limpar mensagem de carregamento
-
-    if (querySnapshot.empty) {
-      libraryContainer.innerHTML = "<p>Nenhum livro encontrado.</p>";
-    } else {
-      querySnapshot.forEach((doc) => {
-        const book = doc.data();
-
-        // Criar elemento de item de livro
-        const bookItem = document.createElement("div");
-        bookItem.classList.add("book-item");
-
-        const bookCover = document.createElement("div");
-        bookCover.classList.add("cover");
-        applyCover(bookCover, book.cover, book.name, { w: 400, q: 80 });
-
-        // Definir o título do livro com limite de 30 caracteres
-        const bookTitle = document.createElement("h3");
-        bookTitle.textContent = book.name.length > 30 ? book.name.slice(0, 30) + "..." : book.name || "Título desconhecido";
-
-        const bookYear = document.createElement("p");
-        bookYear.textContent = book.date ? getYearFromDateString(book.date) : "Ano Desconhecido";
-        bookItem.appendChild(bookYear);
-
-        // Adicionar elementos ao item de livro
-        bookItem.appendChild(bookCover);
-        bookItem.appendChild(bookTitle);
-        bookItem.appendChild(bookYear);
-
-        // Configurar link para a página de detalhes do livro
-        bookItem.addEventListener("click", () => {
-          window.location.href = `details.html?id=${doc.id}`;
-        });
-
-        bookItem.style.cursor = "pointer";
-    bookItem.addEventListener("mouseover", () => {
-      bookItem.style.opacity = "0.8";
-    });
-    bookItem.addEventListener("mouseleave", () => {
-      bookItem.style.opacity = "1";
-    });
-
-        // Adicionar o item de livro ao contêiner de resultados
-        libraryContainer.appendChild(bookItem);
-      });
-    }
-  } catch (error) {
-    libraryContainer.innerHTML = "<p>Erro ao carregar livros.</p>";
-    console.error("Erro ao carregar livros:", error);
+    const q = query(collection(db, "books"), orderBy("name"));
+    const snap = await getDocs(q);
+    allBooks = [];
+    snap.forEach((d) => allBooks.push({ id: d.id, book: d.data() }));
+    renderPage();
+  } catch (e) {
+    console.error("library load failed", e);
+    grid.innerHTML = `<p class="library-empty">Erro ao carregar livros.</p>`;
   }
 }
 
-// Chamar a função ao carregar a página
 window.addEventListener("DOMContentLoaded", () => {
-  displayLibraryBooks().catch((error) => {
-    console.error("Erro ao inicializar a exibição de livros:", error);
+  document.getElementById("library-prev").addEventListener("click", () => {
+    currentPage -= 1;
+    renderPage();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
+  document.getElementById("library-next").addEventListener("click", () => {
+    currentPage += 1;
+    renderPage();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  loadAllBooks();
 });

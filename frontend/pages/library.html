@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="description" content="" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Karaboudjan.art | Library</title>
-    <link rel="stylesheet" href="../assets/css/library.css" />
+    <title>Karaboudjan.art | Estante</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
   </head>
@@ -16,19 +14,17 @@
       <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
       <nav>
         <ul class="nav__links">
-          <li><a href="library.html">Library</a></li>
+          <li><a href="library.html" aria-current="page">Estante</a></li>
           <li><a href="gallery.html">Gallery</a></li>
           <li><a href="curators.html">Curadores</a></li>
-          <li><a href="about.html">About</a></li>
+          <li><a href="about.html">Sobre</a></li>
         </ul>
       </nav>
-
-      <!-- Search Container Integration -->
       <div class="search-container">
         <input
           type="text"
           id="search-input"
-          placeholder="Buscar livros..."
+          placeholder="Buscar livros, filmes, séries, pessoas..."
           oninput="searchBooks(this.value)"
           onkeydown="handleSearchKey(event)"
         />
@@ -36,12 +32,22 @@
       </div>
       <div class="nav-auth-area" data-auth-nav></div>
     </header>
+
     <!--=============== MAIN CONTENT ===============-->
     <main>
-      <div class="feed"></div>
+      <section class="library-hero">
+        <h1>Estante</h1>
+        <p>Todo o acervo, do primeiro ao último título — navegue por página, sem sobrecarregar seu navegador.</p>
+      </section>
+      <div class="feed" id="library-grid" data-testid="library-grid"></div>
+      <nav class="library-pager" data-testid="library-pager" aria-label="Paginação">
+        <button id="library-prev" class="library-pager__btn" data-testid="library-prev" disabled aria-label="Página anterior">←</button>
+        <span class="library-pager__info" id="library-pager-info" data-testid="library-pager-info">1 / 1</span>
+        <button id="library-next" class="library-pager__btn" data-testid="library-next" disabled aria-label="Próxima página">→</button>
+      </nav>
     </main>
 
-    <footer>
+    <footer class="site-footer">
       <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
     </footer>
 
@@ -54,17 +60,12 @@
       mountAuthNav();
     </script>
     <script>
-      // Função para manejar a tecla Enter no campo de busca
       function handleSearchKey(event) {
         if (event.key === "Enter") {
           event.preventDefault();
-          const searchText = document
-            .getElementById("search-input")
-            .value.trim();
+          const searchText = document.getElementById("search-input").value.trim();
           if (searchText) {
-            window.location.href = `results.html?search=${encodeURIComponent(
-              searchText
-            )}`;
+            window.location.href = `results.html?search=${encodeURIComponent(searchText)}`;
           }
         }
       }

@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 14 UI polish + backend limit bump validated end-to-end. Backend: 3/3 pytest tests green — /api/posts?limit=9 returns 200 with results[], /admin/users?limit=500 accepted (401 auth, not 422), limit=501 correctly capped. Frontend Playwright: Library page rebuilt correctly (title 'Estante', nav single-line [Estante, Gallery, Curadores, Sobre], hero h1 'Estante', 12 items on page 1 of 3, pager info '1 / 3', prev disabled on page 1, clicking → advances to '2 / 3' without URL change, prev then enabled). Home renders 7 .curator-post-card links (site has 7 posts total, ≤9 cap) with href='pages/post.html?id=<id>', .curator-post-card__area--books class, author name 'Bob QA', title. bw-badge click toggles is-collapsed (verified both directions), sessionStorage['bw-badge-collapsed']='1' persisted. Collection follow button label = 'Seguir coleção', SVG width='14'. Nav rename verified on 15+ pages ('Estante'/'Sobre' everywhere). Office picker (qa.bob curator): typing 'A' returned 8 suggestions, selecting 'A Metamorfose' set hidden book_id='wciHsd7SxXzU9LQhNPtm', showed chip with × clear button. Admin panel: bob is NOT admin so 'Acesso restrito' shown; pager markup exists in DOM as expected per spec. Regression smoke: explore-collections, recent-collections, network-feed sections present on Home; notification badge visible in header (count '32'). No blocking issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter14_smoke.py",
+    "/app/test_reports/pytest/iter14_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "index.js loadFeed titles: cards showed 18-char title 'iter13 idem e29643' (below 60-char threshold, so no ellipsis) — truncation logic exists but couldn't be exercised with current seed data. Consider a >60-char seed post to guarantee ellipsis rendering in future regression runs.",
+    "Home curator-post-card href is relative ('pages/post.html?id=...') — works only when navigating from root. If Home is ever served from a sub-path, the link will break. Recommend absolute '/pages/post.html?id=...'.",
+    "Admin denied page still ships the pager DOM (present but hidden behind denied screen) — harmless, but a curious devtool user could see stale markup. Optional cleanup: only render pager after admin auth confirmed."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter14_smoke.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / Test1234! (curator, non-admin used); qa.alice@example.com not needed this run",
+  "seed_data_creation": "Added one curator recommendation via office picker: 'Ler Grande Sertão em voz alta' referencing book 'A Metamorfose' (id wciHsd7SxXzU9LQhNPtm) — appears in Bob's Recomendações list. Consider cleanup if not desired.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All iter14 items pass. Total posts in Firestore appears to be 7 (all authored by Bob QA) so Home only ever shows 7 cards even though loadFeed asks for 9. Bob is NOT an admin — admin panel testing requires promoting a user or seeding an admin. Office picker autocomplete queries Firestore books directly; 'A' returns 8 matches (limit 8)."
+}

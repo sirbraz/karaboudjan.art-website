@@ -1658,8 +1658,8 @@ img.exp-col-card__avatar { object-fit: cover; }
 .col-follow-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
+    gap: 6px;
+    padding: 8px 16px;
     background: #0088A9;
     color: #fff;
     border: 1px solid transparent;
@@ -1668,8 +1668,10 @@ img.exp-col-card__avatar { object-fit: cover; }
     font: inherit;
     font-weight: 600;
     font-size: 0.9rem;
+    line-height: 1.2;
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+.col-follow-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 .col-follow-btn:hover:not(:disabled) { background: #006a86; }
 .col-follow-btn:disabled { opacity: 0.6; cursor: wait; }
 .col-follow-btn.is-following {
@@ -2020,3 +2022,263 @@ img.exp-col-card__avatar { object-fit: cover; }
     color: #fff;
     border-color: #0088A9;
 }
+
+/* =========================================================================
+   Office — book/film/series picker (autocomplete)
+   ========================================================================= */
+.office-picker { position: relative; }
+.office-picker__input { width: 100%; }
+.office-picker__selected {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: rgba(0,136,169,0.08);
+    border: 1px solid #0088A9;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    color: #0088A9;
+    font-weight: 600;
+}
+.office-picker__selected [data-role="label"] { flex: 1; }
+.office-picker__clear {
+    background: transparent;
+    border: none;
+    color: #0088A9;
+    cursor: pointer;
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 0 4px;
+}
+.office-picker__suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+    box-shadow: 0 12px 30px -20px rgba(0,30,45,0.35);
+    margin-top: 4px;
+}
+.office-picker__suggestions:empty { display: none; }
+.office-picker__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 14px;
+    text-align: left;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #24252A;
+    font: inherit;
+    border-bottom: 1px solid #f3f4f6;
+}
+.office-picker__row:last-child { border-bottom: none; }
+.office-picker__row:hover { background: #f9fafb; }
+.office-picker__row strong { font-weight: 600; }
+.office-picker__row span { color: #6b7280; font-size: 0.82rem; }
+.office-picker__empty {
+    padding: 12px 14px;
+    color: #6b7280;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+
+@keyframes fadeInUp { from { opacity:0; transform:translateY(20px);} to { opacity:1; transform:none;} }
+
+
+/* =========================================================================
+   Estante (Library) page
+   ========================================================================= */
+.library-hero {
+    max-width: 1180px;
+    margin: 24px auto 8px;
+    padding: 0 24px;
+}
+.library-hero h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 2rem;
+    color: #24252A;
+    margin: 0 0 6px;
+}
+.library-hero p { color: #4b5563; font-size: 0.95rem; margin: 0; }
+
+main .feed#library-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 22px;
+    max-width: 1180px;
+    margin: 20px auto;
+    padding: 0 24px;
+}
+main .feed#library-grid .book-item {
+    background: transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.15s ease;
+    width: auto;
+    padding: 8px;
+}
+main .feed#library-grid .book-item:hover { transform: translateY(-3px); }
+main .feed#library-grid .book-item .cover {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    height: auto;
+    background-size: cover;
+    background-position: center;
+    border-radius: 6px;
+    box-shadow: 0 14px 26px -18px rgba(0,30,45,0.4);
+    margin: 0 auto 10px;
+}
+main .feed#library-grid .book-item h3 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1rem;
+    color: #24252A;
+    margin: 6px 0 4px;
+}
+main .feed#library-grid .book-item p { color: #6b7280; font-size: 0.82rem; margin: 0; }
+.library-empty { grid-column: 1 / -1; text-align: center; color: #6b7280; padding: 40px; }
+
+.library-pager, .admin-pager {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin: 30px auto;
+    padding: 0 24px;
+}
+.library-pager__btn, .admin-pager__btn {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    color: #0088A9;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.library-pager__btn:hover:not(:disabled), .admin-pager__btn:hover:not(:disabled) {
+    background: #0088A9;
+    color: #fff;
+    border-color: #0088A9;
+}
+.library-pager__btn:disabled, .admin-pager__btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+.library-pager__info, .admin-pager__info {
+    font-size: 0.9rem;
+    color: #4b5563;
+    font-weight: 600;
+    min-width: 60px;
+    text-align: center;
+}
+
+/* =========================================================================
+   Home — curator posts feed (replaces the raw books grid)
+   ========================================================================= */
+.feed .curator-post-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    aspect-ratio: 3 / 4;
+    border-radius: 12px;
+    overflow: hidden;
+    color: #fff;
+    background: #24252A;
+    background-size: cover;
+    background-position: center;
+    cursor: pointer;
+    box-shadow: 0 18px 40px -24px rgba(0,30,45,0.5);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    text-decoration: none;
+}
+.feed .curator-post-card:hover { transform: translateY(-4px); box-shadow: 0 24px 46px -22px rgba(0,30,45,0.6); }
+.feed .curator-post-card::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.35) 45%, rgba(0,0,0,0) 75%);
+    pointer-events: none;
+}
+.feed .curator-post-card > * { position: relative; z-index: 1; }
+.curator-post-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 14px 6px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.curator-post-card__area {
+    background: rgba(255,255,255,0.18);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 700;
+    backdrop-filter: blur(6px);
+}
+.curator-post-card__area--films  { background: rgba(139,92,246,0.55); }
+.curator-post-card__area--series { background: rgba(16,185,129,0.55); }
+.curator-post-card__area--books  { background: rgba(0,136,169,0.55); }
+.curator-post-card__title {
+    padding: 0 14px;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.05rem;
+    line-height: 1.25;
+    margin: 0 0 4px;
+}
+.curator-post-card__author {
+    padding: 0 14px 14px;
+    font-size: 0.78rem;
+    opacity: 0.9;
+}
+.curator-post-card__author::before { content: "por "; opacity: 0.75; }
+main .feed { max-width: 1180px; margin: 20px auto; padding: 0 24px; }
+main .feed:not(#library-grid) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+}
+@media (max-width: 900px) {
+    main .feed:not(#library-grid) { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 500px) {
+    main .feed:not(#library-grid) { grid-template-columns: 1fr; }
+    .library-hero, main .feed#library-grid, main .feed { padding: 0 16px; }
+}
+
+/* =========================================================================
+   Stats badge — collapsible bandwidth indicator
+   ========================================================================= */
+.stats-badge {
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+.stats-badge.is-collapsed {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 0 !important;
+}
+.stats-badge.is-collapsed::before {
+    content: "📊";
+    font-size: 20px;
+}
+.stats-badge.is-collapsed > * { display: none !important; }
+

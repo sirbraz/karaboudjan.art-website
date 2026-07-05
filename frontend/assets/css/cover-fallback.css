@@ -119,3 +119,20 @@
     font-size: 11px;
   }
 }
+
+
+/* Collapsed state — click the badge to shrink to a compact icon */
+.bw-badge {
+  cursor: pointer;
+  transition: opacity 0.35s ease, transform 0.35s ease, padding 0.2s ease, width 0.25s ease, border-radius 0.25s ease;
+}
+.bw-badge:hover { filter: brightness(1.08); }
+.bw-badge.is-collapsed {
+  padding: 8px 10px;
+  gap: 0;
+  border-radius: 999px;
+}
+.bw-badge.is-collapsed .bw-badge__title,
+.bw-badge.is-collapsed .bw-badge__stats { display: none; }
+.bw-badge.is-collapsed .bw-badge__dot { margin: 0 4px; }
+.bw-badge.is-collapsed::before { content: "📊"; font-size: 14px; margin-right: 4px; }

@@ -14,10 +14,10 @@
       <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
       <nav>
         <ul class="nav__links">
-          <li><a href="library.html">Library</a></li>
+          <li><a href="library.html">Estante</a></li>
           <li><a href="gallery.html">Gallery</a></li>
           <li><a href="curators.html">Curadores</a></li>
-          <li><a href="about.html">About</a></li>
+          <li><a href="about.html">Sobre</a></li>
         </ul>
       </nav>
       <div class="search-container search-container--header">
@@ -46,6 +46,11 @@
       </div>
 
       <div class="admin-user-list" id="user-list" data-testid="admin-user-list"></div>
+      <nav class="admin-pager" data-testid="admin-pager" aria-label="Paginação">
+        <button id="admin-prev" class="admin-pager__btn" data-testid="admin-prev" disabled aria-label="Página anterior">←</button>
+        <span class="admin-pager__info" id="admin-pager-info" data-testid="admin-pager-info">1 / 1</span>
+        <button id="admin-next" class="admin-pager__btn" data-testid="admin-next" disabled aria-label="Próxima página">→</button>
+      </nav>
     </main>
 
     <main class="auth-shell" id="loading"><section class="auth-card"><h1>Carregando…</h1></section></main>

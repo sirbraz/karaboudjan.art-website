@@ -63,8 +63,18 @@ function renderPane(kind) {
             <textarea class="input" name="blurb" rows="4" maxlength="500" placeholder="Duas ou três frases é o ideal." required data-testid="office-blurb-${kind}"></textarea>
           </div>
           <div class="office-form__row">
-            <label>ID do livro (opcional)</label>
-            <input type="text" class="input" name="book_id" maxlength="64" placeholder="ID do doc na coleção books" data-testid="office-bookid-${kind}" />
+            <label>Item (opcional) — busque o livro/filme/série</label>
+            <div class="office-picker" data-testid="office-picker-${kind}">
+              <input type="text" class="input office-picker__input" name="item_query"
+                     placeholder="Digite o nome…" autocomplete="off"
+                     data-testid="office-picker-input-${kind}" />
+              <input type="hidden" name="book_id" data-testid="office-bookid-${kind}" />
+              <div class="office-picker__selected" hidden data-testid="office-picker-selected-${kind}">
+                <span data-role="label"></span>
+                <button type="button" class="office-picker__clear" data-testid="office-picker-clear-${kind}" aria-label="Remover">×</button>
+              </div>
+              <div class="office-picker__suggestions" data-role="suggestions"></div>
+            </div>
           </div>
         `}
         <div class="office-form__actions">
@@ -84,6 +94,7 @@ function renderPane(kind) {
 
   const form = pane.querySelector("form");
   if (form) {
+    wireBookPicker(form);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = form.querySelector(`[data-testid="office-err-${kind}"]`);
@@ -184,3 +195,80 @@ async function init() {
 }
 
 init();
+
+
+// ---------------------------------------------------------------------------
+// Book/film/series picker — searches the Firestore `books` collection with a
+// prefix match on `name`. Curators pick an item by name instead of pasting
+// raw IDs. Only used inside the recommendation form.
+// ---------------------------------------------------------------------------
+function wireBookPicker(form) {
+  const picker = form.querySelector(".office-picker");
+  if (!picker) return;
+  const input = picker.querySelector(".office-picker__input");
+  const hidden = picker.querySelector('input[name="book_id"]');
+  const selected = picker.querySelector(".office-picker__selected");
+  const label = selected.querySelector('[data-role="label"]');
+  const clearBtn = selected.querySelector(".office-picker__clear");
+  const suggBox = picker.querySelector('[data-role="suggestions"]');
+
+  let debounce = null;
+
+  function reset() {
+    hidden.value = "";
+    selected.hidden = true;
+    input.hidden = false;
+    input.value = "";
+    suggBox.innerHTML = "";
+  }
+  clearBtn.addEventListener("click", reset);
+
+  input.addEventListener("input", () => {
+    clearTimeout(debounce);
+    const term = input.value.trim();
+    if (!term) { suggBox.innerHTML = ""; return; }
+    debounce = setTimeout(async () => {
+      try {
+        const { getFirestore, collection, query, where, orderBy, limit, getDocs } =
+          await import("https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js");
+        const { app } = await import("./home-search.js");
+        const db = getFirestore(app);
+        const q = query(
+          collection(db, "books"),
+          where("name", ">=", term),
+          where("name", "<=", term + "\uf8ff"),
+          orderBy("name"),
+          limit(8),
+        );
+        const snap = await getDocs(q);
+        suggBox.innerHTML = "";
+        if (snap.empty) {
+          suggBox.innerHTML = `<div class="office-picker__empty">Nenhum item encontrado.</div>`;
+          return;
+        }
+        snap.forEach((doc) => {
+          const b = doc.data();
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "office-picker__row";
+          row.dataset.testid = `office-picker-row-${doc.id}`;
+          row.innerHTML = `<strong>${(b.name || 'Sem título').replace(/[<>&"']/g,(m)=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[m]))}</strong>${b.genre ? `<span>${b.genre}</span>` : ""}`;
+          row.addEventListener("click", () => {
+            hidden.value = doc.id;
+            label.textContent = b.name || "Sem título";
+            selected.hidden = false;
+            input.hidden = true;
+            suggBox.innerHTML = "";
+          });
+          suggBox.appendChild(row);
+        });
+      } catch (e) {
+        console.warn("book picker search failed", e);
+      }
+    }, 250);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!picker.contains(e.target)) suggBox.innerHTML = "";
+  });
+}

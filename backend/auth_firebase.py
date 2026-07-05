@@ -404,7 +404,7 @@ class CuratorPatchIn(BaseModel):
 @auth_router.get("/admin/users")
 async def admin_list_users(
     q: Optional[str] = Query(None, min_length=0, max_length=32),
-    limit: int = Query(50, ge=1, le=100),
+    limit: int = Query(50, ge=1, le=500),
     _: dict = Depends(require_admin),
 ):
     """List (or search) all Users for the admin panel."""

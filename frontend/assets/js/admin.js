@@ -81,17 +81,38 @@ async function saveUser(row) {
   return true;
 }
 
+const PAGE_SIZE = 10;
+let allUsers = [];
+let currentPage = 1;
+
+function renderUsersPage() {
+  const totalPages = Math.max(1, Math.ceil(allUsers.length / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const slice = allUsers.slice(start, start + PAGE_SIZE);
+  listEl.innerHTML = slice.length ? slice.map(userRow).join("") : '<div class="admin-loading">Nenhum usuário.</div>';
+  wireEvents();
+  const info = document.getElementById("admin-pager-info");
+  const prev = document.getElementById("admin-prev");
+  const next = document.getElementById("admin-next");
+  if (info) info.textContent = `${currentPage} / ${totalPages}`;
+  if (prev) prev.disabled = currentPage <= 1;
+  if (next) next.disabled = currentPage >= totalPages;
+}
+
 async function loadUsers(q = "") {
   listEl.innerHTML = '<div class="admin-loading">Carregando usuários…</div>';
-  const r = await apiFetch(`/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+  const r = await apiFetch(`/admin/users?limit=500${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   if (!r.ok) {
     say(`Erro: ${await r.text()}`, true);
     listEl.innerHTML = "";
     return;
   }
   const { results } = await r.json();
-  listEl.innerHTML = results.map(userRow).join("");
-  wireEvents();
+  allUsers = results || [];
+  currentPage = 1;
+  renderUsersPage();
 }
 
 function wireEvents() {
@@ -116,6 +137,13 @@ let qTimer = null;
 qInput.addEventListener("input", () => {
   clearTimeout(qTimer);
   qTimer = setTimeout(() => loadUsers(qInput.value.trim()), 300);
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  const prev = document.getElementById("admin-prev");
+  const next = document.getElementById("admin-next");
+  if (prev) prev.addEventListener("click", () => { currentPage -= 1; renderUsersPage(); });
+  if (next) next.addEventListener("click", () => { currentPage += 1; renderUsersPage(); });
 });
 
 async function init() {

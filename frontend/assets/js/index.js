@@ -15,57 +15,47 @@ autoResumePush();
 
 async function loadFeed() {
   const feedContainer = document.getElementById("feed");
+  const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries" };
   try {
-    const q = query(collection(db, "books"), orderBy("timestamp", "desc"), limit(9));
-    const querySnapshot = await getDocs(q);
-
+    const resp = await fetch("/api/posts?limit=9");
+    const data = resp.ok ? await resp.json() : { results: [] };
+    const posts = data.results || [];
     feedContainer.innerHTML = "";
-
-    querySnapshot.forEach((doc) => {
-      const book = doc.data();
-      const bookId = doc.id;
-
-      const card = document.createElement("div");
-      card.classList.add("card");
-      card.addEventListener("click", () => {
-        window.location.href = `pages/details.html?id=${bookId}`;
-      });
-
-      const genre = document.createElement("p");
-      genre.classList.add("card__category");
-      genre.textContent = book.genre || "Unknown Genre";
-
-      const name = document.createElement("p");
-      name.classList.add("card__title");
-      name.textContent = book.name || "Untitled";
-
-      if (book.cover) {
-        applyCover(card, book.cover, book.name, {
-          w: 800,
-          q: 82,
-          gradient: "linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))",
-        });
+    if (posts.length === 0) {
+      feedContainer.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#6b7280;padding:40px;">Ainda não há publicações — os curadores estão preparando as primeiras.</p>`;
+      return;
+    }
+    posts.forEach((p) => {
+      const link = document.createElement("a");
+      link.className = "curator-post-card";
+      link.href = `pages/post.html?id=${encodeURIComponent(p.id)}`;
+      link.dataset.testid = `home-post-${p.id}`;
+      const cover = p.cover_image || p.book_cover || p.author_image;
+      if (cover) {
+        applyCover(link, cover, p.title, { w: 800, q: 82 });
       } else {
-        applyCover(card, "", book.name);
+        applyCover(link, "", p.title);
       }
-
-      card.appendChild(genre);
-      card.appendChild(name);
-      feedContainer.appendChild(card);
+      const title = (p.title || "Sem título");
+      const shortTitle = title.length > 60 ? title.slice(0, 60).trim() + "…" : title;
+      const author = p.author_name || p.author_username || "Anônimo";
+      const areaLabel = AREA_LABELS[p.area] || p.area || "";
+      link.innerHTML = `
+        <div class="curator-post-card__meta">
+          <span class="curator-post-card__area curator-post-card__area--${p.area || 'books'}">${areaLabel}</span>
+        </div>
+        <h3 class="curator-post-card__title">${shortTitle.replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]))}</h3>
+        <p class="curator-post-card__author">${author.replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]))}</p>`;
+      feedContainer.appendChild(link);
     });
-
     setTimeout(() => {
-      document.querySelectorAll(".card").forEach((card, index) => {
-        card.classList.add("animate");
-        card.style.animationDelay = `${index * 0.1}s`;
-        card.addEventListener("animationend", () => {
-          card.classList.remove("animate");
-          card.style.opacity = 1;
-        });
+      feedContainer.querySelectorAll(".curator-post-card").forEach((card, index) => {
+        card.style.opacity = "0";
+        card.style.animation = `fadeInUp 0.4s ease ${index * 0.06}s forwards`;
       });
-    }, 100);
+    }, 50);
   } catch (error) {
-    console.error("Erro ao buscar documentos do Firestore:", error);
+    console.error("Erro ao buscar posts:", error);
   }
 }
 
