@@ -178,9 +178,35 @@ async def get_post(post_id: str):
     return _serialize_post(snap.to_dict() or {})
 
 
+_SHARE_COOLDOWN_SEC = 30
+_SHARE_LAST: dict[str, float] = {}
+
+
 @posts_router.post("/posts/{post_id}/share")
 async def register_share(post_id: str, user: dict = Depends(require_firebase_user)):
-    """Bump share_count + notify author. Called when a user clicks Compartilhar."""
+    """Bump share_count + notify author. Rate-limited per (uid, post_id) to
+    30s to avoid farming."""
+    import time
+    key = f"{user['uid']}::{post_id}"
+    now = time.time()
+    last = _SHARE_LAST.get(key, 0)
+    if now - last < _SHARE_COOLDOWN_SEC:
+        # Silently succeed without bumping — clipboard copy still worked
+        ref = fs.collection(POSTS_COL).document(post_id).get()
+        if not ref.exists:
+            raise HTTPException(status_code=404, detail="not_found")
+        return {
+            "ok": True,
+            "share_count": int((ref.to_dict() or {}).get("share_count") or 0),
+            "rate_limited": True,
+        }
+    _SHARE_LAST[key] = now
+    # Opportunistic cleanup of old entries
+    if len(_SHARE_LAST) > 5000:
+        cutoff = now - 3600
+        for k in [k for k, v in _SHARE_LAST.items() if v < cutoff]:
+            _SHARE_LAST.pop(k, None)
+
     ref = fs.collection(POSTS_COL).document(post_id)
     snap = ref.get()
     if not snap.exists:

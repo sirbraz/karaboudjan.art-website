@@ -33,10 +33,33 @@ POSTS_COL = "curator_posts"
 
 comments_router = APIRouter()
 
+# Cap thread nesting so mobile UI can't be broken by pathological chains.
+# Depth 0 = top-level comment. depth 2 = reply-to-reply. Beyond that we
+# collapse further replies onto the same parent (depth stays at MAX_DEPTH).
+MAX_THREAD_DEPTH = 3
+
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=2, max_length=800)
     parent_id: Optional[str] = Field(default=None, max_length=64)
+
+
+def _thread_depth(parent_doc: dict) -> int:
+    """Walk parents to compute depth of the *new* reply. Returns depth in
+    [0, MAX_THREAD_DEPTH]. Depth clamps at MAX_THREAD_DEPTH."""
+    depth = 1  # parent exists → at least depth 1
+    cur = parent_doc
+    hops = 0
+    while cur and cur.get("parent_id") and hops < 8:
+        gp_snap = fs.collection(COMMENT_COL).document(cur["parent_id"]).get()
+        if not gp_snap.exists:
+            break
+        cur = gp_snap.to_dict() or {}
+        depth += 1
+        hops += 1
+        if depth >= MAX_THREAD_DEPTH:
+            return MAX_THREAD_DEPTH
+    return depth
 
 
 def _now() -> str:
@@ -65,14 +88,34 @@ async def create_comment(
     cid = uuid.uuid4().hex
     # Validate parent comment if provided
     parent_id = (body.parent_id or "").strip() or None
+    effective_parent_id = parent_id
     if parent_id:
         parent_snap = fs.collection(COMMENT_COL).document(parent_id).get()
         if not parent_snap.exists or (parent_snap.to_dict() or {}).get("post_id") != post_id:
             raise HTTPException(status_code=400, detail="invalid_parent")
+        parent_doc = parent_snap.to_dict() or {}
+        # Enforce depth cap — if we've hit MAX, attach this reply to the
+        # deepest allowed ancestor so the UI stays flat.
+        if _thread_depth(parent_doc) >= MAX_THREAD_DEPTH:
+            # Walk up until we reach the ancestor at depth MAX_THREAD_DEPTH-1
+            cur_id = parent_id
+            cur_doc = parent_doc
+            while cur_doc and cur_doc.get("parent_id"):
+                gp_snap = fs.collection(COMMENT_COL).document(cur_doc["parent_id"]).get()
+                if not gp_snap.exists:
+                    break
+                gp_doc = gp_snap.to_dict() or {}
+                if _thread_depth(gp_doc) < MAX_THREAD_DEPTH:
+                    cur_id = cur_doc["parent_id"]
+                    cur_doc = gp_doc
+                    break
+                cur_id = cur_doc["parent_id"]
+                cur_doc = gp_doc
+            effective_parent_id = cur_id
     doc = {
         "id": cid,
         "post_id": post_id,
-        "parent_id": parent_id,
+        "parent_id": effective_parent_id,
         "author_uid": uid,
         "author_username": profile.get("username", ""),
         "author_name": profile.get("name", ""),
@@ -97,9 +140,9 @@ async def create_comment(
 
     # Also notify the parent comment's author when this is a reply, unless
     # the parent's author is the same as the post owner (already notified).
-    if parent_id:
+    if effective_parent_id:
         try:
-            p_snap = fs.collection(COMMENT_COL).document(parent_id).get()
+            p_snap = fs.collection(COMMENT_COL).document(effective_parent_id).get()
             if p_snap.exists:
                 p_uid = (p_snap.to_dict() or {}).get("author_uid")
                 if p_uid and p_uid != uid and p_uid != author_uid:

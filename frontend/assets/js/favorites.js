@@ -173,7 +173,7 @@ function renderCollections() {
     colList.innerHTML = `<div class="collections__empty" data-testid="col-empty">Nenhuma coleção ainda. Crie uma para organizar seus favoritos.</div>`;
     return;
   }
-  colList.innerHTML = collections.map((c) => `
+  colList.innerHTML = collections.map((c, idx) => `
     <details class="col-card" data-col-id="${c.id}" data-testid="col-card-${c.id}">
       <summary>
         ${renderMiniCover(c.items || [])}
@@ -183,6 +183,8 @@ function renderCollections() {
         </div>
         <div class="col-card__desc">${esc(c.description || "")}</div>
         <div class="col-card__actions">
+          <button class="col-card__move" data-dir="up" data-testid="col-move-up-${c.id}" title="Mover para cima" ${idx === 0 ? "disabled" : ""}>▲</button>
+          <button class="col-card__move" data-dir="down" data-testid="col-move-down-${c.id}" title="Mover para baixo" ${idx === collections.length - 1 ? "disabled" : ""}>▼</button>
           <a class="col-card__public" href="collection.html?id=${encodeURIComponent(c.id)}" target="_blank" data-testid="col-public-${c.id}" title="Abrir página pública">↗</a>
           <button class="col-card__rename" data-testid="col-rename-${c.id}" title="Renomear">✎</button>
           <button class="col-card__delete" data-testid="col-delete-${c.id}" title="Apagar">×</button>
@@ -192,7 +194,7 @@ function renderCollections() {
     </details>
   `).join("");
 
-  // Wire expansion (lazy load items on open) + rename + delete
+  // Wire expansion (lazy load items on open) + rename + delete + reorder
   colList.querySelectorAll("details.col-card").forEach((det) => {
     const cid = det.dataset.colId;
     det.addEventListener("toggle", () => {
@@ -213,6 +215,13 @@ function renderCollections() {
     });
     det.querySelector(".col-card__public").addEventListener("click", (e) => {
       e.stopPropagation(); // avoid toggling <details>
+    });
+    det.querySelectorAll(".col-card__move").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        moveCollection(cid, btn.dataset.dir);
+      });
     });
   });
 }
@@ -332,6 +341,25 @@ async function deleteCollection(cid) {
     if (!r.ok) return;
     collections = collections.filter((x) => x.id !== cid);
     renderCollections();
+  } catch { void 0; }
+}
+
+async function moveCollection(cid, dir) {
+  const idx = collections.findIndex((x) => x.id === cid);
+  if (idx < 0) return;
+  const swapWith = dir === "up" ? idx - 1 : idx + 1;
+  if (swapWith < 0 || swapWith >= collections.length) return;
+  // Swap in local array
+  const arr = [...collections];
+  [arr[idx], arr[swapWith]] = [arr[swapWith], arr[idx]];
+  collections = arr;
+  renderCollections();
+  // Persist new order
+  const ids = collections.map((c) => c.id);
+  try {
+    await apiFetch("/collections/reorder", {
+      method: "POST", body: JSON.stringify({ col_ids: ids }),
+    });
   } catch { void 0; }
 }
 

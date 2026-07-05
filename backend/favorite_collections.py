@@ -56,22 +56,35 @@ def _load_items(col_doc: dict, col_id: str) -> List[dict]:
 
 
 def _migrate_to_subcol(col_id: str, current_items: List[dict]) -> None:
-    """One-way promotion: move `items` array into a sub-collection."""
+    """Two-phase promotion:
+      1) Set `subcol_migrating=true` so any concurrent reader / writer knows
+         a migration is in-flight.
+      2) Write every item into the sub-collection.
+      3) Only after all writes succeed, set `uses_subcol=true` AND clear
+         the array. If we crash mid-way we can be re-run safely because
+         each item write is keyed by post_id (idempotent).
+    """
+    col_ref = fs.collection(COL_COL).document(col_id)
+    col_ref.set({"subcol_migrating": True}, merge=True)
+
     batch = fs.batch()
     n = 0
     for idx, it in enumerate(current_items):
         pid = it.get("post_id")
         if not pid:
             continue
-        ref = fs.collection(COL_COL).document(col_id).collection(ITEMS_SUBCOL).document(pid)
+        ref = col_ref.collection(ITEMS_SUBCOL).document(pid)
         batch.set(ref, {"post_id": pid, "order": idx, "added_at": _now()})
         n += 1
         if n % 400 == 0:
             batch.commit()
             batch = fs.batch()
     batch.commit()
-    fs.collection(COL_COL).document(col_id).set(
-        {"uses_subcol": True, "items": firestore.DELETE_FIELD}, merge=True
+
+    # Commit the flip only after every item is safely in the sub-collection.
+    col_ref.set(
+        {"uses_subcol": True, "subcol_migrating": False, "items": firestore.DELETE_FIELD},
+        merge=True,
     )
     logger.info("collection %s migrated to sub-collection (%d items)", col_id, n)
 
@@ -92,6 +105,10 @@ class ItemIn(BaseModel):
 
 class ReorderIn(BaseModel):
     post_ids: List[str]
+
+
+class ReorderCollectionsIn(BaseModel):
+    col_ids: List[str]
 
 
 def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
@@ -146,6 +163,77 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
     }
     fs.collection(COL_COL).document(cid).set(doc)
     return _serialize(doc, [])
+
+
+@collections_router.post("/collections/reorder")
+async def reorder_collections(body: ReorderCollectionsIn, user: dict = Depends(require_firebase_user)):
+    """Rearrange the caller's collections. Any ids not in body.col_ids are
+    appended to the end preserving their existing order."""
+    q = fs.collection(COL_COL).where(
+        filter=firestore.FieldFilter("uid", "==", user["uid"])
+    ).limit(100)
+    owned = {snap.id: (snap.to_dict() or {}) for snap in q.stream()}
+    if not owned:
+        return {"ok": True}
+    ordered_ids = [cid for cid in body.col_ids if cid in owned]
+    leftover = [cid for cid in owned if cid not in set(ordered_ids)]
+    ordered_ids.extend(leftover)
+    batch = fs.batch()
+    for i, cid in enumerate(ordered_ids):
+        batch.set(fs.collection(COL_COL).document(cid), {"order": i}, merge=True)
+    batch.commit()
+    return {"ok": True, "count": len(ordered_ids)}
+
+
+@collections_router.get("/collections/popular")
+async def popular_collections(limit: int = Query(20, ge=1, le=50)):
+    """Public — top collections by aggregated favorite_count of their items.
+    A curated 'explorar coleções' feed for the Home page."""
+    from posts import _serialize_post  # avoid cycles
+    from auth_firebase import USERS_COL, _serialize_user
+
+    all_cols_snap = fs.collection(COL_COL).limit(500).stream()
+    scored: List[dict] = []
+    for snap in all_cols_snap:
+        d = snap.to_dict() or {}
+        items = _load_items(d, snap.id)
+        if not items:
+            continue
+        total_fav = 0
+        preview_posts = []
+        for it in items[:4]:
+            pid = it.get("post_id")
+            if not pid:
+                continue
+            ps = fs.collection(POSTS_COL).document(pid).get()
+            if not ps.exists:
+                continue
+            pd = ps.to_dict() or {}
+            preview_posts.append(_serialize_post(pd))
+        # For scoring, also sum favorites across ALL items (cap at 30)
+        for it in items[:30]:
+            pid = it.get("post_id")
+            if not pid:
+                continue
+            ps = fs.collection(POSTS_COL).document(pid).get()
+            if not ps.exists:
+                continue
+            total_fav += int((ps.to_dict() or {}).get("favorite_count") or 0)
+
+        owner = None
+        u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
+        if u_snap.exists:
+            owner = _serialize_user(d.get("uid", ""), u_snap.to_dict())
+
+        scored.append({
+            "collection": _serialize(d, items),
+            "preview_posts": preview_posts,
+            "owner": owner,
+            "score": total_fav,
+        })
+
+    scored.sort(key=lambda x: (x["score"], x["collection"].get("item_count") or 0), reverse=True)
+    return {"results": scored[:limit]}
 
 
 @collections_router.patch("/collections/{col_id}")
