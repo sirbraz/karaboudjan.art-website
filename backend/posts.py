@@ -21,7 +21,7 @@ caller follows.
 from __future__ import annotations
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -279,7 +279,6 @@ async def list_public_posts(
     # Trending: engagement-weighted top slice of the window. Only consider
     # posts published in the last 14 days so old evergreen hits don't stay
     # pinned forever.
-    from datetime import datetime, timezone, timedelta
     cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
     candidates = [p for p in out if (p.get("created_at") or "") >= cutoff]
     candidates.sort(

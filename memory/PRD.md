@@ -308,6 +308,15 @@ FRONTEND_URL=https://karaboudjan.art
 - **Testes iteração 14**: 3/3 backend + 100% frontend (`test_iter14_smoke.py`).
 
 
+
+### Fase L (Iteração 15) — "Em alta", Hall of Fame, streak-at-risk push, editor area filter (2026-02-05)
+- **"🔥 Em alta" badge** (`posts.py` + `index.js`): endpoint `/api/posts` marca top-3 posts com engagement > 0 nos últimos 14 dias (`favorite_count + share_count*2 + comment_count`) como `is_trending=true`. Home renderiza pill vermelho animado (pulse 2.6s) na meta strip do card.
+- **Hall of Fame** (`curators.py` + `/pages/hall-of-fame.html`): novo endpoint `GET /api/curators/hall-of-fame?limit=10` (top by `posts_streak_best`). Página com hero 🏆, medalhas 🥇🥈🥉 para top-3, avatar+nome+username+streak. Trophy button na hero da página `/pages/curators.html` linka pra lá.
+- **Streak-at-risk push**: task `_streak_at_risk_reminder` em `server.py` roda hourly, dispara web push a curadores com `posts_streak_weeks >= 2` que ainda não publicaram na ISO week atual, apenas na janela **Dom 20-22h America/Sao_Paulo (UTC 23-01 Mon)**. Deduped por `_streak_reminder_last_sent_iso_week`.
+- **Editor picker area filter** (`office.js`): quando `area` do formulário de recomendação é `films` ou `series`, o input é desabilitado + mostra aviso amarelo ("Ainda não é possível vincular filmes/séries à recomendação — em breve"). Volta a ser editável ao selecionar `Livros`.
+- **Bugfix descoberto**: bloco `.office-picker__empty {` sem `}` no `style.css` (linha 2087) — o parser CSS ignorava silenciosamente todas as regras posteriores. Corrigido + confirmado com `getComputedStyle(...).display === 'grid'` na Hall of Fame.
+- **Testes iteração 15**: 6/6 backend (`test_iter15_trending_hof.py`) + 100% frontend.
+
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
 - `backend/.env` — `IMG_CACHE_DIR`, `IMG_RATE_LIMIT`, `IMG_RATE_WINDOW`.
 - `frontend/assets/js/proxied.js` — helper.
