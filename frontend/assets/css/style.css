@@ -2119,25 +2119,59 @@ img.exp-col-card__avatar { object-fit: cover; }
 }
 .curator-post-card__meta { justify-content: flex-start; }
 
-/* Trophy link on the Curadores page hero */
+/* Trophy link on the Curadores page hero — pill CTA */
 .curators-hero { position: relative; }
 .hof-trophy-link {
     position: absolute;
     top: -6px;
     right: 0;
     display: inline-flex;
-    width: 46px; height: 46px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: #fff;
     align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
+    gap: 8px;
+    padding: 10px 16px 10px 12px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    color: #7c2d12;
+    font-family: "Poppins", sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.01em;
     text-decoration: none;
     box-shadow: 0 8px 18px -8px rgba(245,158,11,0.65);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
-.hof-trophy-link:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 14px 22px -8px rgba(245,158,11,0.8); }
+.hof-trophy-link__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.35);
+    font-size: 1rem;
+    line-height: 1;
+}
+.hof-trophy-link__label { line-height: 1; }
+.hof-trophy-link__arrow {
+    font-size: 1rem;
+    line-height: 1;
+    opacity: 0.85;
+    transition: transform 0.2s ease;
+}
+.hof-trophy-link:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.05);
+    box-shadow: 0 14px 22px -8px rgba(245,158,11,0.8);
+    color: #7c2d12;
+}
+.hof-trophy-link:hover .hof-trophy-link__arrow { transform: translateX(3px); }
+
+@media (max-width: 620px) {
+    .hof-trophy-link {
+        position: static;
+        display: inline-flex;
+        margin-top: 12px;
+    }
+}
 
 /* Hall of Fame page */
 .hof-shell { max-width: 720px; margin: 30px auto; padding: 0 24px 60px; }

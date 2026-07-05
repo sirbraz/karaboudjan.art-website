@@ -196,7 +196,7 @@ export function mountAuthNav() {
  */
 export const VERIFIED_SVG = `
 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-  <path fill="#0088A9" d="M12 1.2l2.55 2.05 3.28-.32.32 3.28L20.2 8.8 18.9 12l1.3 3.2-2.05 2.6-.32 3.27-3.28-.31L12 22.8l-2.55-2.05-3.28.31-.32-3.27L3.8 15.2 5.1 12 3.8 8.8l2.05-2.59.32-3.28 3.28.32L12 1.2z"/>
+  <circle cx="12" cy="12" r="10" fill="#0088A9"/>
   <path fill="#fff" d="M10.5 15.6l-3.1-3.1 1.4-1.4 1.7 1.7 4.6-4.6 1.4 1.4z"/>
 </svg>`;
 
