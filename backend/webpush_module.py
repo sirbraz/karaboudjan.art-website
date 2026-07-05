@@ -141,11 +141,11 @@ def send_push_to_user(user_uid: str, title: str, body_text: str, url: str = "/")
             # will never succeed — drop the subscription so we stop retrying.
             msg = str(e).lower()
             if "asn.1" in msg or "invalidkey" in msg or "deserialize key" in msg or "invalid length" in msg:
-                logger.warning("webpush: dropping malformed subscription %s (%s)", snap.id, e)
                 try:
                     snap.reference.delete()
-                except Exception:
-                    pass
+                    logger.info("webpush: reaped malformed subscription %s (%s)", snap.id, type(e).__name__)
+                except Exception as del_err:
+                    logger.warning("webpush: could not delete malformed sub %s: %s", snap.id, del_err)
             else:
                 logger.warning("webpush unexpected: %s", e)
     return sent

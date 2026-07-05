@@ -121,18 +121,36 @@
 }
 
 
-/* Collapsed state — click the badge to shrink to a compact icon */
+/* Collapsed state — click the badge to shrink to a compact icon-only pill.
+   Clicking the icon expands it back. Persists via sessionStorage. */
 .bw-badge {
   cursor: pointer;
-  transition: opacity 0.35s ease, transform 0.35s ease, padding 0.2s ease, width 0.25s ease, border-radius 0.25s ease;
+  transition: opacity 0.35s ease, transform 0.35s ease,
+              padding 0.22s ease, gap 0.22s ease,
+              width 0.25s ease, height 0.25s ease,
+              border-radius 0.25s ease;
 }
 .bw-badge:hover { filter: brightness(1.08); }
-.bw-badge.is-collapsed {
-  padding: 8px 10px;
-  gap: 0;
-  border-radius: 999px;
+.bw-badge:focus-visible {
+  outline: 2px solid #4ade80;
+  outline-offset: 2px;
 }
+
+.bw-badge.is-collapsed {
+  padding: 0;
+  gap: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  justify-content: center;
+  overflow: hidden;
+}
+.bw-badge.is-collapsed .bw-badge__dot,
 .bw-badge.is-collapsed .bw-badge__title,
 .bw-badge.is-collapsed .bw-badge__stats { display: none; }
-.bw-badge.is-collapsed .bw-badge__dot { margin: 0 4px; }
-.bw-badge.is-collapsed::before { content: "📊"; font-size: 14px; margin-right: 4px; }
+.bw-badge.is-collapsed::before {
+  content: "📊";
+  font-size: 16px;
+  line-height: 1;
+}
+.bw-badge.is-collapsed:hover { transform: scale(1.06); }

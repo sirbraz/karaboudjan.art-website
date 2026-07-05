@@ -125,3 +125,105 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+/* ===============================================================
+   "Em alta esta semana" strip (populated by gallery-trending.js).
+   Sits between the hero and the category grid.
+   =============================================================== */
+.gallery-trending {
+  margin: -20px auto 56px;
+  padding: 26px 28px 22px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fff5ec 0%, #fbe7d3 100%);
+  border: 1px solid rgba(207, 100, 30, 0.15);
+  box-shadow: 0 10px 40px -22px rgba(207, 100, 30, 0.35);
+}
+.gallery-trending__head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 18px; gap: 12px; flex-wrap: wrap;
+}
+.gallery-trending__head h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.35rem; color: #24252A; margin: 0; letter-spacing: -0.01em;
+}
+.gallery-trending__flame {
+  display: inline-block;
+  animation: gtPulse 2.6s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes gtPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+.gallery-trending__all {
+  color: #8B2325; font-size: 0.9rem; text-decoration: none; font-weight: 600;
+  transition: opacity 0.2s ease;
+}
+.gallery-trending__all:hover { opacity: 0.75; }
+
+.gallery-trending__list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.gt-item { margin: 0; }
+.gt-item__link {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.6);
+  border: 1px solid rgba(0,0,0,0.05);
+  text-decoration: none; color: inherit;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.gt-item__link:hover {
+  transform: translateY(-2px);
+  background: rgba(255,255,255,0.9);
+  box-shadow: 0 12px 30px -18px rgba(0,0,0,0.25);
+}
+.gt-item__rank {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.05rem; font-weight: 700; color: #8B2325;
+  min-width: 22px;
+}
+.gt-item__avatar {
+  width: 42px; height: 42px; border-radius: 50%;
+  object-fit: cover; flex-shrink: 0;
+  border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.gt-item__avatar--fallback {
+  display: inline-block;
+}
+.gt-item__avatar--books  { background: linear-gradient(135deg, #8B2325, #4a0c0e); }
+.gt-item__avatar--films  { background: linear-gradient(135deg, #1a1a2e, #0f172a); }
+.gt-item__avatar--series { background: linear-gradient(135deg, #084c61, #052a34); }
+
+.gt-item__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.gt-item__pills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gt-item__area {
+  font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase;
+  font-weight: 700; color: #fff; padding: 2px 8px; border-radius: 999px;
+}
+.gt-item__area--books  { background: #8B2325; }
+.gt-item__area--films  { background: #1a1a2e; }
+.gt-item__area--series { background: #084c61; }
+.gt-item__flame {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em;
+  color: #b7391a; padding: 2px 8px; border-radius: 999px;
+  background: rgba(207, 100, 30, 0.14);
+  animation: gtPulse 2.6s ease-in-out infinite;
+}
+.gt-item__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 0.98rem; color: #24252A; margin: 0;
+  line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gt-item__meta {
+  font-size: 0.75rem; color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .gallery-trending { padding: 20px 18px 18px; margin: -6px auto 40px; }
+  .gallery-trending__head h2 { font-size: 1.1rem; }
+}

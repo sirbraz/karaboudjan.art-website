@@ -115,7 +115,7 @@ function renderMilestone(p) {
   const streak = Number(p.posts_streak_weeks || 0);
   if (p.is_curator && streak > 0) {
     const label = streak === 1 ? "semana publicando" : "semanas publicando";
-    parts.push(`<span data-testid="profile-streak-badge" title="Sequência atual · melhor: ${p.posts_streak_best || streak}">🔥 ${streak} ${label}</span>`);
+    parts.push(`<a class="profile-streak-link" href="curator.html?u=${encodeURIComponent(p.username || '')}" data-testid="profile-streak-badge" title="Ver histórico semanal · melhor: ${p.posts_streak_best || streak}">🔥 ${streak} ${label}</a>`);
   }
   if (parts.length === 0) { el.hidden = true; return; }
   el.innerHTML = parts.join(" &nbsp;·&nbsp; ");

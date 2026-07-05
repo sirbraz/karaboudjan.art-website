@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Curador — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/curator-details.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Estante</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="curators.html">Curadores</a></li>
+          <li><a href="about.html">Sobre</a></li>
+        </ul>
+      </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="curator-shell">
+      <a class="followers-back" href="curators.html">← Voltar para Curadores</a>
+
+      <section class="curator-hero" id="curator-hero" data-testid="curator-hero">
+        <div class="curator-hero__loading">Carregando…</div>
+      </section>
+
+      <section class="curator-streak" id="curator-streak" data-testid="curator-streak" hidden>
+        <div class="curator-streak__head">
+          <h2><span aria-hidden="true">🔥</span> Histórico de streak</h2>
+          <p class="curator-streak__subtitle" id="curator-streak-subtitle"></p>
+        </div>
+        <div
+          class="curator-streak__chart"
+          id="curator-streak-chart"
+          data-testid="curator-streak-chart"
+          role="img"
+          aria-label="Gráfico semanal de publicações"
+        ></div>
+        <div class="curator-streak__legend">
+          <span class="curator-streak__legend-dot curator-streak__legend-dot--active"></span> Semana com publicação
+          <span class="curator-streak__legend-dot curator-streak__legend-dot--miss"></span> Semana sem publicação
+          <span class="curator-streak__legend-dot curator-streak__legend-dot--current"></span> Semana atual
+        </div>
+      </section>
+
+      <section class="curator-notfound" id="curator-notfound" hidden data-testid="curator-notfound">
+        <h2>Curador não encontrado</h2>
+        <p>Este perfil não existe ou ainda não faz parte da curadoria do Karaboudjan.</p>
+        <a class="btn btn--primary" href="curators.html">Ver todos os curadores</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/curator-details.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script type="module" src="../assets/js/notifications.js"></script>
+  </body>
+</html>

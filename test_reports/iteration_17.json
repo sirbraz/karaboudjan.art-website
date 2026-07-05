@@ -1,0 +1,29 @@
+{
+  "summary": "Iteration 17 testing: bandwidth badge collapse, gallery trending strip, curator details page, streak-history API, and regression checks. Backend pytest 6/6 pass. Frontend UI validated across Home, Gallery, Curators, Hall of Fame, and Curator details pages. All new features working as expected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter17_streak_history.py",
+    "/app/test_reports/pytest/iter17_streak.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "gallery-trending.js swallows fetch failures silently (only warns). Consider surfacing a friendly empty state message on transient network failures. Currently the section stays hidden which is per spec but obscures errors from users on flaky networks.",
+    "Unknown-curator flow on curator.html triggers 404 in console (expected) but page.goto with networkidle can hang — consider setting document.readyState earlier once notfound is shown so client-side testing does not need to fall back to domcontentloaded."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / Test1234! (qa_bob curator with streak history for chart)",
+  "seed_data_creation": "None. Existing seed (qa_bob curator) used.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest suite at /app/backend/tests/test_iter17_streak_history.py — 6 tests all pass. Frontend verified: 1) bw-badge collapses to icon-only pill (aria-expanded toggles true/false, is-collapsed class, sessionStorage key 'bw-badge-collapsed'='1'). 2) gallery-trending shows with rank badges (#1, #2), area pill (LIVROS), '🔥 Em alta' pill, engagement stats, links to post.html?id=<postId>. 3) curator.html?u=qa_bob renders hero with all 3 stat testids (curator-current-streak/best-streak/favorite-score), 12 streak-week bars with data-testid='streak-week-<iso_key>', and current week has class curator-streak__bar--current. 4) unknown user + missing ?u both show curator-notfound visible and hero hidden. 5) curators.html and hall-of-fame.html both link streak badges to curator.html?u=<username>. 6) Home trending-hero and HoF cache regression both healthy (cached=True on 2nd call).",
+  "rca of the issue": "N/A — no bugs found in Iteration 17 scope."
+}

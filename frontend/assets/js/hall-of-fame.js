@@ -41,7 +41,7 @@ async function load() {
             <span class="hof-item__handle">@${esc(c.username || "")}</span>
           </a>
           <div class="hof-item__stats">
-            <span class="hof-item__best" data-testid="hof-best-${c.username}">🔥 <strong>${entry.streak_best}</strong> ${entry.streak_best === 1 ? "semana" : "semanas"}</span>
+            <a class="hof-item__best" href="curator.html?u=${encodeURIComponent(c.username || '')}" data-testid="hof-best-${c.username}" title="Ver histórico semanal">🔥 <strong>${entry.streak_best}</strong> ${entry.streak_best === 1 ? "semana" : "semanas"}</a>
             ${entry.streak_current > 0 ? `<span class="hof-item__current">atual · ${entry.streak_current}</span>` : ""}
           </div>
         </li>`;

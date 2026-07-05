@@ -1,0 +1,187 @@
+/* ===============================================================
+   Curator details page — /pages/curator.html
+   =============================================================== */
+
+.curator-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 100px;
+}
+
+.curator-hero {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  padding: 36px 28px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #fff 0%, #f7f8fa 100%);
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: 0 12px 40px -22px rgba(0,0,0,0.25);
+  margin-top: 18px;
+  min-height: 120px;
+}
+.curator-hero__loading {
+  color: #9ca3af;
+  font-size: 0.9rem;
+  padding: 20px 0;
+}
+.curator-hero__avatar {
+  width: 96px; height: 96px; border-radius: 50%;
+  object-fit: cover; flex-shrink: 0;
+  border: 3px solid #fff; box-shadow: 0 6px 20px -8px rgba(0,0,0,0.35);
+  background: #24252A;
+}
+.curator-hero__avatar--initial {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2rem; font-weight: 700;
+  background: linear-gradient(135deg, #8B2325, #4a0c0e);
+}
+.curator-hero__body { flex: 1; min-width: 0; }
+.curator-hero__name {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.75rem; margin: 0 0 4px; color: #24252A;
+  letter-spacing: -0.01em; display: inline-flex; align-items: center; gap: 6px;
+}
+.curator-hero__handle {
+  color: #6b7280; text-decoration: none; font-size: 0.95rem;
+  display: inline-block; margin-bottom: 12px;
+}
+.curator-hero__handle:hover { color: #24252A; }
+.curator-hero__bio {
+  color: #4b5563; margin: 10px 0 14px; line-height: 1.5;
+  max-width: 640px;
+}
+.curator-hero__areas {
+  display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px;
+}
+.curator-hero__area {
+  font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+  font-weight: 700; color: #fff; padding: 3px 10px; border-radius: 999px;
+}
+.curator-hero__area--books  { background: #8B2325; }
+.curator-hero__area--films  { background: #1a1a2e; }
+.curator-hero__area--series { background: #084c61; }
+
+.curator-hero__stats {
+  display: flex; gap: 22px; flex-wrap: wrap;
+  padding-top: 12px; margin-top: 12px;
+  border-top: 1px solid rgba(0,0,0,0.06);
+  color: #4b5563; font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.curator-hero__stat strong { color: #24252A; font-weight: 700; }
+
+.curator-hero__actions { margin-top: 18px; }
+.curator-hero__actions .btn,
+.curator-notfound .btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10px 20px; border-radius: 999px;
+  font-family: "Poppins", sans-serif; font-weight: 600; font-size: 0.88rem;
+  text-decoration: none; letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  cursor: pointer;
+}
+.curator-hero__actions .btn--primary,
+.curator-notfound .btn--primary {
+  background: #24252A; color: #fff;
+}
+.curator-hero__actions .btn--primary:hover,
+.curator-notfound .btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -10px rgba(0,0,0,0.35);
+  background: #000;
+}
+
+/* ---------------- Streak chart ---------------- */
+.curator-streak {
+  margin-top: 36px;
+  padding: 30px 28px;
+  border-radius: 22px;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: 0 10px 40px -26px rgba(0,0,0,0.22);
+}
+.curator-streak__head { margin-bottom: 22px; }
+.curator-streak__head h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.35rem; margin: 0 0 4px; color: #24252A;
+}
+.curator-streak__subtitle {
+  color: #6b7280; font-size: 0.88rem; margin: 0;
+}
+
+.curator-streak__chart {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 10px; align-items: end;
+  height: 200px;
+  padding: 6px 0 0;
+  border-bottom: 1px dashed rgba(0,0,0,0.1);
+}
+.curator-streak__col {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px; min-width: 0;
+}
+.curator-streak__bar-track {
+  width: 100%; max-width: 42px;
+  height: 100%;
+  background: rgba(0,0,0,0.04);
+  border-radius: 6px;
+  display: flex; align-items: flex-end;
+  overflow: hidden;
+  position: relative;
+}
+.curator-streak__bar {
+  width: 100%;
+  border-radius: 6px 6px 4px 4px;
+  transition: height 0.35s cubic-bezier(.2,.8,.2,1);
+  display: flex; justify-content: center; align-items: flex-start;
+  padding-top: 4px;
+  color: #fff; font-size: 0.7rem; font-weight: 700;
+  min-height: 6px;
+}
+.curator-streak__bar--active  { background: linear-gradient(180deg, #f97316 0%, #b7391a 100%); }
+.curator-streak__bar--current { background: linear-gradient(180deg, #f97316 0%, #8B2325 100%); box-shadow: 0 0 0 2px rgba(249,115,22,0.25); }
+.curator-streak__bar--miss    { background: rgba(107,114,128,0.28); }
+.curator-streak__bar--miss .curator-streak__bar-count { display: none; }
+
+.curator-streak__col-label {
+  font-size: 0.68rem; color: #6b7280;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.curator-streak__legend {
+  margin-top: 18px;
+  display: flex; gap: 18px; flex-wrap: wrap;
+  color: #6b7280; font-size: 0.8rem; align-items: center;
+}
+.curator-streak__legend-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  vertical-align: middle; margin-right: 6px;
+}
+.curator-streak__legend-dot--active  { background: #b7391a; }
+.curator-streak__legend-dot--current { background: #8B2325; }
+.curator-streak__legend-dot--miss    { background: rgba(107,114,128,0.4); }
+
+.curator-notfound {
+  text-align: center; padding: 60px 20px;
+}
+.curator-notfound h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  color: #24252A; margin-bottom: 6px;
+}
+.curator-notfound p { color: #6b7280; margin-bottom: 18px; }
+
+@media (max-width: 600px) {
+  .curator-hero { flex-direction: column; padding: 26px 20px; gap: 18px; }
+  .curator-hero__avatar { width: 76px; height: 76px; }
+  .curator-hero__name { font-size: 1.4rem; }
+  .curator-streak { padding: 22px 18px; }
+  .curator-streak__chart { height: 160px; gap: 6px; }
+  .curator-streak__col-label { font-size: 0.6rem; }
+}

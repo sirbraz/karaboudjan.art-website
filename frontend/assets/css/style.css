@@ -1915,7 +1915,10 @@ img.exp-col-card__avatar { object-fit: cover; }
     padding: 2px 10px;
     border-radius: 999px;
     font-weight: 700;
+    text-decoration: none;
+    transition: filter 0.15s ease, transform 0.15s ease;
 }
+.curator-card__streak:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .curator-card__streak strong { color: #7C2D12; }
 
 /* =========================================================================
@@ -2216,7 +2219,22 @@ img.exp-col-card__avatar { object-fit: cover; }
     color: #B45309;
     text-align: right;
 }
+.hof-item__best {
+    text-decoration: none;
+    color: #B45309;
+    transition: filter 0.15s ease;
+}
+.hof-item__best:hover { filter: brightness(1.08); }
 .hof-item__best strong { color: #7C2D12; font-size: 1.05rem; }
+
+/* Profile-page streak badge — links to curator details */
+.profile-streak-link {
+    text-decoration: none;
+    color: inherit;
+    border-bottom: 1px dotted rgba(255,255,255,0.35);
+    transition: opacity 0.15s ease;
+}
+.profile-streak-link:hover { opacity: 0.8; }
 .hof-item__current { color: #6b7280; font-size: 0.75rem; }
 .hof-empty { color: #6b7280; text-align: center; padding: 30px 20px; list-style: none; }
 

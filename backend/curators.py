@@ -13,10 +13,13 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from google.cloud import firestore
 
-from auth_firebase import fs, USERS_COL, _serialize_user, _is_verified
+from auth_firebase import (
+    fs, USERS_COL, USERNAMES_COL, _serialize_user, _is_verified,
+    is_valid_username, normalize_username,
+)
 from favorite_collections import (
     COL_COL, _load_items, _parse_iso, _serialize as _serialize_col,
 )
@@ -191,6 +194,119 @@ async def curators_featured(
         ]
 
     return {"results": results[:limit], "cached": cached}
+
+
+# ---------------------------------------------------------------------------
+# Curator details + streak history — powers /pages/curator.html
+# ---------------------------------------------------------------------------
+
+def _iso_week_key(dt: datetime) -> str:
+    y, w, _ = dt.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _iso_week_start_date(iso_key: str) -> Optional[datetime]:
+    """Return the Monday (00:00 UTC) that starts the given ISO week."""
+    try:
+        year_s, week_s = iso_key.split("-W")
+        year, week = int(year_s), int(week_s)
+    except Exception:
+        return None
+    # ISO weekday=1 (Monday) of that week.
+    return datetime.fromisocalendar(year, week, 1).replace(tzinfo=timezone.utc)
+
+
+def _prev_iso_week_key(current: str) -> Optional[str]:
+    dt = _iso_week_start_date(current)
+    if dt is None:
+        return None
+    prev = dt - timedelta(days=7)
+    return _iso_week_key(prev)
+
+
+def _resolve_username_to_uid(username: str) -> Optional[str]:
+    """Same fallback logic as auth_firebase.get_user_profile."""
+    if not is_valid_username(username)[0]:
+        return None
+    key = normalize_username(username)
+    reservation = fs.collection(USERNAMES_COL).document(key).get()
+    if reservation.exists:
+        return reservation.get("uid")
+    q = (
+        fs.collection(USERS_COL)
+        .where(filter=firestore.FieldFilter("username", "==", key))
+        .limit(1)
+    )
+    for snap in q.stream():
+        return snap.id
+    return None
+
+
+@curators_router.get("/curators/{username}/streak-history")
+async def curator_streak_history(
+    username: str,
+    weeks: int = Query(12, ge=4, le=52),
+):
+    """Public — returns the last `weeks` ISO weeks with post counts per week
+    plus the current/best streak snapshot. Powers the weekly bar chart on the
+    curator details page."""
+    uid = _resolve_username_to_uid(username)
+    if not uid:
+        raise HTTPException(status_code=404, detail="not_found")
+
+    user_snap = fs.collection(USERS_COL).document(uid).get()
+    if not user_snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    udoc = user_snap.to_dict() or {}
+
+    # Build the fixed window of ISO week keys ending at the current week.
+    now = datetime.now(timezone.utc)
+    current_key = _iso_week_key(now)
+    window: list[str] = []
+    key = current_key
+    for _ in range(weeks):
+        window.append(key)
+        p = _prev_iso_week_key(key)
+        if p is None:
+            break
+        key = p
+    window.reverse()  # oldest → newest
+
+    # Count posts per week (only within window; ignore older).
+    counts: dict[str, int] = {k: 0 for k in window}
+    oldest_start = _iso_week_start_date(window[0]) if window else now
+    q = (
+        fs.collection(POSTS_COL)
+        .where(filter=firestore.FieldFilter("author_uid", "==", uid))
+        .limit(500)
+    )
+    for snap in q.stream():
+        pd = snap.to_dict() or {}
+        dt = _parse_iso(pd.get("created_at") or "")
+        if not dt or dt < oldest_start:
+            continue
+        k = _iso_week_key(dt)
+        if k in counts:
+            counts[k] += 1
+
+    return {
+        "curator": _serialize_user(uid, udoc),
+        "current": int(udoc.get("posts_streak_weeks") or 0),
+        "best": int(udoc.get("posts_streak_best") or 0),
+        "last_iso_week": udoc.get("posts_streak_last_iso_week") or None,
+        "favorite_score_total": int(udoc.get("favorite_score_total") or 0),
+        "weeks": [
+            {
+                "iso_week": k,
+                "count": counts[k],
+                "start_date": (
+                    _iso_week_start_date(k).date().isoformat()
+                    if _iso_week_start_date(k) else None
+                ),
+            }
+            for k in window
+        ],
+    }
 
 
 __all__ = ["curators_router"]

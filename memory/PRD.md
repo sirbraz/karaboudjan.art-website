@@ -320,6 +320,14 @@ FRONTEND_URL=https://karaboudjan.art
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
 - `backend/.env` — `IMG_CACHE_DIR`, `IMG_RATE_LIMIT`, `IMG_RATE_WINDOW`.
 - `frontend/assets/js/proxied.js` — helper.
+
+### Fase M (Iteração 16) — Trending Hero, HoF cache, webpush cleanup (2026-02-05)
+- **"Trending esta semana" hero** (`trending-hero.js` + `posts.py`): novo endpoint `GET /api/posts/trending?limit=<N>` retorna top-3 posts com `engagement_score = fav + share*2 + comment` nos últimos 7 dias. Frontend renderiza 3 cards grandes (aspect 4:3) com rank badge #1/#2/#3, cover, area pill, 🔥 Em alta pill, título, autor, e stats de engajamento — na primeira dobra da Home, antes do network feed.
+- **HoF cache** (`curators.py`): `system/hall_of_fame_cache` com TTL 15 min. Response inclui `cached: bool`.
+- **Webpush malformed subscription cleanup** (`webpush_module.py`): expandido `except` catch — subscriptions com ASN.1/InvalidKey/deserialize errors são apagadas do Firestore + logs `webpush: reaped malformed subscription {id} ({exc_type})`. Streak-at-risk push agora não falha silenciosamente em subs corrompidas.
+- **Bug fix descoberto e corrigido**: `<a class='trending-card__author-link'>` estava aninhado dentro de `<a class='trending-card'>` — HTML inválido, browser fragmentava cada card em 3 `.trending-card` elements. Trocado inner por `<span class='trending-card__author-name'>`.
+- **Testes iteração 16**: 5/5 backend (`test_iter16_trending_hof_cache.py`) + 100% frontend.
+
 - `frontend/assets/js/cover-fallback.js` — `applyCover` / `applyImgCover`.
 - `frontend/assets/css/cover-fallback.css` — placeholder + badge styling.
 - `frontend/assets/js/stats-badge.js` — badge flutuante consumindo `/api/img/stats`.

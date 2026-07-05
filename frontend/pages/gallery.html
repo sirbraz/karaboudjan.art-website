@@ -40,6 +40,14 @@
         <p>Um hall com todas as áreas de arte do Karaboudjan.art. Escolha por onde começar.</p>
       </section>
 
+      <section class="gallery-trending" id="gallery-trending" data-testid="gallery-trending" hidden>
+        <div class="gallery-trending__head">
+          <h2><span class="gallery-trending__flame" aria-hidden="true">🔥</span> Em alta esta semana</h2>
+          <a class="gallery-trending__all" href="../index.html#trending-hero">Ver todos →</a>
+        </div>
+        <ol class="gallery-trending__list" id="gallery-trending-list" aria-live="polite"></ol>
+      </section>
+
       <section class="gallery-grid" data-testid="gallery-grid">
         <a class="gallery-card" href="library.html" data-testid="gallery-card-books">
           <div class="gallery-card__art gallery-card__art--books"></div>
@@ -74,6 +82,7 @@
     <script type="module" src="../assets/js/header-toggle.js"></script>
     <script type="module" src="../assets/js/stats-badge.js"></script>
     <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/gallery-trending.js"></script>
     <script type="module">
       import { mountAuthNav } from "../assets/js/auth-lib.js";
       mountAuthNav();
