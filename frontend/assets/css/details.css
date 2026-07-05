@@ -41,35 +41,9 @@ li, a, button {
     text-decoration: none;
 }
 
-/* Header Styling */
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 30px 10%;
-    background-color: var(--off-dark);
-}
-
-.logo {
-    cursor: pointer;
-}
-
-.nav__links {
-    list-style: none;
-}
-
-.nav__links li {
-    display: inline-block;
-    padding: 0px 20px;
-}
-
-.nav__links li a {
-    transition: all 0.3s ease 0s;
-}
-
-.nav__links li a:hover {
-    color: #0088A9;
-}
+/* Header, nav, and search styles now come from style.css to keep
+   details.html visually identical to Home. This file only handles the
+   details-page-specific styles. */
 
 /* Botão Estilizado */
 .btn1 {
@@ -218,37 +192,8 @@ footer p {
     }
 }
 
-.search-container {
-    position: relative;
-}
-
-#search-input {
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-}
-
-.suggestions-list {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    width: 100%;
-    background-color: white;
-    border: 1px solid #ccc;
-    max-height: 200px;
-    overflow-y: auto;
-    border-radius: 5px;
-    display: none; /* Inicialmente oculto */
-}
-
-.suggestion-item {
-    padding: 8px;
-    cursor: pointer;
-}
-
-.suggestion-item:hover {
-    background-color: #f0f0f0;
-}
+/* .search-container / #search-input / .suggestions-list — provided by
+   style.css. Local overrides removed to match the standardised header. */
 
 /* Estilos adicionais para a seção de detalhes do livro */
 .book-details {

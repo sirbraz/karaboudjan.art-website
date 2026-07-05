@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 18 review testing: backend pytest 8/8 passing (streak OG image + streak_at_risk notif helper). Frontend: library 15/page + pager '1 / 2' OK; details.html header matches home standardized header (dark bg, position relative, z-index 50, .search-container.search-container--header present, correct placeholder, no nested header); curator.html share button + modal fully functional (OG preview image, download <a>, copy link with '✓ Copiado!' feedback, Twitter/WhatsApp/Telegram buttons, Escape closes modal); curator hero + streak chart still render. REGRESSION FOUND: post.html renders 3 nested <header class='wall-item__meta'> inside main/section (from js/post.js line 221) — global dark header styles leak into every comment metadata bar (visible dark blocks around Alice QA rows in screenshot). Gallery, hall-of-fame and home pages have 0 nested headers.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "post.html comments (js/post.js:221 renderComment)",
+        "issue": "Nested <header class='wall-item__meta'> inside <main>/<section> — 3 occurrences on a test post. Global 'body>header{background:dark;...}' rules leak onto every comment meta row, producing dark backgrounds inside the comments feed. Same pattern the iteration explicitly aimed to eliminate (post-view__head was converted to <div>, but comment wall-item header was missed).",
+        "selector": "main .wall-item__meta (header tag)",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/pages/post.html",
+        "issues": ["Dark rectangular strip behind each comment header (Alice QA rows) caused by nested <header> leak — see /tmp screenshots"]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter18_share_og_streak.py",
+    "/app/test_reports/pytest/iter18_results.xml"
+  ],
+  "action_items": [
+    "In /app/frontend/assets/js/post.js line 221 (renderComment helper), change `<header class=\"wall-item__meta\">...</header>` to `<div class=\"wall-item__meta\">...</div>` to complete the nested-header sweep. This is the last remaining leak of global body>header dark background into <main>."
+  ],
+  "critical_code_review_comments": [
+    "Iter18 dropped the <header> wrapper in pages/post.html itself but missed the same pattern generated dynamically by post.js:renderComment. Any test asserting 'no <header> inside main' should also assert dynamically-rendered content (after comments load).",
+    "curator_og.py cache: k8s ingress overrides Cache-Control, so client-side CDN caching won't work in preview — for prod, ensure ingress rules allow image/png cache-control passthrough.",
+    "notifications.create_streak_at_risk_notification is nicely idempotent via deterministic doc id — good pattern."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "~90% (1 regression in post.html comments)"},
+  "test_credentials": "qa.bob@example.com / Test1234! (used unauthenticated for public endpoints)",
+  "seed_data_creation": "None (used existing qa_bob seed)",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests are stable. For frontend: use domcontentloaded (not networkidle) when navigating library.html and curator.html — Firestore keeps polling and networkidle will time out. Library page 2 wasn't fully asserted because Próxima button uses arrow symbols and Playwright text selector didn't match; use pager arrow buttons instead of text 'Próxima'. The nested-header regression on post.html comments needs a follow-up check after fix.",
+  "rca of the issue": "Root cause: post.js renderComment template still emits a semantic <header> tag for each comment meta line. Global stylesheet has selectors like `body>header {background: dark; position: relative; z-index: 50}` etc. Because these selectors match by tag, they cascade into any nested <header>. Iter18 fixed pages/post.html main head but left the JS-generated comment header unchanged. Reproduction: open /pages/post.html?id=1c28333d5b584a2089a125959becb136 → observe dark strip behind '@qa_alice · há 5h' meta rows. Mitigation: swap <header class='wall-item__meta'> → <div class='wall-item__meta'>. No CSS change required (class-based rules unaffected)."
+}

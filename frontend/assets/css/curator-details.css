@@ -72,10 +72,14 @@
 }
 .curator-hero__stat strong { color: #24252A; font-weight: 700; }
 
-.curator-hero__actions { margin-top: 18px; }
+.curator-hero__actions {
+  margin-top: 18px;
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
 .curator-hero__actions .btn,
 .curator-notfound .btn {
   display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px;
   padding: 10px 20px; border-radius: 999px;
   font-family: "Poppins", sans-serif; font-weight: 600; font-size: 0.88rem;
   text-decoration: none; letter-spacing: 0.02em;
@@ -92,6 +96,16 @@
   transform: translateY(-1px);
   box-shadow: 0 8px 20px -10px rgba(0,0,0,0.35);
   background: #000;
+}
+.curator-hero__actions .btn--share {
+  background: linear-gradient(135deg, #f97316 0%, #8B2325 100%);
+  color: #fff;
+  border: none;
+}
+.curator-hero__actions .btn--share:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -10px rgba(249,115,22,0.5);
+  filter: brightness(1.06);
 }
 
 /* ---------------- Streak chart ---------------- */
@@ -176,6 +190,102 @@
   color: #24252A; margin-bottom: 6px;
 }
 .curator-notfound p { color: #6b7280; margin-bottom: 18px; }
+
+/* ============================================================
+   Share modal — invoked from the "Compartilhar streak" button.
+   ============================================================ */
+.streak-share-modal {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: shareFadeIn 0.2s ease;
+}
+@keyframes shareFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.streak-share-modal__backdrop {
+  position: absolute; inset: 0;
+  background: rgba(15, 15, 20, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.streak-share-modal__panel {
+  position: relative;
+  background: #fff;
+  border-radius: 18px;
+  padding: 28px 26px 22px;
+  max-width: 560px; width: 100%;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 30px 80px -20px rgba(0,0,0,0.45);
+  animation: shareSlideUp 0.28s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes shareSlideUp {
+  from { transform: translateY(20px); opacity: 0.6; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.streak-share-modal__close {
+  position: absolute; top: 12px; right: 14px;
+  background: transparent; border: none; font-size: 1.5rem;
+  color: #6b7280; cursor: pointer; line-height: 1;
+  padding: 4px 10px; border-radius: 8px;
+  transition: background 0.15s ease;
+}
+.streak-share-modal__close:hover { background: rgba(0,0,0,0.05); color: #111; }
+
+.streak-share-modal__panel h3 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.25rem; color: #24252A; margin: 0 0 6px;
+}
+.streak-share-modal__hint {
+  color: #6b7280; font-size: 0.88rem; margin: 0 0 18px; line-height: 1.4;
+}
+.streak-share-modal__preview {
+  margin-bottom: 18px; border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(0,0,0,0.06);
+  background: #f3f4f6;
+  aspect-ratio: 1200 / 630;
+}
+.streak-share-modal__preview img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+.streak-share-modal__actions {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.streak-share-modal__actions .btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10px 18px; border-radius: 999px;
+  font-family: "Poppins", sans-serif; font-weight: 600; font-size: 0.85rem;
+  text-decoration: none; letter-spacing: 0.02em;
+  border: 1px solid transparent; cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, filter 0.15s ease;
+}
+.streak-share-modal__actions .btn--primary {
+  background: linear-gradient(135deg, #f97316 0%, #8B2325 100%);
+  color: #fff;
+}
+.streak-share-modal__actions .btn--primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.streak-share-modal__actions .btn--secondary {
+  background: #f3f4f6; color: #24252A;
+}
+.streak-share-modal__actions .btn--secondary:hover { background: #e5e7eb; }
+
+.streak-share-modal__socials {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  padding-top: 14px; border-top: 1px solid rgba(0,0,0,0.06);
+}
+.streak-share-modal__social {
+  flex: 1 1 auto; text-align: center;
+  padding: 10px 14px; border-radius: 12px;
+  background: rgba(0,0,0,0.04); color: #24252A;
+  text-decoration: none; font-weight: 600; font-size: 0.85rem;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.streak-share-modal__social:hover { background: rgba(0,0,0,0.08); transform: translateY(-1px); }
+
+@media (max-width: 500px) {
+  .streak-share-modal__panel { padding: 22px 20px 18px; border-radius: 14px; }
+  .streak-share-modal__actions .btn { flex: 1 1 100%; }
+}
 
 @media (max-width: 600px) {
   .curator-hero { flex-direction: column; padding: 26px 20px; gap: 18px; }

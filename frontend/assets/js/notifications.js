@@ -93,6 +93,9 @@ function renderItem(n) {
   } else if (n.kind === "collection_new_item") {
     text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> adicionou <em>${esc(n.post_title || "")}</em> em <em>${esc(n.col_name || "coleção")}</em>`;
     href = `/pages/collection.html?id=${encodeURIComponent(n.col_id || "")}`;
+  } else if (n.kind === "streak_at_risk") {
+    text = `🔥 Sua sequência de <strong>${Number(n.streak_weeks) || 0} semanas</strong> termina hoje. Publique antes das 23:59 para manter o streak.`;
+    href = n.url || "/pages/office.html";
   } else {
     text = "Nova notificação.";
     href = "#";

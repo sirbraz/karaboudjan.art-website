@@ -14,7 +14,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 15;
 let allBooks = [];   // cached in-memory for pagination
 let currentPage = 1;
 

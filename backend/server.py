@@ -494,6 +494,7 @@ from webpush_module import push_router as _push_router  # noqa: E402
 from comments import comments_router as _comments_router  # noqa: E402
 from favorite_collections import collections_router as _collections_router  # noqa: E402
 from curators import curators_router as _curators_router  # noqa: E402
+from curator_og import curator_og_router as _curator_og_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -506,6 +507,7 @@ api_router.include_router(_push_router)
 api_router.include_router(_comments_router)
 api_router.include_router(_collections_router)
 api_router.include_router(_curators_router)
+api_router.include_router(_curator_og_router)
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -575,7 +577,9 @@ POPULAR_WARMER_INTERVAL = 15 * 60  # 15 min
 STREAK_REMINDER_CHECK_INTERVAL = 60 * 60  # hourly check; sends only on Sunday 20-22h America/Sao_Paulo
 _popular_warmer_task: Optional[asyncio.Task] = None
 _streak_reminder_task: Optional[asyncio.Task] = None
+_streak_in_app_reminder_task: Optional[asyncio.Task] = None
 _streak_reminder_last_sent_iso_week: Optional[str] = None
+_streak_in_app_last_sent_iso_week: Optional[str] = None
 
 
 async def _streak_at_risk_reminder():
@@ -640,6 +644,55 @@ def _send_streak_reminders(current_iso_week: str) -> None:
     logger.info("streak-at-risk reminders sent: %d", sent)
 
 
+async def _streak_at_risk_in_app_reminder():
+    """In-app notification fired ~12h before push (Sunday 12:00 UTC ≈ 09:00 BRT).
+    Loss-aversion nudge that lives in the notification bell even when the
+    user hasn't granted web-push permission. Idempotent per ISO week."""
+    global _streak_in_app_last_sent_iso_week
+    try:
+        await asyncio.sleep(90)  # let app boot
+    except asyncio.CancelledError:
+        return
+    while True:
+        try:
+            from datetime import datetime, timezone
+            now = datetime.now(timezone.utc)
+            # Fire on Sunday 12-13 UTC (Sun 09-10h BRT — ~12h before the push window at UTC 23-01)
+            fire_ok = (now.weekday() == 6) and now.hour in (12, 13)
+            iso_year, iso_week, _ = now.isocalendar()
+            current_iso_week = f"{iso_year}-W{iso_week:02d}"
+            if fire_ok and _streak_in_app_last_sent_iso_week != current_iso_week:
+                await asyncio.to_thread(_send_streak_in_app_reminders, current_iso_week)
+                _streak_in_app_last_sent_iso_week = current_iso_week
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("streak in-app reminder error: %s", e)
+        try:
+            await asyncio.sleep(STREAK_REMINDER_CHECK_INTERVAL)
+        except asyncio.CancelledError:
+            break
+
+
+def _send_streak_in_app_reminders(current_iso_week: str) -> None:
+    from auth_firebase import fs, USERS_COL
+    try:
+        from notifications import create_streak_at_risk_notification
+    except Exception as e:
+        logger.warning("streak in-app reminder — notifications import failed: %s", e)
+        return
+    sent = 0
+    for snap in fs.collection(USERS_COL).limit(2000).stream():
+        d = snap.to_dict() or {}
+        weeks = int(d.get("posts_streak_weeks") or 0)
+        last = d.get("posts_streak_last_iso_week") or ""
+        if weeks < 2 or last == current_iso_week:
+            continue
+        if create_streak_at_risk_notification(snap.id, weeks, current_iso_week):
+            sent += 1
+    logger.info("streak-at-risk in-app reminders queued: %d", sent)
+
+
 async def _popular_cache_warmer():
     # Small delay so app finishes bootstrapping Firestore/env before the
     # first build. Subsequent iterations wait POPULAR_WARMER_INTERVAL.
@@ -665,16 +718,17 @@ async def _popular_cache_warmer():
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
     _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
+    _streak_in_app_reminder_task = asyncio.create_task(_streak_at_risk_in_app_reminder())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task
-    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task):
         if t is not None:
             t.cancel()
             try:

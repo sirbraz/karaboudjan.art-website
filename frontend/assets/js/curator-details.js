@@ -54,6 +54,9 @@ function renderHero(data) {
       </div>
       <div class="curator-hero__actions">
         <a class="btn btn--primary" href="profile.html?u=${encodeURIComponent(c.username || '')}" data-testid="curator-hero-view-profile">Ver perfil completo</a>
+        <button type="button" class="btn btn--share" id="curator-share-btn" data-testid="curator-share-btn" data-username="${encodeURIComponent(c.username || '')}">
+          <span aria-hidden="true">↗</span> Compartilhar streak
+        </button>
       </div>
     </div>
   `;
@@ -103,6 +106,101 @@ function renderNotFound() {
   document.getElementById("curator-notfound").hidden = false;
 }
 
+function wireShareButton(username, curatorName) {
+  const btn = document.getElementById("curator-share-btn");
+  if (!btn) return;
+  const shareUrl = `${window.location.origin}/pages/curator.html?u=${encodeURIComponent(username)}`;
+  const imgUrl = `${window.location.origin}/api/curators/${encodeURIComponent(username)}/streak-og.png?weeks=12`;
+  const shareText = `Confira o streak de ${curatorName} no Karaboudjan.art`;
+
+  btn.addEventListener("click", async () => {
+    // Preferred path: native Web Share API with file support (mobile Safari/Chrome)
+    if (navigator.canShare && navigator.share) {
+      try {
+        const resp = await fetch(imgUrl, { cache: "no-store" });
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const file = new File([blob], `${username}-streak.png`, { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: shareText,
+              text: shareText,
+              url: shareUrl,
+            });
+            return;
+          }
+        }
+      } catch (e) {
+        // fall through to modal
+        console.warn("web share failed, falling back", e);
+      }
+    }
+    openShareModal({ shareUrl, imgUrl, shareText, username });
+  });
+}
+
+function openShareModal({ shareUrl, imgUrl, shareText, username }) {
+  // Remove any previous modal
+  document.querySelectorAll(".streak-share-modal").forEach((m) => m.remove());
+
+  const modal = document.createElement("div");
+  modal.className = "streak-share-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "streak-share-title");
+  modal.dataset.testid = "curator-share-modal";
+  modal.innerHTML = `
+    <div class="streak-share-modal__backdrop" data-close></div>
+    <div class="streak-share-modal__panel">
+      <button type="button" class="streak-share-modal__close" data-close aria-label="Fechar">×</button>
+      <h3 id="streak-share-title">Compartilhar streak</h3>
+      <p class="streak-share-modal__hint">Baixe a imagem e poste no seu Instagram, Twitter ou Threads. O link já vem pré-copiado abaixo.</p>
+      <div class="streak-share-modal__preview">
+        <img src="${imgUrl}" alt="Preview do streak" loading="lazy" />
+      </div>
+      <div class="streak-share-modal__actions">
+        <a class="btn btn--primary" href="${imgUrl}" download="${username}-streak.png" data-testid="curator-share-download">⬇ Baixar imagem</a>
+        <button type="button" class="btn btn--secondary" data-testid="curator-share-copy-link">📋 Copiar link</button>
+      </div>
+      <div class="streak-share-modal__socials">
+        <a class="streak-share-modal__social" target="_blank" rel="noopener" data-testid="curator-share-twitter"
+           href="https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}">
+          Twitter / X
+        </a>
+        <a class="streak-share-modal__social" target="_blank" rel="noopener" data-testid="curator-share-whatsapp"
+           href="https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + " " + shareUrl)}">
+          WhatsApp
+        </a>
+        <a class="streak-share-modal__social" target="_blank" rel="noopener" data-testid="curator-share-telegram"
+           href="https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}">
+          Telegram
+        </a>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  // Copy link
+  const copyBtn = modal.querySelector('[data-testid="curator-share-copy-link"]');
+  copyBtn.addEventListener("click", async () => {
+    const original = copyBtn.textContent;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      window.prompt("Copie o link:", shareUrl);
+    }
+    copyBtn.textContent = "✓ Copiado!";
+    setTimeout(() => { copyBtn.textContent = original; }, 1600);
+  });
+}
+
 async function load() {
   const username = readParam("u") || readParam("username");
   if (!username) {
@@ -117,6 +215,8 @@ async function load() {
     document.title = `${(data.curator && (data.curator.name || data.curator.username)) || "Curador"} — Karaboudjan.art`;
     renderHero(data);
     renderChart(data);
+    const c = data.curator || {};
+    wireShareButton(c.username || "", c.name || c.username || "Curador");
   } catch (e) {
     console.warn("curator details failed", e);
     renderNotFound();

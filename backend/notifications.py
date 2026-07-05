@@ -307,6 +307,40 @@ def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
         logger.warning("post notif fanout failed: %s", e)
 
 
+def create_streak_at_risk_notification(user_uid: str, streak_weeks: int, iso_week: str) -> bool:
+    """In-app notif fired ~12h before a curator would break their streak.
+    Deduped by (user_uid, iso_week) so re-runs of the reminder task within the
+    same week do not spam. Returns True if a new doc was created."""
+    if streak_weeks < 2:
+        return False
+    # Deterministic id → idempotent per (user, week)
+    nid = f"streak_at_risk_{user_uid}_{iso_week}"
+    ref = fs.collection(NOTIF_COL).document(nid)
+    if ref.get().exists:
+        return False
+    doc = {
+        "id": nid,
+        "user_uid": user_uid,
+        "kind": "streak_at_risk",
+        "streak_weeks": int(streak_weeks),
+        "iso_week": iso_week,
+        "url": "/pages/office.html",
+        "created_at": _now(),
+        "read": False,
+        # No actor snapshot — this is a system message.
+        "actor_uid":      None,
+        "actor_username": None,
+        "actor_name":     "Karaboudjan",
+        "actor_image":    "",
+    }
+    try:
+        ref.set(doc)
+        return True
+    except Exception as e:
+        logger.warning("streak_at_risk notif write failed for %s: %s", user_uid, e)
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Consumer endpoints
 # ---------------------------------------------------------------------------
