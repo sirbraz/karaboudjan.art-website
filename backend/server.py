@@ -563,22 +563,60 @@ async def _stats_flush_loop():
             logger.warning("Stats flush loop error: %s", e)
 
 
+# ---------------------------------------------------------------------------
+# Popular-cache warmer — rebuilds `system/popular_cache` in the background so
+# the first reader after a cold start / TTL expiry never pays the 500-doc
+# scan. Runs every 15 minutes (half the TTL) so the cache is essentially
+# always warm during operating hours.
+# ---------------------------------------------------------------------------
+POPULAR_WARMER_INTERVAL = 15 * 60  # 15 min
+_popular_warmer_task: Optional[asyncio.Task] = None
+
+
+async def _popular_cache_warmer():
+    # Startup: give the app a beat to finish initialising Firestore.
+    try:
+        await asyncio.sleep(20)
+    except asyncio.CancelledError:
+        return
+    while True:
+        try:
+            from favorite_collections import _build_popular_results, _now
+            from auth_firebase import fs
+            results = await asyncio.to_thread(_build_popular_results, 50, None)
+            fs.collection("system").document("popular_cache").set(
+                {"results": results, "updated_at": _now(), "invalidated_at": None},
+                merge=False,
+            )
+            logger.info("popular_cache warmed (%d results)", len(results))
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("popular warmer error: %s", e)
+        try:
+            await asyncio.sleep(POPULAR_WARMER_INTERVAL)
+        except asyncio.CancelledError:
+            break
+
+
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task
+    global _stats_flush_task, _popular_warmer_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
+    _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task
-    if _stats_flush_task is not None:
-        _stats_flush_task.cancel()
-        try:
-            await _stats_flush_task
-        except Exception:
-            pass
+    global _stats_flush_task, _popular_warmer_task
+    for t in (_stats_flush_task, _popular_warmer_task):
+        if t is not None:
+            t.cancel()
+            try:
+                await t
+            except Exception:
+                pass
     # final flush so we don't lose the last batch of counters
     await _flush_stats_to_mongo()
     client.close()

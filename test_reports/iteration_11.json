@@ -1,0 +1,29 @@
+{
+  "summary": "Iteration 11 validated end-to-end. Backend 7/7 pytest tests pass in /app/backend/tests/test_iteration11_flows.py: (1) followers endpoint returns 404 for missing col, (2) lists Bob (username=qa_bob) after follow, (3) empty after unfollow, (4) /me/following requires auth (401), (5) /me/following returns Bob's followed coll with owner=qa_alice + preview_posts + followed_at, (6) route-collision regression — /collections/me/following returns {results:[...]} shape not the {collection,posts,owner} shape of /{col_id}, (7) /collections/popular returns cached:true confirming warmer task ran. Warmer log 'popular_cache warmed (1 results)' confirmed in /var/log/supervisor/backend.err.log. Frontend: on public collection page, [data-testid='collection-followers'] strip renders with 1 avatar linking to profile.html?u=qa_bob, [data-testid='collection-follower-count'] has aria-live='polite' + aria-atomic='true', count text='1'; [data-testid='collection-followers-more'] correctly stays hidden when extra=0. On Bob's own profile while logged in as Bob, [data-testid='profile-followed-collections'] renders showing Alice's coll 'Livros pra ler no verão'. Same section stays hidden for ANON viewer AND for Alice viewing Bob's profile (verified is_visible=False). Owner Alice sees NO follow button on her own coll. Home regression: Explorar + Novas + area chips still render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration11_flows.py",
+    "/app/test_reports/pytest/iter11_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "favorite_collections.py collections_followed_by_me calls _load_items(cdoc, col_id) twice (once for slicing preview items, once for the serialize) — redundant Firestore read when uses_subcol=True. Cache the list.",
+    "collection_followers uses in-memory sort over up to 500 docs per request; fine for now but if follower_count > 500 the newest-N invariant breaks. Add a pagination cursor or store denormalized 'recent_followers' array on the col doc.",
+    "_popular_cache_warmer sleeps 20s before the first build — if the app is restarted during peak traffic, cold hits still pay the scan for the first 20s. Consider running one warm-up synchronously at startup or reducing the initial sleep.",
+    "profile.js loadFollowedCollections silently returns on empty results — the section stays hidden which is correct, but there's no empty-state UI ('Você ainda não segue nenhuma coleção') for users who WANT to see the section but haven't followed anything. UX polish.",
+    "Route registration order in favorite_collections.py: /collections/me is declared at line ~272 before /{col_id} at line ~605, and /collections/me/following at line ~761 is AFTER /{col_id}. It works because FastAPI matches literal path segments before path params, but declaring /me/following BEFORE /{col_id} would be more defensive against future refactors."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration11_flows.py",
+    "/app/test_reports/iteration_11.json",
+    "/app/test_reports/pytest/iter11_results.xml"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Test explicitly toggles Bob's follow on ALICE_COL. Final state after run: Bob IS following (last test in flow followed and did not unfollow — the unfollow test is in the middle of the sequence, but the /me/following test re-followed after it). UI test also re-followed. Assume Bob currently follows Alice's coll for any downstream tests.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All iteration 11 features work as spec'd. Bob is currently following Alice's coll 092ba98c7f0b4c3fa34a721ab1ac848f. Warmer runs every 15min; first warm-up ~20s after backend restart. If retest is needed after backend restart, wait 25s before asserting cached:true on /collections/popular. Firebase auth uses IndexedDB (not localStorage) — to test anon flows in Playwright, use a fresh browser context rather than localStorage.clear().",
+  "rca of the issue": "N/A — no bugs found."
+}

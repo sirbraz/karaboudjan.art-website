@@ -125,7 +125,39 @@ async function render() {
 
     // Follow-collection button (auth-aware)
     wireFollowButton(id);
+    loadFollowersStrip(id);
   } catch { showNotFound(); }
+}
+
+async function loadFollowersStrip(colId) {
+  const strip = document.getElementById("col-followers");
+  const avatars = document.getElementById("col-followers-avatars");
+  const more = document.getElementById("col-followers-more");
+  if (!strip || !avatars) return;
+  try {
+    const r = await fetch(`${API}/collections/${encodeURIComponent(colId)}/followers?limit=8`);
+    if (!r.ok) return;
+    const { results, follower_count } = await r.json();
+    if (!results || results.length === 0) return;
+    avatars.innerHTML = results.map((u) => {
+      const img = u.image
+        ? `<img src="${u.image.startsWith('/api/') ? u.image : proxied(u.image, { w: 72, q: 80 })}" alt="${(u.name || u.username || '?')}" onerror="this.remove()"/>`
+        : `<span class="col-followers__initial">${(u.name || u.username || '?').trim().slice(0,1).toUpperCase()}</span>`;
+      return `<a class="col-followers__avatar" href="profile.html?u=${encodeURIComponent(u.username)}" title="${(u.name || u.username)}" data-testid="collection-follower-${u.username}">${img}</a>`;
+    }).join("");
+    const extra = (follower_count || 0) - results.length;
+    if (extra > 0) {
+      more.hidden = false;
+      more.textContent = `+${extra}`;
+      more.href = "#";
+      more.setAttribute("aria-label", `Mais ${extra} seguidores`);
+    } else {
+      more.hidden = true;
+    }
+    strip.hidden = false;
+  } catch (e) {
+    console.warn("followers strip failed", e);
+  }
 }
 
 async function wireFollowButton(colId) {
@@ -170,6 +202,8 @@ async function wireFollowButton(colId) {
         const data = await resp.json();
         countEl.textContent = data.follower_count || 0;
         countEl.hidden = !data.follower_count;
+        // Refresh social-proof strip
+        loadFollowersStrip(colId);
       } catch {
         setFollowState(btn, label, following);
       } finally {

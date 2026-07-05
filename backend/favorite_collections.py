@@ -726,4 +726,88 @@ async def collection_follow_status(col_id: str, request: Request):
     return {"following": following, "self": self_owner, "follower_count": count}
 
 
+@collections_router.get("/collections/{col_id}/followers")
+async def collection_followers(col_id: str, limit: int = Query(12, ge=1, le=60)):
+    """Public — list up to `limit` followers of a collection (newest first).
+    Powers the social-proof avatars on the public collection page."""
+    from auth_firebase import USERS_COL, _serialize_user
+
+    col_ref = fs.collection(COL_COL).document(col_id)
+    col_snap = col_ref.get()
+    if not col_snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    total = int((col_snap.to_dict() or {}).get("follower_count") or 0)
+
+    # Fetch matching follows (no order_by to avoid needing a composite index),
+    # then sort in-memory. Follower counts are already bounded to a sane range.
+    q = (
+        fs.collection(COL_FOLLOWS_COL)
+        .where(filter=firestore.FieldFilter("col_id", "==", col_id))
+        .limit(500)
+    )
+    raw = [snap.to_dict() or {} for snap in q.stream()]
+    raw.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+    results = []
+    for d in raw[:limit]:
+        uid = d.get("follower_uid")
+        if not uid:
+            continue
+        us = fs.collection(USERS_COL).document(uid).get()
+        if us.exists:
+            results.append(_serialize_user(uid, us.to_dict()))
+    return {"results": results, "follower_count": total}
+
+
+@collections_router.get("/collections/me/following")
+async def collections_followed_by_me(
+    user: dict = Depends(require_firebase_user),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Authed — collections the caller follows, with owner snapshot. Powers the
+    'Coleções que sigo' section on the reader's own profile."""
+    from auth_firebase import USERS_COL, _serialize_user
+
+    q = (
+        fs.collection(COL_FOLLOWS_COL)
+        .where(filter=firestore.FieldFilter("follower_uid", "==", user["uid"]))
+        .limit(500)
+    )
+    raw = [snap.to_dict() or {} for snap in q.stream()]
+    raw.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+    results = []
+    for d in raw[:limit]:
+        col_id = d.get("col_id")
+        if not col_id:
+            continue
+        cs = fs.collection(COL_COL).document(col_id).get()
+        if not cs.exists:
+            continue
+        cdoc = cs.to_dict() or {}
+        items = _load_items(cdoc, col_id)[:4]
+
+        owner = None
+        us = fs.collection(USERS_COL).document(cdoc.get("uid", "")).get()
+        if us.exists:
+            owner = _serialize_user(cdoc.get("uid", ""), us.to_dict())
+
+        # Load first 4 preview posts for the cover mosaic
+        from posts import _serialize_post
+        preview_posts = []
+        for it in items:
+            pid = it.get("post_id")
+            if not pid:
+                continue
+            ps = fs.collection(POSTS_COL).document(pid).get()
+            if ps.exists:
+                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+
+        results.append({
+            "collection": _serialize(cdoc, _load_items(cdoc, col_id)),
+            "preview_posts": preview_posts,
+            "owner": owner,
+            "followed_at": d.get("created_at"),
+        })
+    return {"results": results}
+
+
 __all__ = ["collections_router"]
