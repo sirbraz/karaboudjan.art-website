@@ -1,0 +1,89 @@
+/*
+ * explore-collections.js — Home-page "Explorar coleções" + "Novas essa semana"
+ * Public feed of collections. Uses /api/collections/popular and /recent.
+ */
+import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { proxied } from "./proxied.js";
+import { esc } from "./home-common.js";
+
+function tileFor(p) {
+  if (p && p.author_image) {
+    const url = p.author_image.startsWith("/api/") ? p.author_image : proxied(p.author_image, { w: 300, q: 80 });
+    return `<div class="exp-col-card__cover-tile" style="background-image:url('${url}')"></div>`;
+  }
+  if (p) {
+    const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
+    const initial = (p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    return `<div class="exp-col-card__cover-tile" style="background:linear-gradient(135deg, ${areaColor}, #24252A);display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Libre Baskerville',serif;font-size:1.1rem;">${initial}</div>`;
+  }
+  return `<div class="exp-col-card__cover-tile"></div>`;
+}
+
+function cardHTML(entry, testidPrefix) {
+  const c = entry.collection || {};
+  const owner = entry.owner || {};
+  const previews = (entry.preview_posts || []).slice(0, 4);
+  const link = `pages/collection.html?id=${encodeURIComponent(c.id)}`;
+
+  const tiles = [];
+  for (let i = 0; i < 4; i++) tiles.push(tileFor(previews[i]));
+  const coverHTML = previews.length
+    ? `<div class="exp-col-card__cover">${tiles.join("")}</div>`
+    : `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+
+  const ownerAvatar = owner.image
+    ? `<img class="exp-col-card__avatar" src="${owner.image.startsWith('/api/') ? owner.image : proxied(owner.image, { w: 64, q: 80 })}" alt="" onerror="this.remove()"/>`
+    : `<span class="exp-col-card__avatar">${(owner.name || owner.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
+
+  const badge = owner.is_curator
+    ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
+    : (owner.verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
+
+  return `
+    <a class="exp-col-card" href="${link}"
+       data-testid="${testidPrefix}-${c.id}"
+       data-col-id="${c.id}">
+      ${coverHTML}
+      <div class="exp-col-card__body">
+        <h3 class="exp-col-card__title">${esc(c.name || "Coleção")}</h3>
+        ${c.description ? `<p class="exp-col-card__desc">${esc(c.description)}</p>` : ""}
+        <div class="exp-col-card__owner">
+          ${ownerAvatar}
+          <span>${esc(owner.name || owner.username || "Anônimo")}${badge}</span>
+          <span class="exp-col-card__count">${c.item_count || 0} ${(c.item_count === 1) ? "item" : "itens"}</span>
+        </div>
+      </div>
+    </a>`;
+}
+
+export async function loadExploreCollections() {
+  const section = document.getElementById("explore-collections");
+  const grid = document.getElementById("explore-collections-grid");
+  if (!section || !grid) return;
+  try {
+    const r = await fetch(`${API}/collections/popular?limit=12`);
+    if (!r.ok) return;
+    const { results } = await r.json();
+    if (!Array.isArray(results) || results.length === 0) return;
+    section.hidden = false;
+    grid.innerHTML = results.map((e) => cardHTML(e, "explore-col")).join("");
+  } catch (e) {
+    console.warn("explore collections failed", e);
+  }
+}
+
+export async function loadRecentCollections() {
+  const section = document.getElementById("recent-collections");
+  const rail = document.getElementById("recent-collections-rail");
+  if (!section || !rail) return;
+  try {
+    const r = await fetch(`${API}/collections/recent?limit=12`);
+    if (!r.ok) return;
+    const { results } = await r.json();
+    if (!Array.isArray(results) || results.length === 0) return;
+    section.hidden = false;
+    rail.innerHTML = results.map((e) => cardHTML(e, "recent-col")).join("");
+  } catch (e) {
+    console.warn("recent collections failed", e);
+  }
+}

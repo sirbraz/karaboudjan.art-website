@@ -1618,3 +1618,35 @@ img.exp-col-card__avatar { object-fit: cover; }
 @media (max-width: 500px) {
     .explore-collections { padding: 0 16px; }
 }
+
+/* =========================================================================
+   Recent collections — horizontal-scroll carousel below "Explorar coleções"
+   ========================================================================= */
+.recent-collections {
+    max-width: 1100px;
+    margin: 20px auto 40px;
+    padding: 0 24px;
+}
+.recent-collections__rail {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 4px 4px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+.recent-collections__rail::-webkit-scrollbar { height: 8px; }
+.recent-collections__rail::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+.recent-collections__rail::-webkit-scrollbar-track { background: transparent; }
+.recent-collections__rail .exp-col-card {
+    flex: 0 0 260px;
+    scroll-snap-align: start;
+}
+@media (max-width: 500px) {
+    .recent-collections { padding: 0 16px; }
+    .recent-collections__rail .exp-col-card { flex-basis: 230px; }
+}

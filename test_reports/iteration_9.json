@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 9 — validated materialised favorite_score persistence on add/remove, /api/collections/popular (score-sorted), new /api/collections/recent endpoint + 'Novas essa semana' rail, backfill script, and JS modularization (home-search.js exports window.searchBooks, network-feed.js, explore-collections.js). Backend 5/5 tests pass. Frontend home + login + favorites all working, regression clean.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iteration9_flows.py",
+    "/app/test_reports/pytest/iter9_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "favorite_collections.py: /collections/recent uses .order_by('created_at') without a composite index — fine for scans up to 200 docs but will need a Firestore index if the collection grows and filters are added.",
+    "/collections/popular still scans up to 500 collection docs per request; for very large tenants consider a materialised top-N cache doc (e.g. `system/popular_cache`) refreshed on write.",
+    "add_item / remove_item wrap _write_score in bare `except Exception: pass` — silent failures could hide score-drift bugs. Consider logger.warning at minimum.",
+    "explore-collections.js: loadExploreCollections() returns silently on r.ok=false; a log line would help debugging in prod like loadRecentCollections doesn't have either.",
+    "_refresh_score_if_stale uses .replace('Z','+00:00') which is fragile if `_now()` format ever changes; use datetime.fromisoformat directly (Py 3.11+ handles Z suffix)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration9_flows.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Backend tests create a temp Alice collection + Bob post (auto cleaned via fixtures). No leftover data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Both /popular and /recent currently return only 1 result (same collection bbdc... belonging to Alice). Backfill has been run — favorite_score materialised on all non-empty collections. Home page has 3 sections in order: Explorar coleções (grid), Novas essa semana (horizontal rail overflowX:auto flex nowrap), then book feed grid (9 cards). window.searchBooks exposed via home-search.js.",
+  "rca of the issue": "N/A — no bugs."
+}

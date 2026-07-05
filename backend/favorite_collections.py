@@ -89,6 +89,54 @@ def _migrate_to_subcol(col_id: str, current_items: List[dict]) -> None:
     logger.info("collection %s migrated to sub-collection (%d items)", col_id, n)
 
 
+# --------------------------------------------------------------------------- #
+# Materialised score — sum of favorite_count of a collection's items (cap 30).
+# Kept fresh on add/remove and refreshed lazily during /collections/popular.
+# --------------------------------------------------------------------------- #
+SCORE_TTL_SECONDS = 15 * 60          # 15 min lazy refresh
+SCORE_ITEM_CAP    = 30               # look at first N items only
+
+def _compute_score(col_doc: dict, col_id: str) -> int:
+    """Sum favorite_count of the first SCORE_ITEM_CAP items."""
+    items = _load_items(col_doc, col_id)[:SCORE_ITEM_CAP]
+    total = 0
+    for it in items:
+        pid = it.get("post_id")
+        if not pid:
+            continue
+        ps = fs.collection(POSTS_COL).document(pid).get()
+        if not ps.exists:
+            continue
+        total += int((ps.to_dict() or {}).get("favorite_count") or 0)
+    return total
+
+
+def _write_score(col_id: str, score: int) -> None:
+    fs.collection(COL_COL).document(col_id).set(
+        {"favorite_score": int(score), "score_updated_at": _now()}, merge=True
+    )
+
+
+def _refresh_score_if_stale(col_doc: dict, col_id: str) -> int:
+    """Return current score. If missing or older than SCORE_TTL_SECONDS,
+    recompute + persist."""
+    updated_at = col_doc.get("score_updated_at")
+    stale = True
+    if updated_at:
+        try:
+            dt = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+            stale = (datetime.now(timezone.utc) - dt).total_seconds() > SCORE_TTL_SECONDS
+        except Exception:
+            stale = True
+    if not stale and "favorite_score" in col_doc:
+        return int(col_doc.get("favorite_score") or 0)
+    score = _compute_score(col_doc, col_id)
+    _write_score(col_id, score)
+    return score
+
+
+
+
 class CollectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
@@ -187,53 +235,101 @@ async def reorder_collections(body: ReorderCollectionsIn, user: dict = Depends(r
 
 @collections_router.get("/collections/popular")
 async def popular_collections(limit: int = Query(20, ge=1, le=50)):
-    """Public — top collections by aggregated favorite_count of their items.
-    A curated 'explorar coleções' feed for the Home page."""
+    """Public — top collections by materialised `favorite_score`.
+    Uses the persisted score field, refreshing stale entries lazily.
+    Skips empty collections."""
     from posts import _serialize_post  # avoid cycles
     from auth_firebase import USERS_COL, _serialize_user
 
-    all_cols_snap = fs.collection(COL_COL).limit(500).stream()
+    # Read every collection doc (cap 500 for safety). Cheap: single scan.
+    all_cols = list(fs.collection(COL_COL).limit(500).stream())
     scored: List[dict] = []
-    for snap in all_cols_snap:
+    for snap in all_cols:
         d = snap.to_dict() or {}
-        items = _load_items(d, snap.id)
+        # Cheap emptiness check without _load_items sub-collection round-trip
+        if not d.get("uses_subcol") and not (d.get("items") or []):
+            continue
+        score = _refresh_score_if_stale(d, snap.id)
+        if score <= 0 and not d.get("items") and not d.get("uses_subcol"):
+            continue
+        scored.append({"_doc": d, "_id": snap.id, "score": score})
+
+    scored.sort(key=lambda x: x["score"], reverse=True)
+    top = scored[:limit]
+
+    results = []
+    for entry in top:
+        d = entry["_doc"]
+        col_id = entry["_id"]
+        items = _load_items(d, col_id)
         if not items:
             continue
-        total_fav = 0
         preview_posts = []
         for it in items[:4]:
             pid = it.get("post_id")
             if not pid:
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
-            if not ps.exists:
-                continue
-            pd = ps.to_dict() or {}
-            preview_posts.append(_serialize_post(pd))
-        # For scoring, also sum favorites across ALL items (cap at 30)
-        for it in items[:30]:
-            pid = it.get("post_id")
-            if not pid:
-                continue
-            ps = fs.collection(POSTS_COL).document(pid).get()
-            if not ps.exists:
-                continue
-            total_fav += int((ps.to_dict() or {}).get("favorite_count") or 0)
+            if ps.exists:
+                preview_posts.append(_serialize_post(ps.to_dict() or {}))
 
         owner = None
         u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
         if u_snap.exists:
             owner = _serialize_user(d.get("uid", ""), u_snap.to_dict())
 
-        scored.append({
+        results.append({
             "collection": _serialize(d, items),
             "preview_posts": preview_posts,
             "owner": owner,
-            "score": total_fav,
+            "score": entry["score"],
         })
+    return {"results": results}
 
-    scored.sort(key=lambda x: (x["score"], x["collection"].get("item_count") or 0), reverse=True)
-    return {"results": scored[:limit]}
+
+@collections_router.get("/collections/recent")
+async def recent_collections(limit: int = Query(12, ge=1, le=30)):
+    """Public — newest non-empty collections. Powers the 'Novas essa semana'
+    carousel on the Home page."""
+    from posts import _serialize_post
+    from auth_firebase import USERS_COL, _serialize_user
+
+    # We can't cheap-filter by created_at descending in Firestore without an
+    # index for a filtered query — read up to 200 recent docs and filter.
+    q = fs.collection(COL_COL).order_by(
+        "created_at", direction=firestore.Query.DESCENDING
+    ).limit(200)
+    results = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        # Skip empty
+        if not d.get("uses_subcol") and not (d.get("items") or []):
+            continue
+        items = _load_items(d, snap.id)
+        if not items:
+            continue
+        preview_posts = []
+        for it in items[:4]:
+            pid = it.get("post_id")
+            if not pid:
+                continue
+            ps = fs.collection(POSTS_COL).document(pid).get()
+            if ps.exists:
+                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+
+        owner = None
+        u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
+        if u_snap.exists:
+            owner = _serialize_user(d.get("uid", ""), u_snap.to_dict())
+
+        results.append({
+            "collection": _serialize(d, items),
+            "preview_posts": preview_posts,
+            "owner": owner,
+        })
+        if len(results) >= limit:
+            break
+    return {"results": results}
 
 
 @collections_router.patch("/collections/{col_id}")
@@ -292,14 +388,27 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
             "post_id": body.post_id, "order": next_order, "added_at": _now(),
         })
         items.append({"post_id": body.post_id, "order": next_order})
+        try:
+            _write_score(col_id, _compute_score(doc, col_id))
+        except Exception:
+            pass
         return _serialize(doc, items)
 
     items.append({"post_id": body.post_id})
     if len(items) > ARRAY_LIMIT:
         _migrate_to_subcol(col_id, items)
         doc["uses_subcol"] = True
+        try:
+            _write_score(col_id, _compute_score(doc, col_id))
+        except Exception:
+            pass
         return _serialize(doc, items)
     ref.set({"items": items}, merge=True)
+    doc["items"] = items
+    try:
+        _write_score(col_id, _compute_score(doc, col_id))
+    except Exception:
+        pass
     return _serialize(doc, items)
 
 
@@ -315,10 +424,19 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
 
     if doc.get("uses_subcol"):
         ref.collection(ITEMS_SUBCOL).document(post_id).delete()
+        try:
+            _write_score(col_id, _compute_score(doc, col_id))
+        except Exception:
+            pass
         return _serialize(doc, _load_items(doc, col_id))
 
     items = [it for it in (doc.get("items") or []) if it.get("post_id") != post_id]
     ref.set({"items": items}, merge=True)
+    doc["items"] = items
+    try:
+        _write_score(col_id, _compute_score(doc, col_id))
+    except Exception:
+        pass
     return _serialize(doc, items)
 
 
