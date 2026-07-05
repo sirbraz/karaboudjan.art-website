@@ -328,6 +328,22 @@ FRONTEND_URL=https://karaboudjan.art
 - **Bug fix descoberto e corrigido**: `<a class='trending-card__author-link'>` estava aninhado dentro de `<a class='trending-card'>` — HTML inválido, browser fragmentava cada card em 3 `.trending-card` elements. Trocado inner por `<span class='trending-card__author-name'>`.
 - **Testes iteração 16**: 5/5 backend (`test_iter16_trending_hof_cache.py`) + 100% frontend.
 
+
+### Fase N (Iteração 17) — Página de detalhes do Curador + Em alta na Gallery + banner colapsável polido (2026-02-05)
+- **Banner "Otimização de banda ativa" refinado** (`stats-badge.js` + `cover-fallback.css`): quando colapsado agora é um círculo 34×34 mostrando **apenas o ícone 📊** (o dot pulsante e todos os textos são escondidos). Toggle mantém `aria-expanded` sincronizado com o estado, aria-label muda entre "clique para minimizar" / "clique para expandir". Estado persiste em `sessionStorage` (chave `bw-badge-collapsed`).
+- **"Em alta esta semana" na Gallery** (`/pages/gallery.html` + `assets/js/gallery-trending.js` + `gallery.css`): consome `GET /api/posts/trending?limit=3` e renderiza strip entre o hero e a grid de categorias, apenas se houver resultados (`section[hidden]` até então). Cards compactos com rank #1/#2/#3, avatar, area pill, 🔥 Em alta pill, título e stats de engajamento — linka para `post.html?id=<pid>`. Fica escondido silenciosamente quando não há posts com engajamento na semana.
+- **Página de detalhes do Curador** (`/pages/curator.html?u=<username>` + `assets/js/curator-details.js` + `assets/css/curator-details.css`):
+  - Backend: `GET /api/curators/{username}/streak-history?weeks=<4..52>` retorna `{curator, current, best, last_iso_week, favorite_score_total, weeks:[{iso_week, count, start_date}]}` com resolução de username seguindo o mesmo fallback de `get_user_profile` (reservation → query por campo).
+  - Hero: avatar (foto ou inicial gradient), nome + badge, @handle, area pills, bio, 3 stats (🔥 semana atual, 🏆 melhor streak, ❤ favoritos totais), botão "Ver perfil completo".
+  - Gráfico semanal: 12 barras verticais (padrão) — Segunda de cada ISO week no eixo X. Bar `--active` (laranja), `--current` (destaque com halo laranja) e `--miss` (cinza baixo). Legenda embaixo. Contagem grande de publicações escrita no topo do bar quando > 0.
+  - Empty/404: seção `curator-notfound` mostrada com CTA "Ver todos os curadores".
+- **Streak badges viraram links**: 
+  - `curators.js` `.curator-card__streak` → `<a href="curator.html?u=<username>">`
+  - `hall-of-fame.js` `.hof-item__best` → `<a href="curator.html?u=<username>">`
+  - `profile.js` streak badge → `<a class="profile-streak-link" href="curator.html?u=<username>">`
+- **Bug fix descoberto**: `<header class="curator-streak__head">` e `<header class="gallery-trending__head">` estavam sendo estilizados pelo `header {}` global (`background-color: var(--off-dark)`, `padding: 30px 10%`), aparecendo como bloco azul-marinho dentro do conteúdo. Trocado para `<div>` em ambas as páginas.
+- **Testes iteração 17**: 6/6 backend (`test_iter17_streak_history.py`) + 100% frontend.
+
 - `frontend/assets/js/cover-fallback.js` — `applyCover` / `applyImgCover`.
 - `frontend/assets/css/cover-fallback.css` — placeholder + badge styling.
 - `frontend/assets/js/stats-badge.js` — badge flutuante consumindo `/api/img/stats`.
