@@ -68,6 +68,7 @@ function renderCard(entry) {
       </div>
       <div class="curator-card__areas">${areas || `<span class="curator-card__area">Sem áreas definidas</span>`}</div>
       <div class="curator-card__stats">
+        ${entry.streak_weeks > 0 ? `<span class="curator-card__streak" data-testid="curator-streak-${c.username}" title="Sequência de semanas publicando">🔥 <strong>${entry.streak_weeks}</strong> ${entry.streak_weeks === 1 ? "semana" : "semanas"}</span>` : ""}
         <span data-testid="curator-recent-posts-${c.username}"><strong>${entry.recent_posts_30d || 0}</strong> publicações · 30d</span>
         <span data-testid="curator-fav-score-${c.username}"><strong>${entry.favorite_score_total || 0}</strong> favoritos totais</span>
       </div>

@@ -149,8 +149,8 @@ async function loadFollowersStrip(colId) {
     if (extra > 0) {
       more.hidden = false;
       more.textContent = `+${extra}`;
-      more.href = "#";
-      more.setAttribute("aria-label", `Mais ${extra} seguidores`);
+      more.href = `collection-followers.html?id=${encodeURIComponent(colId)}`;
+      more.setAttribute("aria-label", `Ver todos os ${follower_count} seguidores`);
     } else {
       more.hidden = true;
     }

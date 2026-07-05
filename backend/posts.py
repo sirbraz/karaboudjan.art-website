@@ -121,6 +121,7 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
     _attach_author(user["uid"], profile, doc)
     fs.collection(POSTS_COL).document(pid).set(doc)
     _fanout_new_post(user["uid"], doc)
+    _bump_streak(user["uid"])
     return _serialize_post(doc)
 
 
@@ -138,7 +139,16 @@ async def create_recommendation(body: RecommendationIn, user: dict = Depends(req
     _attach_author(user["uid"], profile, doc)
     fs.collection(POSTS_COL).document(pid).set(doc)
     _fanout_new_post(user["uid"], doc)
+    _bump_streak(user["uid"])
     return _serialize_post(doc)
+
+
+def _bump_streak(uid: str) -> None:
+    try:
+        from streaks import bump_publication_streak
+        bump_publication_streak(uid)
+    except Exception as e:
+        logger.warning("streak bump skipped: %s", e)
 
 
 def _fanout_new_post(author_uid: str, doc: dict) -> None:

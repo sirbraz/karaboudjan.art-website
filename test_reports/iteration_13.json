@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 13 validated. Backend: 8/8 pytest tests green covering streak bump + same-week idempotency, recent_followers fast-path (limit<=recent) with followed_at + follower_count + null next_cursor, slow-path parity for larger limits, follow/unfollow/refollow keeps recent_followers[] in sync (Bob back at position 0), user doc exposes favorite_score_total, /curators/featured (with cleared curators_cache) reflects streak_weeks>=1 for Bob, and scripts.backfill_denormalised exits 0 twice in a row (idempotent). Frontend: curators.html shows Bob streak pill '🔥 1 semana'; profile.html?u=qa_bob shows profile-streak-badge, Alice's profile does NOT; collection-followers.html?id=... loads follower list with Bob row, title updates to '1 seguidor', back link points to collection.html?id=... . One production bug found and fixed on collection-followers.js (relative URL passed to `new URL(...)` throwed 'Invalid URL' → page rendered blank); fix supplies window.location.origin as base. +X badge on collection page currently stays hidden (follower_count=1) — code confirms href would be `collection-followers.html?id=<col_id>` when extra > 0.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "collection-followers.js", "issue": "new URL(`${API}/...`) threw 'Invalid URL' because API is relative ('/api'); page rendered blank with only static hero. Fixed by passing window.location.origin as base URL.", "selector": "#followers-list", "priority": "HIGH-FIXED"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter13_denormalised.py",
+    "/app/test_reports/pytest/iter13_results.xml"
+  ],
+  "action_items": [
+    "Review the URL-base fix applied to /app/frontend/assets/js/collection-followers.js (new URL now takes window.location.origin as second arg). Consider auditing other pages that use `new URL(`${API}/...`)` without a base for the same latent bug."
+  ],
+  "critical_code_review_comments": [
+    "collection-followers.js: relative-URL bug pattern — `new URL(relative)` throws. Applied fix. Recommend adding `BACKEND_URL || location.origin` base helper to auth-lib for consistency across pages.",
+    "favorite_collections.py fast-path: next_cursor uses recent_followers[-1].created_at when total > len(recent). Note recent is sorted newest-first (prepend on follow), so [-1] is the OLDEST of the cached slice — correct cursor for `?before=` pagination.",
+    "collection.js only assigns the +X badge href when `extra > 0`; when hidden the href stays '#'. Not a functional bug (hidden), but consider always setting the href so devs debugging via DOM inspection see the correct target."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter13_denormalised.py",
+    "/app/frontend/assets/js/collection-followers.js"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / Test1234! (curator); qa.alice@example.com / Test1234! (non-curator)",
+  "seed_data_creation": "Published 2 back-to-back Bob publications during streak idempotency test (same ISO week). Toggled Bob follow on collection 092ba98c7f0b4c3fa34a721ab1ac848f (unfollow → re-follow) — Bob is currently following again. curators_cache doc was deleted once to force a fresh /curators/featured build.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob follows Alice's collection 092ba98c7f0b4c3fa34a721ab1ac848f (follower_count=1). Bob has posts_streak_weeks=1, posts_streak_best>=1 for current ISO week. curators_cache was cleared and repopulated during the featured test. The collection-followers.js URL-base fix is applied — subsequent testing should see the followers page render properly.",
+  "rca of the issue": "collection-followers page rendered blank because `new URL('/api/collections/.../followers')` (no base) throws TypeError: Invalid URL, aborting loadMore() before the fetch was issued. Backend API returned Bob correctly (verified via curl). Fix: pass window.location.origin as the second arg so URLSearchParams manipulation still works while the base becomes the current origin. Verified after fix: title updates to '1 seguidor' and Bob's row renders with the correct data-testid."
+}

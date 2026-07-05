@@ -106,9 +106,19 @@ function renderMilestone(p) {
     { min: 10,    label: "10 seguidores",     emoji: "🌱" },
   ];
   const t = tiers.find((x) => c >= x.min);
-  if (!t) { el.hidden = true; return; }
-  const year = new Date().getFullYear();
-  el.textContent = `${t.emoji} ${t.label} desde ${year}`;
+  const parts = [];
+  if (t) {
+    const year = new Date().getFullYear();
+    parts.push(`${t.emoji} ${t.label} desde ${year}`);
+  }
+  // Streak badge — only shown to curators (they're the ones who publish).
+  const streak = Number(p.posts_streak_weeks || 0);
+  if (p.is_curator && streak > 0) {
+    const label = streak === 1 ? "semana publicando" : "semanas publicando";
+    parts.push(`<span data-testid="profile-streak-badge" title="Sequência atual · melhor: ${p.posts_streak_best || streak}">🔥 ${streak} ${label}</span>`);
+  }
+  if (parts.length === 0) { el.hidden = true; return; }
+  el.innerHTML = parts.join(" &nbsp;·&nbsp; ");
   el.hidden = false;
 }
 

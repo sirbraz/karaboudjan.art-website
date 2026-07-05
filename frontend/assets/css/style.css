@@ -1907,6 +1907,93 @@ img.exp-col-card__avatar { object-fit: cover; }
     .curators-grid { grid-template-columns: 1fr; }
 }
 
+.curator-card__streak {
+    background: linear-gradient(135deg, rgba(249,115,22,0.14), rgba(220,38,38,0.10));
+    color: #B45309;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+.curator-card__streak strong { color: #7C2D12; }
+
+/* =========================================================================
+   All followers page — /pages/collection-followers.html
+   ========================================================================= */
+.followers-shell {
+    max-width: 720px;
+    margin: 30px auto;
+    padding: 0 24px 60px;
+}
+.followers-back {
+    display: inline-block;
+    margin-bottom: 14px;
+    color: #0088A9;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+.followers-back:hover { text-decoration: underline; }
+.followers-hero h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.6rem;
+    color: #24252A;
+    margin: 0 0 6px;
+}
+.followers-hero p {
+    color: #6b7280;
+    font-size: 0.9rem;
+    margin: 0 0 20px;
+}
+.followers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.followers-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 10px;
+    text-decoration: none;
+    color: #24252A;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.followers-item:hover { background: #f9fafb; transform: translateY(-1px); }
+.followers-item__avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: linear-gradient(135deg, #0088A9, #005f7a);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-weight: 700;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+.followers-item strong { display: block; font-family: "Libre Baskerville", Georgia, serif; }
+.followers-item span { display: block; color: #6b7280; font-size: 0.82rem; }
+.followers-more {
+    margin: 20px auto 0;
+    display: block;
+    padding: 10px 20px;
+    background: #0088A9;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+.followers-more:hover:not(:disabled) { background: #006a86; }
+.followers-more:disabled { opacity: 0.6; cursor: wait; }
+.followers-empty { color: #6b7280; text-align: center; padding: 30px 20px; }
+
 /* =========================================================================
    Area filter chips on the "Explorar coleções" home section
    ========================================================================= */

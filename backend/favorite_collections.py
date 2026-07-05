@@ -178,7 +178,9 @@ def _refresh_score_if_stale(col_doc: dict, col_id: str) -> int:
 
 
 def _refresh_score(col_id: str) -> None:
-    """Fire-and-forget score refresh used by add_item/remove_item."""
+    """Fire-and-forget score refresh used by add_item/remove_item.
+    Also refreshes the owner's `favorite_score_total` on their user doc so
+    curator ranking (`/curators/featured`) can avoid the O(N) collection scan."""
     doc_ref = fs.collection(COL_COL).document(col_id)
     snap = doc_ref.get()
     if not snap.exists:
@@ -186,11 +188,29 @@ def _refresh_score(col_id: str) -> None:
     doc = snap.to_dict() or {}
     score, dominant = _compute_score(doc, col_id)
     _write_score(col_id, score, dominant)
+    owner_uid = doc.get("uid")
+    if owner_uid:
+        try:
+            _refresh_owner_total(owner_uid)
+        except Exception as e:
+            logger.warning("owner total refresh failed: %s", e)
     # Also invalidate the popular cache so writes are reflected quickly
     try:
         fs.collection("system").document("popular_cache").set({"invalidated_at": _now()}, merge=True)
     except Exception:
         pass
+
+
+def _refresh_owner_total(uid: str) -> None:
+    """Sum favorite_score across all this uid's collections and write it to
+    their user doc as `favorite_score_total`. Bounded by user's collection
+    count (typically small)."""
+    from auth_firebase import USERS_COL
+    total = 0
+    q = fs.collection(COL_COL).where(filter=firestore.FieldFilter("uid", "==", uid)).limit(200)
+    for s in q.stream():
+        total += int((s.to_dict() or {}).get("favorite_score") or 0)
+    fs.collection(USERS_COL).document(uid).set({"favorite_score_total": total}, merge=True)
 
 
 
@@ -267,6 +287,38 @@ def _fanout_new_item_notification(col_id: str, col_doc: dict, post_id: str, acto
         )
     except Exception as e:
         logger.warning("collection follow fanout failed: %s", e)
+
+
+def _push_recent_follower(col_ref, col_doc: dict, follower_uid: str, when_iso: str) -> None:
+    """Prepend (uid, snapshot) to `recent_followers[]` on the collection doc,
+    truncating to 10 entries. Cheap way to serve the public followers strip
+    without an extra query."""
+    try:
+        from auth_firebase import USERS_COL
+        us = fs.collection(USERS_COL).document(follower_uid).get()
+        if not us.exists:
+            return
+        u = us.to_dict() or {}
+        entry = {
+            "uid": follower_uid,
+            "username": u.get("username"),
+            "name": u.get("name") or u.get("username"),
+            "image": u.get("image"),
+            "created_at": when_iso,
+        }
+        existing = [e for e in (col_doc.get("recent_followers") or []) if e.get("uid") != follower_uid]
+        new_list = [entry] + existing
+        col_ref.set({"recent_followers": new_list[:10]}, merge=True)
+    except Exception as e:
+        logger.warning("recent_followers push failed: %s", e)
+
+
+def _remove_recent_follower(col_ref, col_doc: dict, follower_uid: str) -> None:
+    try:
+        existing = [e for e in (col_doc.get("recent_followers") or []) if e.get("uid") != follower_uid]
+        col_ref.set({"recent_followers": existing}, merge=True)
+    except Exception as e:
+        logger.warning("recent_followers remove failed: %s", e)
 
 
 @collections_router.get("/collections/me")
@@ -661,13 +713,17 @@ async def follow_collection(col_id: str, user: dict = Depends(require_firebase_u
         # Already following — return current count
         return {"following": True, "follower_count": int(doc.get("follower_count") or 0)}
 
+    now_iso = _now()
     f_ref.set({
         "id": follow_id,
         "col_id": col_id,
         "follower_uid": user["uid"],
         "owner_uid": doc.get("uid"),
-        "created_at": _now(),
+        "created_at": now_iso,
     })
+    # Denormalise recent_followers[<=10] so the followers strip on the public
+    # page never needs the in-memory sort of 500 docs.
+    _push_recent_follower(ref, doc, user["uid"], now_iso)
     ref.set({"follower_count": firestore.Increment(1)}, merge=True)
     return {"following": True, "follower_count": int(doc.get("follower_count") or 0) + 1}
 
@@ -685,6 +741,7 @@ async def unfollow_collection(col_id: str, user: dict = Depends(require_firebase
     if not f_ref.get().exists:
         return {"following": False, "follower_count": int(doc.get("follower_count") or 0)}
     f_ref.delete()
+    _remove_recent_follower(ref, doc, user["uid"])
     new_count = max(0, int(doc.get("follower_count") or 0) - 1)
     ref.set({"follower_count": new_count}, merge=True)
     return {"following": False, "follower_count": new_count}
@@ -746,9 +803,33 @@ async def collection_followers(
     col_snap = col_ref.get()
     if not col_snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
-    total = int((col_snap.to_dict() or {}).get("follower_count") or 0)
+    col_doc = col_snap.to_dict() or {}
+    total = int(col_doc.get("follower_count") or 0)
 
-    # Fetch matching follows (no order_by → no composite index required).
+    # Fast path — denormalised `recent_followers` (<=10) covers the request.
+    recent = col_doc.get("recent_followers") or []
+    if not before and limit <= len(recent):
+        results = []
+        for e in recent[:limit]:
+            uid = e.get("uid")
+            if not uid:
+                continue
+            results.append({
+                "uid": uid,
+                "username": e.get("username"),
+                "name": e.get("name"),
+                "image": e.get("image"),
+                "followed_at": e.get("created_at"),
+                "verified": False,
+                "is_curator": False,
+            })
+        return {
+            "results": results,
+            "follower_count": total,
+            "next_cursor": (recent[-1].get("created_at") if total > len(recent) else None),
+        }
+
+    # Slow path — in-memory sort, no composite index required.
     q = (
         fs.collection(COL_FOLLOWS_COL)
         .where(filter=firestore.FieldFilter("col_id", "==", col_id))

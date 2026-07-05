@@ -50,11 +50,19 @@ def _build_featured() -> list[dict]:
     # 2. Fan-out score computation
     results = []
     for uid, udoc in curators:
-        # Sum favorite_score across all this curator's collections
-        cols_score = 0
+        # Prefer the precomputed `favorite_score_total` written by
+        # favorite_collections._refresh_owner_total. Fall back to a scan
+        # for users whose total has never been materialised yet.
+        cached_total = udoc.get("favorite_score_total")
+        if cached_total is not None:
+            cols_score = int(cached_total)
+        else:
+            cols_score = 0
+
+        # Regardless, we still need one collection to power the top-collection
+        # preview. Query the user's collections only if needed.
         top_col = None
         top_col_score = -1
-        col_items_cache: dict[str, list] = {}
         for c_snap in (
             fs.collection(COL_COL)
             .where(filter=firestore.FieldFilter("uid", "==", uid))
@@ -63,11 +71,11 @@ def _build_featured() -> list[dict]:
         ):
             cd = c_snap.to_dict() or {}
             s = int(cd.get("favorite_score") or 0)
-            cols_score += s
+            if cached_total is None:
+                cols_score += s
             items = _load_items(cd, c_snap.id)
             if not items:
                 continue
-            col_items_cache[c_snap.id] = items
             if s > top_col_score:
                 top_col_score = s
                 top_col = {"doc": cd, "id": c_snap.id, "items": items}
@@ -107,6 +115,8 @@ def _build_featured() -> list[dict]:
             "score": score,
             "recent_posts_30d": recent_posts,
             "favorite_score_total": cols_score,
+            "streak_weeks": int(udoc.get("posts_streak_weeks") or 0),
+            "streak_best":  int(udoc.get("posts_streak_best")  or 0),
             "top_collection": (
                 _serialize_col(top_col["doc"], top_col["items"]) if top_col else None
             ),
