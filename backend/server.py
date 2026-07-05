@@ -574,13 +574,13 @@ _popular_warmer_task: Optional[asyncio.Task] = None
 
 
 async def _popular_cache_warmer():
-    # Startup: give the app a beat to finish initialising Firestore.
-    try:
-        await asyncio.sleep(20)
-    except asyncio.CancelledError:
-        return
+    # Small delay so app finishes bootstrapping Firestore/env before the
+    # first build. Subsequent iterations wait POPULAR_WARMER_INTERVAL.
+    initial_sleep = 5
     while True:
         try:
+            await asyncio.sleep(initial_sleep)
+            initial_sleep = POPULAR_WARMER_INTERVAL
             from favorite_collections import _build_popular_results, _now
             from auth_firebase import fs
             results = await asyncio.to_thread(_build_popular_results, 50, None)
@@ -593,10 +593,6 @@ async def _popular_cache_warmer():
             break
         except Exception as e:
             logger.warning("popular warmer error: %s", e)
-        try:
-            await asyncio.sleep(POPULAR_WARMER_INTERVAL)
-        except asyncio.CancelledError:
-            break
 
 
 @app.on_event("startup")

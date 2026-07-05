@@ -783,7 +783,7 @@ async def collections_followed_by_me(
         if not cs.exists:
             continue
         cdoc = cs.to_dict() or {}
-        items = _load_items(cdoc, col_id)[:4]
+        items = _load_items(cdoc, col_id)  # single read, reused below
 
         owner = None
         us = fs.collection(USERS_COL).document(cdoc.get("uid", "")).get()
@@ -793,7 +793,7 @@ async def collections_followed_by_me(
         # Load first 4 preview posts for the cover mosaic
         from posts import _serialize_post
         preview_posts = []
-        for it in items:
+        for it in items[:4]:
             pid = it.get("post_id")
             if not pid:
                 continue
@@ -802,7 +802,7 @@ async def collections_followed_by_me(
                 preview_posts.append(_serialize_post(ps.to_dict() or {}))
 
         results.append({
-            "collection": _serialize(cdoc, _load_items(cdoc, col_id)),
+            "collection": _serialize(cdoc, items),
             "preview_posts": preview_posts,
             "owner": owner,
             "followed_at": d.get("created_at"),

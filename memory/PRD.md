@@ -266,6 +266,16 @@ FRONTEND_URL=https://karaboudjan.art
 - **Testes iteração 10**: 12/12 backend (`test_iteration10_flows.py`) + 100% frontend.
 
 
+### Fase H (Iteração 11) — Social-proof, "Coleções que sigo", warmer, a11y (2026-02-05)
+- **Social-proof avatars** (`collection.html`/`.js` + `favorite_collections.py`): novo endpoint público `GET /api/collections/{col_id}/followers?limit=N` (sort in-memory, sem exigir composite index). Strip `.col-followers` com avatares sobrepostos + `+X` link para overflow. Atualiza após toggle do próprio botão de seguir.
+- **"Coleções que sigo"** (`profile.html`/`.js`): novo endpoint autenticado `GET /api/collections/me/following` (path `/me/following` para evitar shadow do `/{col_id}`). Seção renderiza apenas quando `viewer === profile.uid` (dono vendo seu próprio perfil).
+- **A11y**: `aria-live="polite"` + `aria-atomic="true"` no `.col-follow-btn__count` (screen readers anunciam a mudança de contagem).
+- **Warmer assíncrono**: task `_popular_cache_warmer` em `server.py` roda a cada 15 min (initial delay 5s) — rebuild do `system/popular_cache` em background, cold-hit users nunca pagam o scan de 500 docs.
+- **login.js**: honra `?next=` param, para redirect pós-login (usado pelo botão "Seguir esta coleção" em fluxo anon).
+- **Rate-limit distribuído (Redis)**: DEFERRED — requer provisão de Redis. In-memory bucket com prune > 5000 uids fica como solução atual.
+- **Testes iteração 11**: 7/7 backend (`test_iteration11_flows.py`) + 100% frontend.
+
+
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
