@@ -177,53 +177,115 @@ async function renderComments(p) {
 async function loadComments(postId) {
   const feed = document.getElementById("comments-feed");
   try {
-    const r = await fetch(`${API}/posts/${encodeURIComponent(postId)}/comments?limit=50`);
+    const r = await fetch(`${API}/posts/${encodeURIComponent(postId)}/comments?limit=200`);
     if (!r.ok) throw new Error("fail");
     const { results } = await r.json();
     if (!results.length) {
       feed.innerHTML = `<div class="comments__empty" data-testid="comments-empty">Seja o primeiro a comentar.</div>`;
       return;
     }
-    feed.innerHTML = results.map((c) => {
-      const canDelete = myUid && (
-        c.author_uid === myUid ||
-        isAdmin ||
-        (currentPost && currentPost.author_uid === myUid)
-      );
-      const av = c.author_image
-        ? `<img class="wall-avatar" src="${c.author_image.startsWith('/api/') ? c.author_image : proxied(c.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
-        : `<span class="wall-avatar wall-avatar--initial">${(c.author_name || c.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
-      const profileHref = `profile.html?u=${encodeURIComponent(c.author_username || "")}`;
-      return `
-        <article class="wall-item" data-testid="comment-${c.id}">
-          <a class="wall-item__avatar-link" href="${profileHref}">${av}</a>
-          <div class="wall-item__body">
-            <header class="wall-item__meta">
-              <a class="wall-item__name" href="${profileHref}">${esc2(c.author_name || c.author_username)}</a>
-              <span class="wall-item__handle">@${esc2(c.author_username || "")}</span>
-              <span class="wall-item__dot">·</span>
-              <time class="wall-item__time">${fmtRel(c.created_at)}</time>
-              ${canDelete ? `<button class="wall-item__delete" data-cid="${c.id}" data-testid="comment-delete-${c.id}" aria-label="Apagar">×</button>` : ""}
-            </header>
-            <p class="wall-item__text">${esc2(c.body).replace(/\n/g, "<br/>")}</p>
-          </div>
-        </article>`;
-    }).join("");
-    feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        if (!confirm("Apagar este comentário?")) return;
-        const r = await apiFetch(`/comments/${btn.dataset.cid}`, { method: "DELETE" });
-        if (r.ok) {
-          await loadComments(postId);
-          const el = document.getElementById("post-cmt-count");
-          const cur = parseInt(el.textContent, 10) || 0;
-          el.textContent = Math.max(0, cur - 1);
-        }
-      });
-    });
+    // Group by parent
+    const byParent = new Map();
+    for (const c of results) {
+      const key = c.parent_id || "root";
+      if (!byParent.has(key)) byParent.set(key, []);
+      byParent.get(key).push(c);
+    }
+    const roots = byParent.get("root") || [];
+
+    feed.innerHTML = roots.map((c) => renderComment(c, byParent, 0)).join("");
+    wireCommentActions(postId);
   } catch {
     feed.innerHTML = `<div class="comments__empty">Não foi possível carregar os comentários.</div>`;
   }
+}
+
+function renderComment(c, byParent, depth) {
+  const canDelete = myUid && (
+    c.author_uid === myUid ||
+    isAdmin ||
+    (currentPost && currentPost.author_uid === myUid)
+  );
+  const av = c.author_image
+    ? `<img class="wall-avatar" src="${c.author_image.startsWith('/api/') ? c.author_image : proxied(c.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
+    : `<span class="wall-avatar wall-avatar--initial">${(c.author_name || c.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
+  const profileHref = `profile.html?u=${encodeURIComponent(c.author_username || "")}`;
+  const replies = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1)).join("");
+  const replyBtn = myUid && depth < 2
+    ? `<button class="wall-item__reply-btn" data-reply="${c.id}" data-testid="comment-reply-${c.id}">Responder</button>`
+    : "";
+  return `
+    <article class="wall-item ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
+      <a class="wall-item__avatar-link" href="${profileHref}">${av}</a>
+      <div class="wall-item__body">
+        <header class="wall-item__meta">
+          <a class="wall-item__name" href="${profileHref}">${esc2(c.author_name || c.author_username)}</a>
+          <span class="wall-item__handle">@${esc2(c.author_username || "")}</span>
+          <span class="wall-item__dot">·</span>
+          <time class="wall-item__time">${fmtRel(c.created_at)}</time>
+          ${canDelete ? `<button class="wall-item__delete" data-cid="${c.id}" data-testid="comment-delete-${c.id}" aria-label="Apagar">×</button>` : ""}
+        </header>
+        <p class="wall-item__text">${esc2(c.body).replace(/\n/g, "<br/>")}</p>
+        <div class="wall-item__reply-line">${replyBtn}</div>
+        <div class="wall-item__reply-slot" data-slot="${c.id}"></div>
+      </div>
+    </article>
+    ${replies}`;
+}
+
+function wireCommentActions(postId) {
+  const feed = document.getElementById("comments-feed");
+  feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Apagar este comentário?")) return;
+      const r = await apiFetch(`/comments/${btn.dataset.cid}`, { method: "DELETE" });
+      if (r.ok) {
+        await loadComments(postId);
+        const el = document.getElementById("post-cmt-count");
+        const cur = parseInt(el.textContent, 10) || 0;
+        el.textContent = Math.max(0, cur - 1);
+      }
+    });
+  });
+  feed.querySelectorAll(".wall-item__reply-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const parentId = btn.dataset.reply;
+      const slot = feed.querySelector(`[data-slot="${parentId}"]`);
+      if (!slot || slot.dataset.open === "1") { if (slot) { slot.innerHTML = ""; slot.dataset.open = ""; } return; }
+      slot.dataset.open = "1";
+      slot.innerHTML = `
+        <form class="wall-item__reply-form" data-testid="reply-form-${parentId}">
+          <textarea maxlength="800" placeholder="Escreva uma resposta..." required data-testid="reply-body-${parentId}"></textarea>
+          <div class="wall-item__reply-form-actions">
+            <button type="button" class="secondary" data-cancel data-testid="reply-cancel-${parentId}">Cancelar</button>
+            <button type="submit" data-testid="reply-submit-${parentId}">Responder</button>
+          </div>
+        </form>`;
+      const form = slot.querySelector("form");
+      const textarea = form.querySelector("textarea");
+      form.querySelector("[data-cancel]").addEventListener("click", () => { slot.innerHTML = ""; slot.dataset.open = ""; });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const body = textarea.value.trim();
+        if (body.length < 2) return;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        submitBtn.disabled = true; submitBtn.textContent = "Enviando…";
+        try {
+          const r = await apiFetch(`/posts/${encodeURIComponent(postId)}/comments`, {
+            method: "POST", body: JSON.stringify({ body, parent_id: parentId }),
+          });
+          if (r.ok) {
+            await loadComments(postId);
+            const el = document.getElementById("post-cmt-count");
+            el.textContent = (parseInt(el.textContent, 10) || 0) + 1;
+          }
+        } finally {
+          submitBtn.disabled = false; submitBtn.textContent = "Responder";
+        }
+      });
+      textarea.focus();
+    });
+  });
 }
 
 async function renderFollowAndFav(p) {

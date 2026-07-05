@@ -1,0 +1,37 @@
+{
+  "summary": "Batch 8 (subcol migration idempotency + public collection page + drag-and-drop + comment threading) validated end-to-end. Backend pytest 6/6 pass on new module test_iteration7_flows.py + iter6 regression 14/14 continues green. Public /pages/collection.html?id=<id> renders data-testid='collection-view' with name/desc/count ('2 posts')/owner (link to profile.html?u=<username>)/cover (2×2 with collection-cover--n2 class for 2 items)/share button showing 'Copiado!' feedback after click; invalid id renders col-notfound. In /pages/favorites.html each col-card has mini-cover, col-count-<id> shows 'N posts', col-public-<id> button links to public page in _blank tab, old col-up/col-down testids are gone. HTML5 drag-and-drop via page.mouse.down/move/up moved item[0]→end, DOM reflects [P2, P1] and API GET /api/collections/{id} confirms persistence (['P2','P1']). Comment threading in /pages/post.html: root comment gets comment-reply button, clicking opens reply-form-<parent_id> with reply-body/reply-cancel/reply-submit testids, submit creates a level-1 reply rendered with class wall-item--reply; level-1 reply still allows another reply; level-2 reply has NO comment-reply button (depth-limit enforced). Backend also validated: parent_id round-trips through create → public list; invalid parent_id returns HTTP 400; double-notify path (parent comment author) exercised via Bob-replies-Alice → Alice notif appears; deleting a collection returns ok + public GET afterwards returns 404; owner snapshot present in public GET /api/collections/{id} response.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/pages/collection.html (public collection page)", "issues": [
+        "collection-name <h1> uses color rgb(36,37,42) on a near-black background (#24252A) — the collection title is effectively invisible. Same for collection-desc which also renders very dark on dark. Only the 'COLEÇÃO' label, count and share button are legible. Please switch the head/text colors to a light color (e.g. #F0F0F5) or adjust the collection-view__info background."
+      ]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration7_flows.py",
+    "/app/test_reports/pytest/iter7_results.xml",
+    "/app/backend/tests/test_iteration6_flows.py"
+  ],
+  "action_items": [
+    "Fix contrast on /pages/collection.html public page: collection-name h1 and collection-desc paragraph text are dark-on-dark and unreadable. Likely a CSS var/class fallback issue in .collection-view__head or .collection-view__info."
+  ],
+  "critical_code_review_comments": [
+    "favorite_collections.py::_migrate_to_subcol issues DELETE_FIELD on 'items' — good, but there's no transactionality with the batch.commit above; a mid-migration crash could leave both the array AND partial subcol docs. Consider marking uses_subcol=true only after subcol writes succeed AND array is cleared (or a two-phase flag).",
+    "favorite_collections.py::add_item uses len(items) > ARRAY_LIMIT AFTER appending — so migration triggers at len==201, which matches the spec (200 fits in array, 201st triggers). OK, but the returned _serialize sends the in-memory items list not the freshly-migrated subcol read; harmless because IDs match, but a subsequent GET is authoritative.",
+    "collection.js: col-name h1 color is inherited from body which is very dark on the light collection-view background — this is a real bug (see design_issues). The whole .collection-view__info block appears to be using dark text without a light-on-dark override.",
+    "comments.py::create_comment reads parent snapshot twice when parent_id is set (once for validation, once for parent-author notif). Minor: consolidate into one get() and pass the doc to both branches.",
+    "post.js::wireCommentActions rebinds every render via loadComments — fine for small feeds, but for large threads consider event delegation on #comments-feed.",
+    "post.js depth limit is enforced in the client only (renderComment: depth<2). Server accepts arbitrary depth. Consider server-side max-depth guard for defence-in-depth."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration7_flows.py"],
+  "success_rate": {"backend": "100% (6/6 iter7 + 14/14 iter6 regression)", "frontend": "100% of key flows validated (public collection page, mini-cover + col-count + col-public, native HTML5 drag reorder with API persistence, comment threading incl. depth-limit)"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Created ephemeral 2 Bob posts + 1 Alice collection 'QA Drag Suite' with both items for drag test. Also root+level1+level2 comments on the first Bob post. All seed data cleaned up at end of run (collection DELETE, posts DELETE, favorites removed). Comments intentionally left on post to exercise threading in visual verification; they will be reaped when Bob's posts were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Batch 8 shipped and green. New file /app/backend/tests/test_iteration7_flows.py covers subcol idempotency + delete cleanup + public GET owner snapshot + 404 + threading + invalid parent. Public collection page has a visible contrast bug — h1[data-testid=collection-name] renders in near-black on near-black. Playwright's page.drag_and_drop can be flaky for native HTML5 dnd; manual page.mouse.down/move(step)/move(step)/up worked reliably here. All new testids present: collection-view, collection-cover (with --n2/--n3/--n4 modifiers), collection-name, collection-desc, collection-count, collection-owner, collection-share-btn, collection-post-<id>, collection-empty, col-notfound, col-count-<id>, col-public-<id>, comment-reply-<id>, reply-form-<parent>, reply-body-<parent>, reply-cancel-<parent>, reply-submit-<parent>. Removed: col-up-*, col-down-* — confirmed absent.",
+  "rca of the issue": "N/A — features work. Only cosmetic contrast issue on /pages/collection.html header (documented under design_issues)."
+}

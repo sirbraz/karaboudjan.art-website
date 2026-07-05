@@ -1254,3 +1254,247 @@ img.notif-avatar { object-fit: cover; }
     max-width: 180px;
 }
 .col-select:hover { border-color: #d1d5db; }
+
+/* ============================================================
+   Public collection page — 2×2 cover
+   ============================================================ */
+
+.collection-view {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 20px 50px -30px rgba(0, 30, 45, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 32px;
+    margin-bottom: 32px;
+}
+
+.collection-view__head {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 26px;
+    align-items: center;
+    margin-bottom: 26px;
+}
+
+.collection-view__cover {
+    width: 220px;
+    height: 220px;
+    border-radius: 12px;
+    overflow: hidden;
+    display: grid;
+    background: #f3f4f6;
+    box-shadow: 0 12px 30px -18px rgba(0,30,45,0.4);
+}
+
+.collection-cover--empty {
+    background: linear-gradient(135deg, #0088A9, #24252A);
+}
+.collection-cover--n1 { grid-template-columns: 1fr; }
+.collection-cover--n2 { grid-template-columns: 1fr 1fr; }
+.collection-cover--n3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.collection-cover--n3 .collection-cover__cell:first-child { grid-row: span 2; }
+.collection-cover--n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+.collection-cover__cell {
+    position: relative;
+    overflow: hidden;
+    background: #e5e7eb;
+}
+.collection-cover__cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.collection-cover__cell--initial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+}
+
+.collection-view__label {
+    display: inline-block;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #0088A9;
+    background: rgba(0, 136, 169, 0.1);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+.collection-view__info h1 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+    font-size: 1.8rem;
+    letter-spacing: -0.01em;
+    margin-bottom: 8px;
+    line-height: 1.2;
+}
+.collection-view__info p {
+    color: #374151;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+.collection-view__meta {
+    color: #6b7280;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.collection-view__owner {
+    color: #24252A;
+    text-decoration: none;
+    font-weight: 600;
+}
+.collection-view__dot { color: #d1d5db; }
+.collection-view__actions { display: flex; gap: 10px; }
+
+/* Collections list card — small 2×2 preview inside each summary */
+.col-card__mini-cover {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: grid;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #0088A9, #24252A);
+}
+.col-card__mini-cover--n1 { grid-template-columns: 1fr; }
+.col-card__mini-cover--n2 { grid-template-columns: 1fr 1fr; }
+.col-card__mini-cover--n3, .col-card__mini-cover--n4 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+.col-card__mini-cell {
+    background: #4b5563;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-family: "Libre Baskerville", Georgia, serif;
+}
+.col-card__mini-cell img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Draggable item styles on favorites page */
+.col-item[draggable="true"] { cursor: grab; }
+.col-item.is-dragging { opacity: 0.4; }
+.col-item.is-drop-target {
+    outline: 2px dashed #0088A9;
+    outline-offset: -2px;
+}
+
+/* Nested comment replies */
+.wall-item--reply {
+    margin-left: 44px;
+    padding-left: 18px;
+    border-left: 2px solid #e5e7eb;
+    background: #fbfbfb;
+}
+.wall-item__reply-btn {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-family: "Poppins", sans-serif;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+.wall-item__reply-btn:hover { background: #f9fafb; color: #0088A9; }
+.wall-item__reply-form {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.wall-item__reply-form textarea {
+    padding: 8px 12px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 8px;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.85rem;
+    resize: vertical;
+    min-height: 60px;
+}
+.wall-item__reply-form-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+}
+.wall-item__reply-form-actions button {
+    padding: 6px 14px;
+    background: #0088A9;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: "Poppins", sans-serif;
+}
+.wall-item__reply-form-actions button.secondary {
+    background: transparent;
+    color: #6b7280;
+}
+
+@media (max-width: 600px) {
+    .collection-view { padding: 22px; }
+    .collection-view__head {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+    .collection-view__cover {
+        width: 100%;
+        max-width: 280px;
+        height: 280px;
+        margin: 0 auto;
+    }
+    .collection-view__meta { justify-content: center; }
+    .collection-view__actions { justify-content: center; }
+}
+
+/* Drag handle for collection items */
+.col-item__drag {
+    color: #d1d5db;
+    font-size: 0.9rem;
+    letter-spacing: -2px;
+    cursor: grab;
+    user-select: none;
+    padding: 0 6px;
+}
+.col-item[draggable="true"]:hover .col-item__drag { color: #6b7280; }
+
+/* Collection card summary grid becomes 3-col with mini cover */
+.col-card summary {
+    grid-template-columns: 64px 1fr auto !important;
+    gap: 12px !important;
+}
+.col-card__mini-cover { grid-row: 1 / span 2; }
+.col-card__title { grid-column: 2; }
+.col-card__desc { grid-column: 2; }
+.col-card__actions { grid-column: 3; grid-row: 1 / span 2; }
+.col-card__public {
+    background: transparent;
+    border: none;
+    color: #0088A9;
+    text-decoration: none;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    border-radius: 4px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+}
+.col-card__public:hover { background: rgba(0, 136, 169, 0.1); }

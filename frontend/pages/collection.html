@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Coleção — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Library</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="search-container search-container--header">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Buscar livros, filmes, séries, pessoas..."
+          oninput="searchBooks(this.value)"
+          onkeydown="handleSearchKey(event)"
+          data-testid="collection-search-input"
+        />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="post-shell">
+      <div id="col-loading" class="post-loading">Carregando…</div>
+      <div id="col-notfound" class="post-notfound" data-testid="col-notfound" hidden>
+        <h2>Coleção não encontrada</h2>
+        <p><a href="/">Voltar para a home</a></p>
+      </div>
+
+      <article id="col-view" class="collection-view" data-testid="collection-view" hidden>
+        <header class="collection-view__head">
+          <div class="collection-view__cover" id="col-cover" data-testid="collection-cover"></div>
+          <div class="collection-view__info">
+            <span class="collection-view__label">Coleção</span>
+            <h1 id="col-name" data-testid="collection-name"></h1>
+            <p id="col-desc" data-testid="collection-desc"></p>
+            <div class="collection-view__meta">
+              <a id="col-owner" class="collection-view__owner" data-testid="collection-owner"></a>
+              <span class="collection-view__dot">·</span>
+              <span data-testid="collection-count"><strong id="col-count">0</strong> posts</span>
+            </div>
+            <div class="collection-view__actions">
+              <button id="col-share-btn" class="network-post__share" data-testid="collection-share-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>Compartilhar</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <div id="col-posts" class="network-feed__items" data-testid="collection-posts"></div>
+      </article>
+    </main>
+
+    <footer><p>© 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
+
+    <script type="module" src="../assets/js/collection.js"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script type="module" src="../assets/js/notifications.js"></script>
+  </body>
+</html>

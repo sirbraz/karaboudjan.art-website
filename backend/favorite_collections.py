@@ -32,12 +32,48 @@ from auth_firebase import require_firebase_user, fs
 logger = logging.getLogger(__name__)
 COL_COL = "favorite_collections"
 POSTS_COL = "curator_posts"
+ITEMS_SUBCOL = "items"           # sub-collection used once we outgrow the array
+ARRAY_LIMIT  = 200               # migrate to sub-collection above this
 
 collections_router = APIRouter()
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _load_items(col_doc: dict, col_id: str) -> List[dict]:
+    """Return the full ordered items list, from doc array OR sub-collection."""
+    if col_doc.get("uses_subcol"):
+        q = (
+            fs.collection(COL_COL).document(col_id)
+            .collection(ITEMS_SUBCOL)
+            .order_by("order")
+            .limit(500)
+        )
+        return [snap.to_dict() or {} for snap in q.stream()]
+    return list(col_doc.get("items") or [])
+
+
+def _migrate_to_subcol(col_id: str, current_items: List[dict]) -> None:
+    """One-way promotion: move `items` array into a sub-collection."""
+    batch = fs.batch()
+    n = 0
+    for idx, it in enumerate(current_items):
+        pid = it.get("post_id")
+        if not pid:
+            continue
+        ref = fs.collection(COL_COL).document(col_id).collection(ITEMS_SUBCOL).document(pid)
+        batch.set(ref, {"post_id": pid, "order": idx, "added_at": _now()})
+        n += 1
+        if n % 400 == 0:
+            batch.commit()
+            batch = fs.batch()
+    batch.commit()
+    fs.collection(COL_COL).document(col_id).set(
+        {"uses_subcol": True, "items": firestore.DELETE_FIELD}, merge=True
+    )
+    logger.info("collection %s migrated to sub-collection (%d items)", col_id, n)
 
 
 class CollectionIn(BaseModel):
@@ -58,7 +94,9 @@ class ReorderIn(BaseModel):
     post_ids: List[str]
 
 
-def _serialize(doc: dict) -> dict:
+def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
+    if items is None:
+        items = list(doc.get("items") or [])
     return {
         "id": doc.get("id"),
         "uid": doc.get("uid"),
@@ -66,7 +104,9 @@ def _serialize(doc: dict) -> dict:
         "description": doc.get("description", ""),
         "created_at": doc.get("created_at"),
         "order": int(doc.get("order") or 0),
-        "items": doc.get("items") or [],
+        "items": items,
+        "item_count": len(items),
+        "uses_subcol": bool(doc.get("uses_subcol")),
     }
 
 
@@ -75,7 +115,11 @@ async def list_my_collections(user: dict = Depends(require_firebase_user)):
     q = fs.collection(COL_COL).where(
         filter=firestore.FieldFilter("uid", "==", user["uid"])
     ).limit(100)
-    rows = [_serialize(snap.to_dict() or {}) for snap in q.stream()]
+    rows = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        items = _load_items(d, snap.id)
+        rows.append(_serialize(d, items))
     rows.sort(key=lambda x: (x.get("order") or 0, x.get("created_at") or ""))
     return {"results": rows}
 
@@ -98,9 +142,10 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
         "created_at": _now(),
         "order": order,
         "items": [],
+        "uses_subcol": False,
     }
     fs.collection(COL_COL).document(cid).set(doc)
-    return _serialize(doc)
+    return _serialize(doc, [])
 
 
 @collections_router.patch("/collections/{col_id}")
@@ -120,7 +165,7 @@ async def edit_collection(col_id: str, body: CollectionPatch, user: dict = Depen
     if updates:
         ref.set(updates, merge=True)
         doc.update(updates)
-    return _serialize(doc)
+    return _serialize(doc, _load_items(doc, col_id))
 
 
 @collections_router.delete("/collections/{col_id}")
@@ -129,8 +174,13 @@ async def delete_collection(col_id: str, user: dict = Depends(require_firebase_u
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
-    if (snap.to_dict() or {}).get("uid") != user["uid"]:
+    doc = snap.to_dict() or {}
+    if doc.get("uid") != user["uid"]:
         raise HTTPException(status_code=403, detail="forbidden")
+    # If it uses a sub-collection, delete every item doc first
+    if doc.get("uses_subcol"):
+        for snap_i in ref.collection(ITEMS_SUBCOL).limit(500).stream():
+            snap_i.reference.delete()
     ref.delete()
     return {"ok": True}
 
@@ -144,13 +194,25 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
     doc = snap.to_dict() or {}
     if doc.get("uid") != user["uid"]:
         raise HTTPException(status_code=403, detail="forbidden")
-    items = list(doc.get("items") or [])
+    items = _load_items(doc, col_id)
     if any(it.get("post_id") == body.post_id for it in items):
-        return _serialize(doc)  # idempotent
+        return _serialize(doc, items)  # idempotent
+
+    if doc.get("uses_subcol"):
+        next_order = len(items)
+        ref.collection(ITEMS_SUBCOL).document(body.post_id).set({
+            "post_id": body.post_id, "order": next_order, "added_at": _now(),
+        })
+        items.append({"post_id": body.post_id, "order": next_order})
+        return _serialize(doc, items)
+
     items.append({"post_id": body.post_id})
+    if len(items) > ARRAY_LIMIT:
+        _migrate_to_subcol(col_id, items)
+        doc["uses_subcol"] = True
+        return _serialize(doc, items)
     ref.set({"items": items}, merge=True)
-    doc["items"] = items
-    return _serialize(doc)
+    return _serialize(doc, items)
 
 
 @collections_router.delete("/collections/{col_id}/items/{post_id}")
@@ -162,10 +224,14 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
     doc = snap.to_dict() or {}
     if doc.get("uid") != user["uid"]:
         raise HTTPException(status_code=403, detail="forbidden")
+
+    if doc.get("uses_subcol"):
+        ref.collection(ITEMS_SUBCOL).document(post_id).delete()
+        return _serialize(doc, _load_items(doc, col_id))
+
     items = [it for it in (doc.get("items") or []) if it.get("post_id") != post_id]
     ref.set({"items": items}, merge=True)
-    doc["items"] = items
-    return _serialize(doc)
+    return _serialize(doc, items)
 
 
 @collections_router.post("/collections/{col_id}/reorder")
@@ -177,15 +243,27 @@ async def reorder_items(col_id: str, body: ReorderIn, user: dict = Depends(requi
     doc = snap.to_dict() or {}
     if doc.get("uid") != user["uid"]:
         raise HTTPException(status_code=403, detail="forbidden")
-    # Preserve only ids present in current items; append any missing at the end
-    current_ids = {it.get("post_id") for it in (doc.get("items") or [])}
-    ordered = [{"post_id": pid} for pid in body.post_ids if pid in current_ids]
-    # Append leftovers preserving stable order
-    leftovers = [it for it in (doc.get("items") or []) if it.get("post_id") not in {x["post_id"] for x in ordered}]
+
+    current = _load_items(doc, col_id)
+    current_ids = {it.get("post_id") for it in current}
+    ordered = [pid for pid in body.post_ids if pid in current_ids]
+    leftovers = [it.get("post_id") for it in current if it.get("post_id") not in set(ordered)]
     ordered.extend(leftovers)
-    ref.set({"items": ordered}, merge=True)
-    doc["items"] = ordered
-    return _serialize(doc)
+
+    if doc.get("uses_subcol"):
+        batch = fs.batch()
+        for idx, pid in enumerate(ordered):
+            batch.set(
+                ref.collection(ITEMS_SUBCOL).document(pid),
+                {"post_id": pid, "order": idx},
+                merge=True,
+            )
+        batch.commit()
+        return _serialize(doc, [{"post_id": pid, "order": i} for i, pid in enumerate(ordered)])
+
+    new_items = [{"post_id": pid} for pid in ordered]
+    ref.set({"items": new_items}, merge=True)
+    return _serialize(doc, new_items)
 
 
 @collections_router.get("/collections/{col_id}")
@@ -198,7 +276,7 @@ async def get_collection(col_id: str, limit: int = Query(60, ge=1, le=200)):
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
-    items = (doc.get("items") or [])[:limit]
+    items = _load_items(doc, col_id)[:limit]
 
     out_posts = []
     for it in items:
@@ -210,9 +288,20 @@ async def get_collection(col_id: str, limit: int = Query(60, ge=1, le=200)):
             continue
         out_posts.append(_serialize_post(ps.to_dict() or {}))
 
+    # Owner snapshot for the public page
+    owner = None
+    try:
+        from auth_firebase import USERS_COL, _serialize_user
+        u_snap = fs.collection(USERS_COL).document(doc.get("uid", "")).get()
+        if u_snap.exists:
+            owner = _serialize_user(doc.get("uid", ""), u_snap.to_dict())
+    except Exception:  # pragma: no cover
+        owner = None
+
     return {
-        "collection": _serialize(doc),
+        "collection": _serialize(doc, items),
         "posts": out_posts,
+        "owner": owner,
     }
 
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from firebase_admin import firestore
@@ -35,6 +36,7 @@ comments_router = APIRouter()
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=2, max_length=800)
+    parent_id: Optional[str] = Field(default=None, max_length=64)
 
 
 def _now() -> str:
@@ -61,9 +63,16 @@ async def create_comment(
         raise HTTPException(status_code=403, detail="profile_required")
 
     cid = uuid.uuid4().hex
+    # Validate parent comment if provided
+    parent_id = (body.parent_id or "").strip() or None
+    if parent_id:
+        parent_snap = fs.collection(COMMENT_COL).document(parent_id).get()
+        if not parent_snap.exists or (parent_snap.to_dict() or {}).get("post_id") != post_id:
+            raise HTTPException(status_code=400, detail="invalid_parent")
     doc = {
         "id": cid,
         "post_id": post_id,
+        "parent_id": parent_id,
         "author_uid": uid,
         "author_username": profile.get("username", ""),
         "author_name": profile.get("name", ""),
@@ -85,6 +94,19 @@ async def create_comment(
             create_comment_notification(author_uid, uid, post_doc, body.body)
         except Exception as e:
             logger.warning("comment notif skipped: %s", e)
+
+    # Also notify the parent comment's author when this is a reply, unless
+    # the parent's author is the same as the post owner (already notified).
+    if parent_id:
+        try:
+            p_snap = fs.collection(COMMENT_COL).document(parent_id).get()
+            if p_snap.exists:
+                p_uid = (p_snap.to_dict() or {}).get("author_uid")
+                if p_uid and p_uid != uid and p_uid != author_uid:
+                    from notifications import create_comment_notification
+                    create_comment_notification(p_uid, uid, post_doc, body.body)
+        except Exception as e:
+            logger.warning("reply notif skipped: %s", e)
 
     return doc
 

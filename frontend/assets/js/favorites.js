@@ -150,6 +150,24 @@ async function loadCollections() {
   } catch { colList.innerHTML = ""; }
 }
 
+function renderMiniCover(items) {
+  // Get up to 4 post objects
+  const posts = items.slice(0, 4).map((it) => allFavorites.find((f) => f.id === it.post_id)).filter(Boolean);
+  if (posts.length === 0) {
+    return `<div class="col-card__mini-cover col-card__mini-cover--empty"></div>`;
+  }
+  const cells = posts.map((p) => {
+    const initial = (p.author_name || p.author_username || "?").trim().slice(0,1).toUpperCase();
+    if (p.author_image) {
+      const src = p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image, {w:100,q:80});
+      return `<div class="col-card__mini-cell"><img src="${src}" alt="" onerror="this.remove()"/></div>`;
+    }
+    const area = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
+    return `<div class="col-card__mini-cell" style="background:linear-gradient(135deg, ${area}, #24252A)">${initial}</div>`;
+  }).join("");
+  return `<div class="col-card__mini-cover col-card__mini-cover--n${posts.length}">${cells}</div>`;
+}
+
 function renderCollections() {
   if (!collections.length) {
     colList.innerHTML = `<div class="collections__empty" data-testid="col-empty">Nenhuma coleção ainda. Crie uma para organizar seus favoritos.</div>`;
@@ -158,12 +176,14 @@ function renderCollections() {
   colList.innerHTML = collections.map((c) => `
     <details class="col-card" data-col-id="${c.id}" data-testid="col-card-${c.id}">
       <summary>
+        ${renderMiniCover(c.items || [])}
         <div class="col-card__title">
           <span>${esc(c.name)}</span>
-          <span class="col-card__count">${(c.items || []).length}</span>
+          <span class="col-card__count" data-testid="col-count-${c.id}">${(c.items || []).length} posts</span>
         </div>
         <div class="col-card__desc">${esc(c.description || "")}</div>
         <div class="col-card__actions">
+          <a class="col-card__public" href="collection.html?id=${encodeURIComponent(c.id)}" target="_blank" data-testid="col-public-${c.id}" title="Abrir página pública">↗</a>
           <button class="col-card__rename" data-testid="col-rename-${c.id}" title="Renomear">✎</button>
           <button class="col-card__delete" data-testid="col-delete-${c.id}" title="Apagar">×</button>
         </div>
@@ -191,6 +211,9 @@ function renderCollections() {
       if (!confirm(`Apagar coleção "${c?.name || ''}"?`)) return;
       deleteCollection(cid);
     });
+    det.querySelector(".col-card__public").addEventListener("click", (e) => {
+      e.stopPropagation(); // avoid toggling <details>
+    });
   });
 }
 
@@ -207,15 +230,12 @@ function renderCollectionItems(cid) {
       </div>`;
     return;
   }
-  const rows = items.map((it, idx) => {
+  const rows = items.map((it) => {
     const p = allFavorites.find((f) => f.id === it.post_id);
     if (!p) return `<div class="col-item col-item--missing" data-testid="col-item-missing-${it.post_id}">Post indisponível</div>`;
     return `
-      <div class="col-item" data-post-id="${p.id}" data-testid="col-item-${p.id}">
-        <div class="col-item__order">
-          <button class="col-item__up" data-idx="${idx}" data-testid="col-up-${p.id}" ${idx === 0 ? 'disabled' : ''}>▲</button>
-          <button class="col-item__down" data-idx="${idx}" data-testid="col-down-${p.id}" ${idx === items.length - 1 ? 'disabled' : ''}>▼</button>
-        </div>
+      <div class="col-item" draggable="true" data-post-id="${p.id}" data-testid="col-item-${p.id}">
+        <span class="col-item__drag" aria-hidden="true">⋮⋮</span>
         <a class="col-item__link" href="post.html?id=${encodeURIComponent(p.id)}">
           <strong>${esc(p.title)}</strong>
           <span>por ${esc(p.author_name || p.author_username)}</span>
@@ -225,24 +245,58 @@ function renderCollectionItems(cid) {
   }).join("");
   box.innerHTML = rows;
 
-  box.querySelectorAll(".col-item__up").forEach((b) => b.addEventListener("click", () => moveItem(cid, +b.dataset.idx, -1)));
-  box.querySelectorAll(".col-item__down").forEach((b) => b.addEventListener("click", () => moveItem(cid, +b.dataset.idx, +1)));
-  box.querySelectorAll(".col-item__remove").forEach((b) => b.addEventListener("click", () => removeItemFromCollection(cid, b.dataset.post)));
+  wireDragDrop(box, cid);
+  box.querySelectorAll(".col-item__remove").forEach((b) =>
+    b.addEventListener("click", () => removeItemFromCollection(cid, b.dataset.post))
+  );
 }
 
-async function moveItem(cid, idx, dir) {
+function wireDragDrop(container, cid) {
+  let dragEl = null;
+  container.querySelectorAll(".col-item[draggable='true']").forEach((el) => {
+    el.addEventListener("dragstart", (e) => {
+      dragEl = el;
+      el.classList.add("is-dragging");
+      e.dataTransfer.effectAllowed = "move";
+      // Firefox requires data to be set
+      try { e.dataTransfer.setData("text/plain", el.dataset.postId); } catch { void 0; }
+    });
+    el.addEventListener("dragend", () => {
+      el.classList.remove("is-dragging");
+      container.querySelectorAll(".is-drop-target").forEach((n) => n.classList.remove("is-drop-target"));
+      persistOrder(container, cid);
+    });
+    el.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const target = e.currentTarget;
+      if (!dragEl || dragEl === target) return;
+      target.classList.add("is-drop-target");
+      const rect = target.getBoundingClientRect();
+      const middle = rect.top + rect.height / 2;
+      if (e.clientY < middle) {
+        target.parentNode.insertBefore(dragEl, target);
+      } else {
+        target.parentNode.insertBefore(dragEl, target.nextSibling);
+      }
+    });
+    el.addEventListener("dragleave", (e) => {
+      e.currentTarget.classList.remove("is-drop-target");
+    });
+    el.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.currentTarget.classList.remove("is-drop-target");
+    });
+  });
+}
+
+async function persistOrder(container, cid) {
+  const order = Array.from(container.querySelectorAll(".col-item[data-post-id]")).map((el) => el.dataset.postId);
   const c = collections.find((x) => x.id === cid);
-  if (!c) return;
-  const items = [...(c.items || [])];
-  const j = idx + dir;
-  if (j < 0 || j >= items.length) return;
-  [items[idx], items[j]] = [items[j], items[idx]];
-  c.items = items;
-  renderCollectionItems(cid);
+  if (c) c.items = order.map((pid) => ({ post_id: pid }));
   try {
     await apiFetch(`/collections/${cid}/reorder`, {
-      method: "POST",
-      body: JSON.stringify({ post_ids: items.map((i) => i.post_id) }),
+      method: "POST", body: JSON.stringify({ post_ids: order }),
     });
   } catch { void 0; }
 }
