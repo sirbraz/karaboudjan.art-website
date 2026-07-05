@@ -28,7 +28,7 @@ async function loadFeed() {
     posts.forEach((p) => {
       const link = document.createElement("a");
       link.className = "curator-post-card";
-      link.href = `pages/post.html?id=${encodeURIComponent(p.id)}`;
+      link.href = `/pages/post.html?id=${encodeURIComponent(p.id)}`;
       link.dataset.testid = `home-post-${p.id}`;
       const cover = p.cover_image || p.book_cover || p.author_image;
       if (cover) {

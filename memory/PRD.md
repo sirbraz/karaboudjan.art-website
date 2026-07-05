@@ -297,6 +297,17 @@ FRONTEND_URL=https://karaboudjan.art
 - **Testes iteração 13**: 8/8 backend (`test_iter13_denormalised.py`) + 100% frontend.
 
 
+### Fase K (Iteração 14) — UI polish + pagination + editor picker (2026-02-05)
+- **Library rebuild** (`pages/library.html` + `assets/js/library.js`): header agora usa `style.css` (idêntico ao Home). Removido `library.css` standalone. In-memory pagination (12 livros/página, ← → sem reload).
+- **Rename global**: "Library" → "Estante" e "About" → "Sobre" em todos os HTMLs via sed. Zero menções antigas.
+- **Home feed** (`assets/js/index.js`): substituído grid de livros pelo grid de posts dos curadores (`/api/posts?limit=9`). Card `.curator-post-card` com cover como bg, pill de área (Livros/Filmes/Séries), título truncado em 60 chars com `…`, nome do autor.
+- **Bandwidth badge** (`stats-badge.js` + `cover-fallback.css`): clicável, colapsa para ícone 📊 com `.is-collapsed`; estado persiste em `sessionStorage`.
+- **Follow button na coleção**: label "Seguir coleção" (era "Seguir esta coleção"), SVG 14px, gap/padding rebalanceados.
+- **Admin pagination** (`admin.html` + `admin.js`): 10 usuários/página com ← → sem reload; busca mantida. Backend `/admin/users` limit cap 100 → 500.
+- **Editor picker** (`office.js`): campo raw "ID do livro" substituído por autocomplete searchável — busca `books` no Firestore por prefix, seleção salva id no hidden input + chip com botão × para limpar. Zero necessidade de o curador conhecer IDs.
+- **Testes iteração 14**: 3/3 backend + 100% frontend (`test_iter14_smoke.py`).
+
+
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
 - `backend/.env` — `IMG_CACHE_DIR`, `IMG_RATE_LIMIT`, `IMG_RATE_WINDOW`.
 - `frontend/assets/js/proxied.js` — helper.
