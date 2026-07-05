@@ -390,8 +390,8 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
         items.append({"post_id": body.post_id, "order": next_order})
         try:
             _write_score(col_id, _compute_score(doc, col_id))
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("score refresh failed on add_item: %s", e)
         return _serialize(doc, items)
 
     items.append({"post_id": body.post_id})
@@ -400,15 +400,15 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
         doc["uses_subcol"] = True
         try:
             _write_score(col_id, _compute_score(doc, col_id))
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("score refresh failed post-migrate: %s", e)
         return _serialize(doc, items)
     ref.set({"items": items}, merge=True)
     doc["items"] = items
     try:
         _write_score(col_id, _compute_score(doc, col_id))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("score refresh failed on add_item: %s", e)
     return _serialize(doc, items)
 
 
@@ -426,8 +426,8 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
         ref.collection(ITEMS_SUBCOL).document(post_id).delete()
         try:
             _write_score(col_id, _compute_score(doc, col_id))
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("score refresh failed on remove_item: %s", e)
         return _serialize(doc, _load_items(doc, col_id))
 
     items = [it for it in (doc.get("items") or []) if it.get("post_id") != post_id]
@@ -435,8 +435,8 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
     doc["items"] = items
     try:
         _write_score(col_id, _compute_score(doc, col_id))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("score refresh failed on remove_item: %s", e)
     return _serialize(doc, items)
 
 

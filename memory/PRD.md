@@ -240,6 +240,16 @@ FRONTEND_URL=https://karaboudjan.art
 - **Popular endpoint** (`GET /api/collections/popular`): agrega `favorite_count` dos posts (cap 30) de cada coleção; preview_posts com 4 primeiros items; retorna também `owner` snapshot para render sem N+1 no cliente.
 - **Testes iteração 8**: 6/6 backend (`test_iteration8_flows.py`) + 100% frontend (Playwright).
 
+### Fase F (Iteração 9) — Materialised score, "Novas essa semana", refactor JS Home (2026-02-05)
+- **`favorite_score` materializado** (`favorite_collections.py`): novos campos `favorite_score` + `score_updated_at` no doc. Helpers `_compute_score()` (soma `favorite_count` dos primeiros 30 items), `_write_score()` e `_refresh_score_if_stale()` (TTL 15 min). Recomputado em `add_item`/`remove_item` (com `logger.warning` em falha).
+- **`/api/collections/popular` v2**: em vez de N+1 por request, ordena pelo `favorite_score` persistido; refresh lazy quando `score_updated_at` está stale (>15 min). Endpoint continua público.
+- **`/api/collections/recent`** (novo, público): últimas coleções não-vazias por `created_at DESC` (limit 12).
+- **Home — "Novas essa semana"** (`#recent-collections`): novo carrossel horizontal com scroll-snap, ao lado do "Explorar coleções". Mesmo card design; testids `recent-col-<id>`.
+- **Refactor `index.js`**: quebrado em `home-search.js` (Firebase + busca de livros/usuários, expõe `window.searchBooks`), `network-feed.js` (feed personalizado), `explore-collections.js` (popular + recent), `home-common.js` (helpers). `index.js` agora só orquestra.
+- **Backfill**: `python3 -m scripts.backfill_collection_scores` popula `favorite_score` em todas as coleções existentes. Idempotente, seguro pra re-run.
+- **Testes iteração 9**: 5/5 backend (`test_iteration9_flows.py`) + 100% frontend, sem regressão da iteração 8.
+
+
 
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
