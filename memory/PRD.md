@@ -221,6 +221,15 @@ FRONTEND_URL=https://karaboudjan.art
 
 - **Upload de foto de perfil** (`backend/user_uploads.py`, `settings.js`): `POST /api/users/me/photo` (multipart) processa via Pillow (EXIF rotate, downscale 512x512, JPEG q85), salva em `USER_UPLOADS_DIR=/app/backend/.user_uploads/`, atualiza `Users/{uid}.image = /api/users/photo/{uid}.jpg?v=<ts>`. `DELETE /api/users/me/photo` remove. `GET /api/users/photo/{filename}` serve com `Cache-Control: 86400`. Client-side downscale via Canvas antes do upload para economizar banda.
 - **Bug fix admin curator 500** (`auth_firebase.py`): `admin_set_curator` usa `allowed_areas = {books, films, series}` local, sem referência a variável indefinida.
+
+### Fase D (batch 8) — Subcol migration, página pública de coleção, drag&drop, comment threading, capas 2×2 (2026-02-08)
+- **Subcollection migration** (`favorite_collections.py`): quando uma coleção ultrapassa 200 items no array, `_migrate_to_subcol()` move tudo para a sub-coleção `items` do doc e limpa o array. `_load_items()` abstrai a leitura em ambos modos. Todas as operações (add/remove/reorder) suportam ambos.
+- **Página pública** `/pages/collection.html?id=` (backend `GET /api/collections/{id}` já retorna owner snapshot): link compartilhável, capa 2×2 gerada automaticamente, share button que copia URL, grid de posts.
+- **Capa 2×2 automática** também no card de cada coleção em `/pages/favorites.html` (mini-cover 64×64) — usa a imagem do autor de cada um dos primeiros 4 posts, com fallback para gradient tinted por área com a inicial do autor.
+- **Drag-and-drop real** (`favorites.js` `wireDragDrop/persistOrder`): HTML5 nativo com handle '⋮⋮', outline visual durante drag, persiste automaticamente via `POST /api/collections/{id}/reorder` no dragend. Removidos os botões ▲▼.
+- **Threading em comentários** (`backend/comments.py` + `frontend/post.js`): `parent_id` no schema com validação (parent existe + é do mesmo post). Autor do comentário pai também recebe notif quando alguém responde. UI: botão "Responder" abaixo de cada comentário, form inline com Cancelar/Responder. Depth limite de 2 no client (server sem limite).
+- **Bug de contraste**: `.collection-view` usava `<header>` interno que colidia com o `header` global (bg preto). Trocado para `<div class="collection-view__head">`.
+
 - **QA test accounts** semeadas: `qa.alice@example.com` (admin) e `qa.bob@example.com` (curator) com senha `Test1234!` e email_verified=true.
 - **Testes automatizados** (`backend/tests/test_p0_flows.py`): 9/9 pytest passaram. Frontend testado via Playwright — 100%.
 
