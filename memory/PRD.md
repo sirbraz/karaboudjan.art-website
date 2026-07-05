@@ -278,6 +278,15 @@ FRONTEND_URL=https://karaboudjan.art
 
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
+
+### Fase I (Iteração 12) — Curadores em destaque, cursor pagination, empty state (2026-02-05)
+- **Curadores em destaque** (`/pages/curators.html` + `backend/curators.py`): novo endpoint público `GET /api/curators/featured?limit=N&area=books|films|series` cacheado em `system/curators_cache` (30 min TTL). Score = `sum(favorite_score)` + `5*recent_posts_30d` (posts nos últimos 30 dias pesam mais). Cada card mostra avatar, nome, `curator_areas` como pills, contagem de publicações recentes, favoritos totais e mosaico 2×2 da coleção top do curador.
+- **Filtro por área** na página `/pages/curators.html` — chips reutilizam a estética de `explore-filters` e filtram sobre `curator.curator_areas`.
+- **Link "Curadores" na navegação global**: adicionado em todas as páginas via sed (`nav__links`).
+- **Empty-state em "Coleções que sigo"**: quando o dono do perfil ainda não segue nada, exibe copy `Você ainda não segue nenhuma coleção` + CTAs para `/pages/curators.html` e `/`. Estilos em `.profile-followed-empty`.
+- **Cursor pagination em `/collections/{id}/followers`**: aceita `?before=<iso_timestamp>` e retorna `next_cursor` no payload — suporta follower counts arbitrariamente grandes sem exigir composite index.
+- **Testes iteração 12**: 7/7 backend (`test_iter12_curators.py`) + 100% frontend.
+
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
 - `backend/.env` — `IMG_CACHE_DIR`, `IMG_RATE_LIMIT`, `IMG_RATE_WINDOW`.
 - `frontend/assets/js/proxied.js` — helper.
