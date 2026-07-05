@@ -1650,3 +1650,68 @@ img.exp-col-card__avatar { object-fit: cover; }
     .recent-collections { padding: 0 16px; }
     .recent-collections__rail .exp-col-card { flex-basis: 230px; }
 }
+
+
+/* =========================================================================
+   Follow collection button — used on /pages/collection.html
+   ========================================================================= */
+.col-follow-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: #0088A9;
+    color: #fff;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.col-follow-btn:hover:not(:disabled) { background: #006a86; }
+.col-follow-btn:disabled { opacity: 0.6; cursor: wait; }
+.col-follow-btn.is-following {
+    background: #fff;
+    color: #0088A9;
+    border-color: #0088A9;
+}
+.col-follow-btn.is-following:hover { background: #FEE2E2; color: #991B1B; border-color: #991B1B; }
+.col-follow-btn__count {
+    background: rgba(255,255,255,0.22);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.col-follow-btn.is-following .col-follow-btn__count {
+    background: rgba(0,136,169,0.12);
+}
+
+/* =========================================================================
+   Area filter chips on the "Explorar coleções" home section
+   ========================================================================= */
+.explore-filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 4px 0 14px;
+}
+.explore-filter {
+    padding: 6px 14px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.82rem;
+    color: #4b5563;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.explore-filter:hover { border-color: #0088A9; color: #0088A9; }
+.explore-filter[aria-pressed="true"] {
+    background: #0088A9;
+    color: #fff;
+    border-color: #0088A9;
+}

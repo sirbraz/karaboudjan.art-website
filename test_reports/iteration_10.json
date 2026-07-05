@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 10 validated end-to-end. Backend 12/12 pytest tests pass — follow POST/DELETE + idempotency + status (anon+authed+self), own_collection 400, follower_count increments correctly, collection_new_item fanout (actor skipped), popular cache warm-up (cached:false→cached:true), area=books/films dominant_area filter, reorder rate-limit (429 within 31 calls), refresh_stale_scores cron exits 0 and invalidates cache. Frontend: anon sees 'Seguir esta coleção' + redirect to login?next=…, Bob toggles Seguir/Seguindo (aria-pressed flips), owner Alice sees NO follow button, explore chips render + aria-pressed toggles correctly, Films chip shows empty-state (data-testid='explore-empty'), collection_new_item notification renders 'Alice QA adicionou <post> em <col>' linking to /pages/collection.html?id=…, notification bell + unread badge work, favorites page loads clean.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notification dropdown", "issues": ["One older collection_new_item notif renders with empty post title ('Alice QA adicionou em Livros pra ler no verão') — likely legacy notification created before post_title was captured. Only cosmetic; new notifs include the title."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration10_flows.py",
+    "/app/test_reports/pytest/iter10_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "favorite_collections.py POPULAR_CACHE_DOC = 'system/popular_cache' uses fs.document() with a slash path — fine but relies on 'system' collection existing implicitly. Consider explicit fs.collection('system').document('popular_cache') for readability.",
+    "_rate_limit_reorder uses a module-level dict without any locking or size cap — safe for single-worker uvicorn but could grow unbounded over time. A simple prune on old buckets or an LRU would be more defensive.",
+    "_fanout_new_item_notification silently swallows all exceptions with logger.warning — good; but if `col_id` filter query fails (missing index), fan-out silently disappears. Consider an explicit test/monitor.",
+    "popular_collections endpoint rebuilds the cache with limit=50 (unfiltered) even when caller requested area=books — first cold request pays this cost. Consider async warmer or lower default cap.",
+    "collection.js wireFollowButton: no aria-live region for the follower_count updates — screen-reader users won't hear the count change on click."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration10_flows.py", "/app/test_reports/iteration_10.json"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Backend fixtures create ephemeral Alice collection + Bob post, auto-cleaned. Test also toggles Bob's follow on Alice's persistent collection 092ba98c7f0b4c3fa34a721ab1ac848f — final state after run: NOT following (unfollow was the last op).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob currently has NO owned collections (favorites.html shows 'Nenhuma coleção ainda') — reorder regression can only be visually confirmed with Alice. All 12 backend tests are in /app/backend/tests/test_iteration10_flows.py and complete in ~20s. Popular cache TTL=30min so if tests are re-run within that window the cache-invalidation test relies on the cron script call at the start of test_popular_cache_second_call_cached — ensure PYTHONPATH/cwd remains /app/backend when re-running.",
+  "rca of the issue": "N/A — no bugs found."
+}

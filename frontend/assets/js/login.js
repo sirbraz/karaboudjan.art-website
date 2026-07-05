@@ -15,12 +15,18 @@ import {
 
 mountAuthNav();
 
-// If already signed in, bounce to home
+function nextUrl() {
+  const p = new URLSearchParams(window.location.search);
+  const n = p.get("next");
+  if (n && n.startsWith("/") && !n.startsWith("//")) return n;
+  return "/";
+}
+
+// If already signed in, bounce to home (or `next` if provided)
 onAuthReady((u) => {
   if (u) {
-    // stay on page briefly so nav updates, but redirect if verified
     if (u.emailVerified && window.location.pathname.endsWith("login.html")) {
-      window.location.replace("/");
+      window.location.replace(nextUrl());
     }
   }
 });
@@ -62,10 +68,10 @@ form.addEventListener("submit", async (e) => {
       info.textContent = "Seu email ainda não foi verificado. Reenviamos o link — cheque sua caixa de entrada. Você já pode navegar, mas algumas ações exigem verificação.";
       submit.disabled = false;
       submit.textContent = "Entrar";
-      setTimeout(() => { window.location.replace("/"); }, 2500);
+      setTimeout(() => { window.location.replace(nextUrl()); }, 2500);
       return;
     }
-    window.location.replace("/");
+    window.location.replace(nextUrl());
   } catch (e) {
     err.textContent = friendlyError(e.code);
     submit.disabled = false;

@@ -23,7 +23,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
@@ -35,11 +35,25 @@ POSTS_COL = "curator_posts"
 ITEMS_SUBCOL = "items"           # sub-collection used once we outgrow the array
 ARRAY_LIMIT  = 200               # migrate to sub-collection above this
 
+COL_FOLLOWS_COL = "collection_follows"  # docs keyed as "{col_id}_{uid}"
+POPULAR_CACHE_DOC = "system/popular_cache"
+POPULAR_CACHE_TTL = 30 * 60             # 30 min
+
 collections_router = APIRouter()
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_iso(value: str) -> Optional[datetime]:
+    """Parse ISO-8601 timestamp; return None on failure. Handles trailing Z."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except Exception:
+        return None
 
 
 def _load_items(col_doc: dict, col_id: str) -> List[dict]:
@@ -96,10 +110,27 @@ def _migrate_to_subcol(col_id: str, current_items: List[dict]) -> None:
 SCORE_TTL_SECONDS = 15 * 60          # 15 min lazy refresh
 SCORE_ITEM_CAP    = 30               # look at first N items only
 
-def _compute_score(col_doc: dict, col_id: str) -> int:
-    """Sum favorite_count of the first SCORE_ITEM_CAP items."""
+# In-memory rate-limit for /collections/reorder — 30 reorders / minute / uid.
+# Matches the light-weight approach used in posts.py for share.
+_REORDER_COOLDOWN_SEC = 60
+_REORDER_MAX_PER_WINDOW = 30
+_reorder_hits: dict[str, list[float]] = {}
+
+def _rate_limit_reorder(uid: str) -> None:
+    import time
+    now = time.time()
+    bucket = [t for t in _reorder_hits.get(uid, []) if now - t < _REORDER_COOLDOWN_SEC]
+    if len(bucket) >= _REORDER_MAX_PER_WINDOW:
+        raise HTTPException(status_code=429, detail="rate_limited")
+    bucket.append(now)
+    _reorder_hits[uid] = bucket
+
+def _compute_score(col_doc: dict, col_id: str) -> tuple[int, Optional[str]]:
+    """Sum favorite_count of the first SCORE_ITEM_CAP items and derive the
+    dominant area (books/films/series). Returns (score, dominant_area)."""
     items = _load_items(col_doc, col_id)[:SCORE_ITEM_CAP]
     total = 0
+    area_counts: dict[str, int] = {}
     for it in items:
         pid = it.get("post_id")
         if not pid:
@@ -107,32 +138,53 @@ def _compute_score(col_doc: dict, col_id: str) -> int:
         ps = fs.collection(POSTS_COL).document(pid).get()
         if not ps.exists:
             continue
-        total += int((ps.to_dict() or {}).get("favorite_count") or 0)
-    return total
+        pd = ps.to_dict() or {}
+        total += int(pd.get("favorite_count") or 0)
+        area = pd.get("area")
+        if area:
+            area_counts[area] = area_counts.get(area, 0) + 1
+    dominant = None
+    if area_counts:
+        dominant = max(area_counts.items(), key=lambda kv: kv[1])[0]
+    return total, dominant
 
 
-def _write_score(col_id: str, score: int) -> None:
-    fs.collection(COL_COL).document(col_id).set(
-        {"favorite_score": int(score), "score_updated_at": _now()}, merge=True
-    )
+def _write_score(col_id: str, score: int, dominant_area: Optional[str]) -> None:
+    payload = {"favorite_score": int(score), "score_updated_at": _now()}
+    if dominant_area:
+        payload["dominant_area"] = dominant_area
+    fs.collection(COL_COL).document(col_id).set(payload, merge=True)
 
 
 def _refresh_score_if_stale(col_doc: dict, col_id: str) -> int:
     """Return current score. If missing or older than SCORE_TTL_SECONDS,
     recompute + persist."""
-    updated_at = col_doc.get("score_updated_at")
-    stale = True
-    if updated_at:
-        try:
-            dt = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
-            stale = (datetime.now(timezone.utc) - dt).total_seconds() > SCORE_TTL_SECONDS
-        except Exception:
-            stale = True
+    dt = _parse_iso(col_doc.get("score_updated_at") or "")
+    stale = dt is None or (datetime.now(timezone.utc) - dt).total_seconds() > SCORE_TTL_SECONDS
     if not stale and "favorite_score" in col_doc:
         return int(col_doc.get("favorite_score") or 0)
-    score = _compute_score(col_doc, col_id)
-    _write_score(col_id, score)
+    score, dominant = _compute_score(col_doc, col_id)
+    _write_score(col_id, score, dominant)
+    col_doc["favorite_score"] = score
+    if dominant:
+        col_doc["dominant_area"] = dominant
     return score
+
+
+def _refresh_score(col_id: str) -> None:
+    """Fire-and-forget score refresh used by add_item/remove_item."""
+    doc_ref = fs.collection(COL_COL).document(col_id)
+    snap = doc_ref.get()
+    if not snap.exists:
+        return
+    doc = snap.to_dict() or {}
+    score, dominant = _compute_score(doc, col_id)
+    _write_score(col_id, score, dominant)
+    # Also invalidate the popular cache so writes are reflected quickly
+    try:
+        fs.document(POPULAR_CACHE_DOC).set({"invalidated_at": _now()}, merge=True)
+    except Exception:
+        pass
 
 
 
@@ -172,7 +224,43 @@ def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
         "items": items,
         "item_count": len(items),
         "uses_subcol": bool(doc.get("uses_subcol")),
+        "follower_count": int(doc.get("follower_count") or 0),
+        "dominant_area": doc.get("dominant_area"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Collection follows — readers can follow a collection to be notified when
+# the curator adds a new item. Doc id is `{col_id}_{follower_uid}` for
+# idempotent set/delete.
+# ---------------------------------------------------------------------------
+def _follow_doc_id(col_id: str, uid: str) -> str:
+    return f"{col_id}_{uid}"
+
+
+def _fanout_new_item_notification(col_id: str, col_doc: dict, post_id: str, actor_uid: str) -> None:
+    """Notify every follower (except the actor and the owner) about a new item."""
+    try:
+        owner_uid = col_doc.get("uid")
+        q = fs.collection(COL_FOLLOWS_COL).where(
+            filter=firestore.FieldFilter("col_id", "==", col_id)
+        ).limit(2000)
+        follower_uids = [(snap.to_dict() or {}).get("follower_uid") for snap in q.stream()]
+        follower_uids = [u for u in follower_uids if u and u != actor_uid and u != owner_uid]
+        if not follower_uids:
+            return
+        from notifications import create_collection_item_notifications
+        # Fetch post title for a friendlier body
+        ps = fs.collection(POSTS_COL).document(post_id).get()
+        post_doc = ps.to_dict() if ps.exists else {"id": post_id, "title": ""}
+        create_collection_item_notifications(
+            follower_uids,
+            actor_uid=actor_uid,
+            collection_doc=col_doc,
+            post_doc=post_doc or {},
+        )
+    except Exception as e:
+        logger.warning("collection follow fanout failed: %s", e)
 
 
 @collections_router.get("/collections/me")
@@ -217,6 +305,7 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
 async def reorder_collections(body: ReorderCollectionsIn, user: dict = Depends(require_firebase_user)):
     """Rearrange the caller's collections. Any ids not in body.col_ids are
     appended to the end preserving their existing order."""
+    _rate_limit_reorder(user["uid"])
     q = fs.collection(COL_COL).where(
         filter=firestore.FieldFilter("uid", "==", user["uid"])
     ).limit(100)
@@ -233,24 +322,22 @@ async def reorder_collections(body: ReorderCollectionsIn, user: dict = Depends(r
     return {"ok": True, "count": len(ordered_ids)}
 
 
-@collections_router.get("/collections/popular")
-async def popular_collections(limit: int = Query(20, ge=1, le=50)):
-    """Public — top collections by materialised `favorite_score`.
-    Uses the persisted score field, refreshing stale entries lazily.
-    Skips empty collections."""
-    from posts import _serialize_post  # avoid cycles
+def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
+    """Compute (not cached) the top-N popular collections. Used by the
+    cached endpoint below."""
+    from posts import _serialize_post
     from auth_firebase import USERS_COL, _serialize_user
 
-    # Read every collection doc (cap 500 for safety). Cheap: single scan.
     all_cols = list(fs.collection(COL_COL).limit(500).stream())
     scored: List[dict] = []
     for snap in all_cols:
         d = snap.to_dict() or {}
-        # Cheap emptiness check without _load_items sub-collection round-trip
         if not d.get("uses_subcol") and not (d.get("items") or []):
             continue
         score = _refresh_score_if_stale(d, snap.id)
         if score <= 0 and not d.get("items") and not d.get("uses_subcol"):
+            continue
+        if area and d.get("dominant_area") != area:
             continue
         scored.append({"_doc": d, "_id": snap.id, "score": score})
 
@@ -284,7 +371,41 @@ async def popular_collections(limit: int = Query(20, ge=1, le=50)):
             "owner": owner,
             "score": entry["score"],
         })
-    return {"results": results}
+    return results
+
+
+@collections_router.get("/collections/popular")
+async def popular_collections(
+    limit: int = Query(20, ge=1, le=50),
+    area: Optional[str] = Query(None, pattern="^(books|films|series)$"),
+):
+    """Public — top collections by materialised `favorite_score`.
+    Reads `system/popular_cache` when fresh (TTL 30 min).
+    `area` filters by dominant_area on the cached list, so cache miss is
+    only paid for the unfiltered call.
+    """
+    cache_ref = fs.document(POPULAR_CACHE_DOC)
+    cache_snap = cache_ref.get()
+    cache = cache_snap.to_dict() if cache_snap.exists else None
+    if cache:
+        dt = _parse_iso(cache.get("updated_at") or "")
+        inv_dt = _parse_iso(cache.get("invalidated_at") or "")
+        fresh = dt is not None and (datetime.now(timezone.utc) - dt).total_seconds() < POPULAR_CACHE_TTL
+        # If a write happened after the last cache build, treat cache as stale.
+        if fresh and inv_dt and dt and inv_dt > dt:
+            fresh = False
+        if fresh and isinstance(cache.get("results"), list):
+            results = cache["results"]
+            if area:
+                results = [r for r in results if (r.get("collection") or {}).get("dominant_area") == area]
+            return {"results": results[:limit], "cached": True}
+
+    results = _build_popular_results(limit=50, area=None)  # always cache the wide, unfiltered list
+    cache_ref.set({"results": results, "updated_at": _now(), "invalidated_at": None}, merge=False)
+    if area:
+        filtered = [r for r in results if (r.get("collection") or {}).get("dominant_area") == area]
+        return {"results": filtered[:limit], "cached": False}
+    return {"results": results[:limit], "cached": False}
 
 
 @collections_router.get("/collections/recent")
@@ -389,9 +510,10 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
         })
         items.append({"post_id": body.post_id, "order": next_order})
         try:
-            _write_score(col_id, _compute_score(doc, col_id))
+            _refresh_score(col_id)
         except Exception as e:
             logger.warning("score refresh failed on add_item: %s", e)
+        _fanout_new_item_notification(col_id, doc, body.post_id, user["uid"])
         return _serialize(doc, items)
 
     items.append({"post_id": body.post_id})
@@ -399,16 +521,18 @@ async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_fireb
         _migrate_to_subcol(col_id, items)
         doc["uses_subcol"] = True
         try:
-            _write_score(col_id, _compute_score(doc, col_id))
+            _refresh_score(col_id)
         except Exception as e:
             logger.warning("score refresh failed post-migrate: %s", e)
+        _fanout_new_item_notification(col_id, doc, body.post_id, user["uid"])
         return _serialize(doc, items)
     ref.set({"items": items}, merge=True)
     doc["items"] = items
     try:
-        _write_score(col_id, _compute_score(doc, col_id))
+        _refresh_score(col_id)
     except Exception as e:
         logger.warning("score refresh failed on add_item: %s", e)
+    _fanout_new_item_notification(col_id, doc, body.post_id, user["uid"])
     return _serialize(doc, items)
 
 
@@ -425,7 +549,7 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
     if doc.get("uses_subcol"):
         ref.collection(ITEMS_SUBCOL).document(post_id).delete()
         try:
-            _write_score(col_id, _compute_score(doc, col_id))
+            _refresh_score(col_id)
         except Exception as e:
             logger.warning("score refresh failed on remove_item: %s", e)
         return _serialize(doc, _load_items(doc, col_id))
@@ -434,7 +558,7 @@ async def remove_item(col_id: str, post_id: str, user: dict = Depends(require_fi
     ref.set({"items": items}, merge=True)
     doc["items"] = items
     try:
-        _write_score(col_id, _compute_score(doc, col_id))
+        _refresh_score(col_id)
     except Exception as e:
         logger.warning("score refresh failed on remove_item: %s", e)
     return _serialize(doc, items)
@@ -509,6 +633,91 @@ async def get_collection(col_id: str, limit: int = Query(60, ge=1, le=200)):
         "posts": out_posts,
         "owner": owner,
     }
+
+
+# ---------------------------------------------------------------------------
+# Follow endpoints — readers subscribe to a collection to receive alerts
+# when the curator appends new items.
+# ---------------------------------------------------------------------------
+@collections_router.post("/collections/{col_id}/follow")
+async def follow_collection(col_id: str, user: dict = Depends(require_firebase_user)):
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    if doc.get("uid") == user["uid"]:
+        raise HTTPException(status_code=400, detail="own_collection")
+
+    follow_id = _follow_doc_id(col_id, user["uid"])
+    f_ref = fs.collection(COL_FOLLOWS_COL).document(follow_id)
+    if f_ref.get().exists:
+        # Already following — return current count
+        return {"following": True, "follower_count": int(doc.get("follower_count") or 0)}
+
+    f_ref.set({
+        "id": follow_id,
+        "col_id": col_id,
+        "follower_uid": user["uid"],
+        "owner_uid": doc.get("uid"),
+        "created_at": _now(),
+    })
+    ref.set({"follower_count": firestore.Increment(1)}, merge=True)
+    return {"following": True, "follower_count": int(doc.get("follower_count") or 0) + 1}
+
+
+@collections_router.delete("/collections/{col_id}/follow")
+async def unfollow_collection(col_id: str, user: dict = Depends(require_firebase_user)):
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+
+    follow_id = _follow_doc_id(col_id, user["uid"])
+    f_ref = fs.collection(COL_FOLLOWS_COL).document(follow_id)
+    if not f_ref.get().exists:
+        return {"following": False, "follower_count": int(doc.get("follower_count") or 0)}
+    f_ref.delete()
+    new_count = max(0, int(doc.get("follower_count") or 0) - 1)
+    ref.set({"follower_count": new_count}, merge=True)
+    return {"following": False, "follower_count": new_count}
+
+
+@collections_router.get("/collections/{col_id}/follow/status")
+async def collection_follow_status(col_id: str, request: Request):
+    """Public — anon callers get `{following: false}`. Authenticated callers
+    get `{following, self, follower_count}`. Kept lightweight to avoid an
+    Auth requirement so the badge can render for logged-out visitors too."""
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    count = int(doc.get("follower_count") or 0)
+
+    # Try to extract Bearer token; ignore errors for anon.
+    uid = None
+    self_owner = False
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        try:
+            from firebase_admin import auth as fb_auth
+            token = auth_header.split(" ", 1)[1].strip()
+            decoded = fb_auth.verify_id_token(token, clock_skew_seconds=10)
+            uid = decoded.get("uid")
+        except Exception:
+            uid = None
+
+    if uid and uid == doc.get("uid"):
+        self_owner = True
+
+    following = False
+    if uid and not self_owner:
+        f_ref = fs.collection(COL_FOLLOWS_COL).document(_follow_doc_id(col_id, uid))
+        following = f_ref.get().exists
+
+    return {"following": following, "self": self_owner, "follower_count": count}
 
 
 __all__ = ["collections_router"]

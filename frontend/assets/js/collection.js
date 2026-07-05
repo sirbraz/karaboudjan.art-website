@@ -2,7 +2,7 @@
  * collection.js — Public collection page. Renders a 2×2 cover from the
  * first four post authors + a network-feed grid of every post.
  */
-import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, apiFetch, auth, onAuthReady, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
@@ -122,7 +122,69 @@ async function render() {
       btn.classList.add("is-copied");
       setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
     });
+
+    // Follow-collection button (auth-aware)
+    wireFollowButton(id);
   } catch { showNotFound(); }
+}
+
+async function wireFollowButton(colId) {
+  // Wait for Firebase auth to resolve the persisted session so we don't
+  // flash "anon" UI to logged-in users.
+  await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+
+  const btn = document.getElementById("col-follow-btn");
+  const label = btn.querySelector("[data-follow-label]");
+  const countEl = btn.querySelector("[data-testid='collection-follower-count']");
+  try {
+    const r = await apiFetch(`/collections/${encodeURIComponent(colId)}/follow/status`);
+    if (!r.ok) throw new Error("status fetch failed");
+    const st = await r.json();
+    if (st.follower_count > 0) {
+      countEl.textContent = st.follower_count;
+      countEl.hidden = false;
+    }
+    // Owners see nothing (they can already manage the collection).
+    if (st.self) return;
+    btn.hidden = false;
+
+    // Anon users: keep the button but redirect to login on click.
+    if (!auth.currentUser) {
+      label.textContent = "Seguir esta coleção";
+      btn.addEventListener("click", () => {
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `login.html?next=${next}`;
+      });
+      return;
+    }
+
+    setFollowState(btn, label, !!st.following);
+    btn.addEventListener("click", async () => {
+      const following = btn.getAttribute("aria-pressed") === "true";
+      btn.disabled = true;
+      setFollowState(btn, label, !following);
+      try {
+        const method = following ? "DELETE" : "POST";
+        const resp = await apiFetch(`/collections/${encodeURIComponent(colId)}/follow`, { method });
+        if (!resp.ok) throw new Error(await resp.text());
+        const data = await resp.json();
+        countEl.textContent = data.follower_count || 0;
+        countEl.hidden = !data.follower_count;
+      } catch {
+        setFollowState(btn, label, following);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  } catch (e) {
+    console.warn("follow status failed", e);
+  }
+}
+
+function setFollowState(btn, label, following) {
+  btn.classList.toggle("is-following", following);
+  btn.setAttribute("aria-pressed", following ? "true" : "false");
+  label.textContent = following ? "Seguindo" : "Seguir esta coleção";
 }
 
 function showNotFound() {

@@ -56,20 +56,42 @@ function cardHTML(entry, testidPrefix) {
     </a>`;
 }
 
-export async function loadExploreCollections() {
+export async function loadExploreCollections(area = "") {
   const section = document.getElementById("explore-collections");
   const grid = document.getElementById("explore-collections-grid");
   if (!section || !grid) return;
   try {
-    const r = await fetch(`${API}/collections/popular?limit=12`);
-    if (!r.ok) return;
+    const url = area ? `${API}/collections/popular?limit=12&area=${area}` : `${API}/collections/popular?limit=12`;
+    const r = await fetch(url);
+    if (!r.ok) {
+      console.warn("popular collections HTTP", r.status);
+      return;
+    }
     const { results } = await r.json();
-    if (!Array.isArray(results) || results.length === 0) return;
+    if (!Array.isArray(results)) return;
+    // Show the section on first load even if the current filter is empty,
+    // so users can switch back to "Todas" without the whole section disappearing.
     section.hidden = false;
+    if (results.length === 0) {
+      grid.innerHTML = `<p class="explore-empty" data-testid="explore-empty">Nenhuma coleção nesta área ainda. Volte em breve.</p>`;
+      return;
+    }
     grid.innerHTML = results.map((e) => cardHTML(e, "explore-col")).join("");
   } catch (e) {
     console.warn("explore collections failed", e);
   }
+}
+
+// Wire up filter chips exactly once
+export function wireExploreFilters() {
+  const chips = document.querySelectorAll("#explore-filters .explore-filter");
+  if (!chips.length) return;
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      chips.forEach((c) => c.setAttribute("aria-pressed", c === chip ? "true" : "false"));
+      loadExploreCollections(chip.dataset.area || "");
+    });
+  });
 }
 
 export async function loadRecentCollections() {

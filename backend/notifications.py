@@ -192,6 +192,65 @@ def create_follow_notification(followee_uid: str, follower_uid: str) -> None:
         logger.warning("follow notif failed: %s", e)
 
 
+def create_collection_item_notifications(follower_uids: List[str], actor_uid: str,
+                                          collection_doc: dict, post_doc: dict) -> None:
+    """Notify every follower of the collection that a new item was added.
+    `follower_uids` should already exclude the actor and the collection owner.
+    """
+    if not follower_uids:
+        return
+    try:
+        actor = _actor_snapshot(actor_uid)
+        col_id = collection_doc.get("id") or ""
+        col_name = collection_doc.get("name") or "Coleção"
+        post_title = post_doc.get("title") or ""
+
+        push_title = f"Nova adição em '{col_name}'"
+        push_body = (
+            f"{actor.get('actor_name') or actor.get('actor_username')} adicionou "
+            f"'{post_title}'."
+        )
+        push_url = f"/pages/collection.html?id={col_id}"
+        try:
+            from webpush_module import send_push_to_user
+            _pusher = send_push_to_user
+        except Exception:
+            _pusher = None
+
+        batch = fs.batch()
+        n = 0
+        for uid in follower_uids:
+            if uid == actor_uid:
+                continue
+            nid = uuid.uuid4().hex
+            doc = {
+                "id": nid,
+                "user_uid": uid,
+                "kind": "collection_new_item",
+                "col_id": col_id,
+                "col_name": col_name,
+                "post_id": post_doc.get("id") or "",
+                "post_title": post_title,
+                "post_area": post_doc.get("area"),
+                "created_at": _now(),
+                "read": False,
+                **actor,
+            }
+            batch.set(fs.collection(NOTIF_COL).document(nid), doc)
+            if _pusher is not None:
+                try:
+                    _pusher(uid, push_title, push_body, push_url)
+                except Exception as e:
+                    logger.warning("push (collection item) skipped: %s", e)
+            n += 1
+            if n % 400 == 0:
+                batch.commit()
+                batch = fs.batch()
+        batch.commit()
+    except Exception as e:
+        logger.warning("collection item notif fanout failed: %s", e)
+
+
 def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
     """Notify everyone who follows the author about a new curator post."""
     try:
@@ -345,4 +404,5 @@ __all__ = [
     "create_favorite_notification",
     "create_share_notification",
     "create_comment_notification",
+    "create_collection_item_notifications",
 ]

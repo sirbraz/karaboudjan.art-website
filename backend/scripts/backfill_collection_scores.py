@@ -34,8 +34,8 @@ def main() -> None:
         if not items:
             continue
         try:
-            score = _compute_score(d, snap.id)
-            _write_score(snap.id, score)
+            score, dominant = _compute_score(d, snap.id)
+            _write_score(snap.id, score, dominant)
             updated += 1
             log.info("%s → score=%d (%d items)", snap.id, score, len(items))
         except Exception as e:

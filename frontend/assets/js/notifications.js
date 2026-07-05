@@ -90,6 +90,9 @@ function renderItem(n) {
     const preview = n.comment_preview ? `: "${esc(n.comment_preview)}"` : "";
     text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> comentou em <em>${esc(n.post_title || "")}</em>${preview}`;
     href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
+  } else if (n.kind === "collection_new_item") {
+    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> adicionou <em>${esc(n.post_title || "")}</em> em <em>${esc(n.col_name || "coleção")}</em>`;
+    href = `/pages/collection.html?id=${encodeURIComponent(n.col_id || "")}`;
   } else {
     text = "Nova notificação.";
     href = "#";

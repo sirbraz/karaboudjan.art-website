@@ -9,7 +9,7 @@ import { autoResumePush } from "./push-lib.js";
 
 import { db } from "./home-search.js";
 import { loadNetworkFeed } from "./network-feed.js";
-import { loadExploreCollections, loadRecentCollections } from "./explore-collections.js";
+import { loadExploreCollections, loadRecentCollections, wireExploreFilters } from "./explore-collections.js";
 
 autoResumePush();
 
@@ -74,4 +74,5 @@ window.addEventListener("DOMContentLoaded", () => {
   loadNetworkFeed();
   loadExploreCollections();
   loadRecentCollections();
+  wireExploreFilters();
 });

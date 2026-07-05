@@ -52,6 +52,15 @@
               <span data-testid="collection-count"><strong id="col-count">0</strong> posts</span>
             </div>
             <div class="collection-view__actions">
+              <button id="col-follow-btn"
+                      class="col-follow-btn"
+                      data-testid="collection-follow-btn"
+                      hidden
+                      aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 0 0-4-5.6V5a2 2 0 0 0-4 0v.4A6 6 0 0 0 6 11v3.2a2 2 0 0 1-.6 1.4L4 17h5"/><path d="M9 17a3 3 0 0 0 6 0"/></svg>
+                <span data-follow-label>Seguir esta coleção</span>
+                <span class="col-follow-btn__count" data-testid="collection-follower-count" hidden>0</span>
+              </button>
               <button id="col-share-btn" class="network-post__share" data-testid="collection-share-btn">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                 <span>Compartilhar</span>
