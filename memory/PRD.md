@@ -251,6 +251,21 @@ FRONTEND_URL=https://karaboudjan.art
 
 
 
+### Fase G (Iteração 10) — Seguir Coleção + cache popular + filtros + rate-limit (2026-02-05)
+- **Seguir coleção (feature de engajamento)** (`favorite_collections.py` + `notifications.py`): nova collection Firestore `collection_follows` com id determinístico `{col_id}_{uid}` (idempotente), campo `follower_count` no doc da coleção. Endpoints:
+  - `POST /api/collections/{id}/follow` (auth, 400 em `own_collection`)
+  - `DELETE /api/collections/{id}/follow` (auth)
+  - `GET /api/collections/{id}/follow/status` (público, retorna `{following, self, follower_count}` — parse do Bearer opcional)
+- **Fanout de notificações**: `_fanout_new_item_notification()` disparado em `add_item`, criando notif `kind=collection_new_item` para todos os followers (exceto actor + owner) com in-app + web push (`create_collection_item_notifications` em `notifications.py`).
+- **Frontend** (`collection.html`/`.js`): botão `#col-follow-btn` com estados Seguir/Seguindo, badge de contagem, hover vermelho para desfazer. Anon users veem o botão e são redirecionados para `login.html?next=<url>` (login.js agora honra `?next=` param).
+- **Popular Cache** (`system/popular_cache`): TTL 30 min, invalidado automaticamente em `add_item`/`remove_item`/cron. Endpoint `/collections/popular` retorna `{results, cached}`. Cold hit constrói top-50 unfiltered; filtros por `area` operam sobre o cache quente.
+- **Filtros por área**: `dominant_area` computado durante `_compute_score()` (moda das áreas dos primeiros 30 items). Chips na Home (`Todas/Livros/Filmes/Séries`) com `aria-pressed`. Empty state `[data-testid=explore-empty]`.
+- **Rate-limit `POST /collections/reorder`**: 30 req/min por uid, in-memory bucket com prune quando dict > 5000 entries. 429 `rate_limited`.
+- **Cleanups**: `_parse_iso()` helper unifica parse ISO-8601; `system/popular_cache` acessado via `fs.collection('system').document('popular_cache')` (mais legível).
+- **Cron**: `scripts/refresh_stale_scores.py` (30 min) refresca scores + `dominant_area` + invalida cache. Idempotente.
+- **Testes iteração 10**: 12/12 backend (`test_iteration10_flows.py`) + 100% frontend.
+
+
 ## File map (proxy + fallback)
 - `backend/server.py` — imports, helpers, `/api/img`, `/api/img/stats`, rate-limit.
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.

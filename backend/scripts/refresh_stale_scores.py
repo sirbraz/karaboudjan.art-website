@@ -17,7 +17,6 @@ sys.path.insert(0, "/app/backend")
 
 from favorite_collections import (  # noqa: E402
     COL_COL, _compute_score, _write_score, _parse_iso,
-    POPULAR_CACHE_DOC,
 )
 from auth_firebase import fs  # noqa: E402
 
@@ -48,7 +47,7 @@ def main() -> None:
             log.warning("skip %s: %s", snap.id, e)
     # Invalidate the popular cache so the next reader sees a fresh top-N.
     try:
-        fs.document(POPULAR_CACHE_DOC).set(
+        fs.collection("system").document("popular_cache").set(
             {"invalidated_at": datetime.now(timezone.utc).isoformat()}, merge=True
         )
     except Exception as e:

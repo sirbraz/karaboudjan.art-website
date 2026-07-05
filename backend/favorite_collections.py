@@ -124,6 +124,12 @@ def _rate_limit_reorder(uid: str) -> None:
         raise HTTPException(status_code=429, detail="rate_limited")
     bucket.append(now)
     _reorder_hits[uid] = bucket
+    # Cheap size cap — prune stale users occasionally so the dict stays bounded.
+    if len(_reorder_hits) > 5000:
+        cutoff = now - _REORDER_COOLDOWN_SEC
+        for k in list(_reorder_hits.keys()):
+            if not any(t > cutoff for t in _reorder_hits[k]):
+                _reorder_hits.pop(k, None)
 
 def _compute_score(col_doc: dict, col_id: str) -> tuple[int, Optional[str]]:
     """Sum favorite_count of the first SCORE_ITEM_CAP items and derive the
@@ -182,7 +188,7 @@ def _refresh_score(col_id: str) -> None:
     _write_score(col_id, score, dominant)
     # Also invalidate the popular cache so writes are reflected quickly
     try:
-        fs.document(POPULAR_CACHE_DOC).set({"invalidated_at": _now()}, merge=True)
+        fs.collection("system").document("popular_cache").set({"invalidated_at": _now()}, merge=True)
     except Exception:
         pass
 
@@ -384,7 +390,7 @@ async def popular_collections(
     `area` filters by dominant_area on the cached list, so cache miss is
     only paid for the unfiltered call.
     """
-    cache_ref = fs.document(POPULAR_CACHE_DOC)
+    cache_ref = fs.collection("system").document("popular_cache")
     cache_snap = cache_ref.get()
     cache = cache_snap.to_dict() if cache_snap.exists else None
     if cache:
