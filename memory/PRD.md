@@ -287,6 +287,16 @@ FRONTEND_URL=https://karaboudjan.art
 - **Cursor pagination em `/collections/{id}/followers`**: aceita `?before=<iso_timestamp>` e retorna `next_cursor` no payload — suporta follower counts arbitrariamente grandes sem exigir composite index.
 - **Testes iteração 12**: 7/7 backend (`test_iter12_curators.py`) + 100% frontend.
 
+### Fase J (Iteração 13) — Streaks, denormalização de recent_followers, precomputed favorite_score_total, All Followers page (2026-02-05)
+- **Streaks (feature de engajamento)** (`streaks.py` + `posts.py`): campos `posts_streak_weeks`, `posts_streak_best`, `posts_streak_last_iso_week`, `posts_streak_updated_at` no user doc. `bump_publication_streak()` hookado em `POST /posts/publications` e `POST /posts/recommendations`. Same-week idempotent; gaps ≥1 semana zeram a sequência; incremento na semana imediatamente seguinte. Badge "🔥 X semanas publicando" no perfil (só curadores) e no card de `/pages/curators.html`.
+- **Denormalização `recent_followers[10]`** (`favorite_collections.py`): array mantido em sincronia via `_push_recent_follower` (follow) e `_remove_recent_follower` (unfollow). Fast-path em `/collections/{id}/followers?limit<=10&&!before` retorna imediatamente sem o in-memory sort de 500 docs.
+- **Precomputed `favorite_score_total`** no user doc (`_refresh_owner_total`): recomputado automaticamente sempre que qualquer collection do dono tem score refreshed. `curators.py` prefere o valor cacheado. Elimina O(N·collections) por curador em `_build_featured`.
+- **All Followers page** (`/pages/collection-followers.html`): lista paginada de todos os seguidores usando cursor `?before=<iso>`. "+X" badge no card da coleção agora linka para essa página.
+- **Backfill** (`scripts/backfill_denormalised.py`): materializa `favorite_score_total` em todos os users + `recent_followers` em todas as collections com follower_count > 0. Idempotente.
+- **Bugfix descoberto pelo testing agent**: `new URL('/api/…')` sem base URL falha; `collection-followers.js` agora passa `window.location.origin` como segundo argumento.
+- **Testes iteração 13**: 8/8 backend (`test_iter13_denormalised.py`) + 100% frontend.
+
+
 - `backend/requirements.txt` — `httpx==0.28.1`, `pillow==12.3.0`.
 - `backend/.env` — `IMG_CACHE_DIR`, `IMG_RATE_LIMIT`, `IMG_RATE_WINDOW`.
 - `frontend/assets/js/proxied.js` — helper.

@@ -146,10 +146,11 @@ async function loadFollowersStrip(colId) {
       return `<a class="col-followers__avatar" href="profile.html?u=${encodeURIComponent(u.username)}" title="${(u.name || u.username)}" data-testid="collection-follower-${u.username}">${img}</a>`;
     }).join("");
     const extra = (follower_count || 0) - results.length;
+    // Always set the href — even when hidden — so devs can inspect the DOM.
+    more.href = `collection-followers.html?id=${encodeURIComponent(colId)}`;
     if (extra > 0) {
       more.hidden = false;
       more.textContent = `+${extra}`;
-      more.href = `collection-followers.html?id=${encodeURIComponent(colId)}`;
       more.setAttribute("aria-label", `Ver todos os ${follower_count} seguidores`);
     } else {
       more.hidden = true;
