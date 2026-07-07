@@ -750,3 +750,46 @@ FRONTEND_URL=https://karaboudjan.art
 4. Weekly digest via email para coleções/curadores seguidos (P2)
 5. Distributed rate-limiting (Redis) quando escalar > 1 worker
 
+
+
+---
+
+## Iteração 29 — Vote-icon inversion + Trending podium polish + Curator vote_total + Home feed pager + Pin featured collection (2026-02-07)
+
+**🔴 UI polish P0:**
+- **Vote icon inversion**: novo helper compartilhado `/app/frontend/assets/js/vote-icon.js` (funções `voteIcon(score)` e `voteInline(score, opts)`). Retorna `▲` (verde) quando score ≥ 0, `▼` (vermelho) quando score < 0. Aplicado em: trending podium, trending item cards, curator card stats, curator TVP badge. CSS classes `.vote-icon--pos` (#10b981), `.vote-icon--neg` (#ef4444). Em contexto dark (podium) usa tons mais claros (#6ee7b7 / #fca5a5).
+- **Trending podium**: (a) Removido `#N` prefix — só `Nº lugar` fica. (b) Overlay reduzido (55%→42%) para deixar a `cover_image` visível (fallback: `book_cover` → `author_image` → seed gradient). (c) SEM pen emoji no top-3 (removido a pedido do usuário).
+- **Trending items (rank 4+)**: **COM** pen emoji (✒) ao lado do nome do autor num pill discreto (`.trending-item__author-icon`), para indicar autoria. Vote score também usa triangle inversion.
+- **Curator cards**: substituído contador de `favs` por `vote_score_total` (soma de `vote_score` em todos os posts não-arquivados do curador, pode ser negativo). Formato: `▲/▼ N votos`. Novo campo backend em `_build_featured` (calculado no mesmo scan de posts, custo O(1) extra).
+- **Auth-shell layout definitivo**: removido `min-height: calc(100vh - 200px)` e `align-items: center` (causava overflow do card sobre o footer em telas curtas). Agora sempre `align-items: flex-start` + `padding: 60px 20px 96px` (72px bottom em mobile). Corrige: Criar coleção, Criar conta, Entrar, Verify.
+
+**🟠 Home network-feed refactor (P1 solicitado):**
+- **Sem botão Seguir/Seguindo** nos cards de `.network-post` (apenas Favoritar + Compartilhar).
+- **6 cards por página** com pager de setas (`.network-feed__pager` + `.network-feed__pager-btn`) — ← anterior, "Página X de Y", → próxima.
+- Backend `/api/feed` limit teto raised: 50 → 120.
+- Módulo `/app/frontend/assets/js/network-feed.js` reescrito com paginação client-side.
+
+**🟢 Enhancement — Pin featured collection (P1 sugerido pelo agente, aprovado pelo usuário):**
+- Backend `favorite_collections.py`: novo campo `pinned_as_featured` (bool) no doc da coleção. Endpoints:
+  - `POST /api/collections/{col_id}/pin` — owner-only. Sets `pinned=true` E desativa pin de qualquer outra coleção do mesmo owner (single-pin invariant).
+  - `DELETE /api/collections/{col_id}/pin` — owner-only. Sets `pinned=false`.
+  - Ambos invalidam `system/curators_cache` automaticamente.
+- Backend `curators.py`: `_build_featured` agora prefere qualquer coleção com `pinned_as_featured=true` como `top_collection` do curador. Fallback para maior `favorite_score` quando nenhuma pinada.
+- Frontend `collection.html` + `collection.js`: novo botão `#col-pin-btn` (data-testid=collection-pin-btn) só visível ao owner. Estados: "📌 Fixar como destaque" (default) → "📌 Fixada como destaque" (gradiente dourado, `is-pinned`). Aria-pressed sincronizado.
+- CSS `.col-pin-btn` + `.col-pin-btn.is-pinned` com hover states diferenciados.
+
+**Testes iter29:**
+- Backend: `test_iter29_pin_featured.py` — 4 novos testes (pin/unpin roundtrip, owner-only 403, auth required, 404 for unknown, curator uses pinned as top).
+- Regressão `test_iter12_curators.py` estendida para validar `vote_score_total: int` no shape.
+- Frontend: 8/8 review items validados pelo testing agent (vote inversion em 4 lugares, podium sem #N, pen só em items, curator vote_total, home feed 6+pager+no follow, auth-shell no clip, pin toggle).
+
+## 🟠 Próximas iterações
+1. **Emoji reactions em comentários** (P1 solicitado) — ❤️ 👏 😮 🤔 🎯 nos threads de comentários (backend: coleção `comment_reactions`, endpoints add/remove/list).
+2. **Débitos técnicos** (P1): Firestore transactions em votes.py, cache TTL em blocks.has_blocked, cron jobs (cleanup_expired_exports + hard_delete_expired_accounts), rate-limit anti-spam anon vote.
+3. **Fase 5 (Moderação — P2)**: sistema de reports (perfis/comentários) + painel admin + 3-strike penalty (aviso → suspensão 90d → ban 120d) + fluxo "[CONTA BANIDA]".
+
+## Backlog / Future
+- Weekly digest via email para coleções/curadores seguidos
+- Distributed rate-limiting (Redis) quando escalar > 1 worker
+- Refactor: quebrar `server.py`, extrair `stripHtml()` util compartilhado
+
