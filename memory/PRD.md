@@ -921,3 +921,49 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron jobs, rate-limit anti-spam anon vote.
 5. **Fase 5 (Moderação P2)**: reports + admin panel + 3-strikes.
 
+
+
+---
+
+## Iteração 33 — Fiscalização Admin + Soft-delete (lixeira 7d) + Editor completo (2026-02-08)
+
+**🔴 UI hotfix:**
+- Username `@moderador` estava em fonte maior que o texto — CSS `.post-view__edited-mod a` agora força `font-size: inherit` e `font: inherit`. Agora fica exatamente no mesmo tamanho do resto da linha.
+
+**🟢 Fiscalização (admin-only) em My Office:**
+- Nova aba "🛡 Fiscalização" em `/pages/office.html`, visível somente para admins (`office-tab--admin` hidden por default, unhide em `office.js` se `me.is_admin`).
+- Chips de filtro: **Todas / Publicadas / Arquivadas / 🗑 Lixeira**.
+- Lista todos os posts dos curadores oficiais com badges de status:
+  - `✅ Publicado` (verde)
+  - `📦 Arquivado` (cinza)
+  - `🗑 Deleta-se em Xd Yh Zmin` (vermelho, com **countdown ao vivo** atualizado a cada segundo). Cor vira urgente quando <2h e "Expirado" quando 0.
+- Botões: `Abrir`, `↺ Restaurar` (para lixeira), `⚡ Purgar agora` (com confirm).
+
+**🟢 Soft-delete de posts de curadores (lixeira 7 dias):**
+- Backend `posts.py` `delete_post` reescrito:
+  - Se autor é **curator verificado** → soft delete (grava `pending_delete_at` + `archived: true`), retorna `{ok, soft_deleted: true, grace_days: 7}`.
+  - Se autor não-curator → hard delete imediato (backward compat).
+- `_serialize_post` inclui `pending_delete_at`, `pending_delete_by`.
+- `list_public_posts` NUNCA retorna posts com `pending_delete_at` (não vazam para feed público).
+- Novos endpoints admin-only:
+  - `GET /admin/posts/all?state={published|archived|pending_delete}&limit=N`
+  - `POST /admin/posts/{id}/restore` — un-delete (limpa pending fields + un-archive)
+  - `POST /admin/posts/{id}/purge` — hard delete imediato
+  - `POST /admin/posts/purge_expired` — cron-safe: apaga posts com `pending_delete_at` >7 dias
+
+**🟢 Editor de publicação completo (edit modal):**
+- Adicionado campo **Área** (radio de 4 opções: Livros/Filmes/Séries/Pessoas) — se mudar, confirm dialog "Trocar de X para Y?".
+- Adicionado **upload de nova capa** com preview + botão "Remover capa". Usa `/posts/covers/upload` (endpoint existente do fluxo de criação). Hidden `<input id="edit-cover">` sincroniza URL após upload.
+- Backend `PublicationEditIn` aceita `area: Optional[Literal[...]]`.
+
+**Testes iter33:**
+- Backend: `test_iter33_admin_fisc.py` — 6 novos (list all, non-admin 403, state filter, soft-delete roundtrip, patch area, patch area invalid).
+- Suite total: **23/24 passed sequential** (1 skip conhecido).
+
+## 🟠 Backlog remanescente (para próximas iterações)
+1. **Upload de capa personalizada em coleção** + mosaico automático 4-capas quando sem upload
+2. **Editor inline de coleção** na página da própria coleção (dono edita nome/desc/área com alerta ao mudar categoria)
+3. **Área "Minhas coleções" no perfil público** (só coleções públicas)
+4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
+5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
+

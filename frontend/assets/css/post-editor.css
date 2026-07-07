@@ -260,8 +260,14 @@
   letter-spacing: 0.02em;
   margin-right: auto;
 }
-.post-view__edited-mod { color: #8B2325; font-weight: 600; font-style: normal; }
-.post-view__edited-mod a { color: inherit; text-decoration: underline; }
+.post-view__edited-mod { color: #8B2325; font-weight: 600; font-style: normal; font-size: inherit; }
+.post-view__edited-mod a {
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
 
 .post-view__archived-banner {
   padding: 10px 14px;
@@ -315,6 +321,39 @@
 }
 .edit-modal .input, .edit-modal input[type="text"] {
   width: 100%; box-sizing: border-box;
+}
+.edit-cover-block {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.edit-cover-preview {
+  width: 100%;
+  max-width: 320px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #E5E7EB;
+  background: #F3F4F6;
+}
+.edit-cover-preview--empty {
+  display: flex; align-items: center; justify-content: center;
+  color: #9CA3AF; font-style: italic;
+}
+.edit-cover-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.edit-cover-hint { font-size: 0.82rem; color: #6B7280; }
+.edit-modal .collection-area-toggle {
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.edit-modal .collection-area-toggle__opt {
+  padding: 6px 14px; border-radius: 999px;
+  background: #F3F4F6; border: 1px solid #E5E7EB;
+  cursor: pointer; font-size: 0.84rem; font-weight: 600;
+  color: #6B7280;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all 0.15s ease;
+}
+.edit-modal .collection-area-toggle__opt input { display: none; }
+.edit-modal .collection-area-toggle__opt:has(input:checked) {
+  background: #24252A; color: #fff; border-color: #24252A;
 }
 
 /* ============================================================

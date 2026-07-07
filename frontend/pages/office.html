@@ -50,6 +50,9 @@
         <button class="office-tab" data-tab="recommendations" data-testid="office-tab-recommendations">
           Recomendações
         </button>
+        <button class="office-tab office-tab--admin" data-tab="fiscalization" data-testid="office-tab-fiscalization" hidden>
+          🛡 Fiscalização
+        </button>
       </div>
 
       <section class="office-pane" data-pane="publications">
@@ -69,6 +72,22 @@
         <button class="settings-action-btn" data-testid="office-new-recommendation">Nova recomendação</button>
         <div class="office-empty" data-testid="office-recommendations-empty">
           Você ainda não tem recomendações registradas.
+        </div>
+      </section>
+
+      <section class="office-pane office-pane--fiscalization" data-pane="fiscalization" hidden>
+        <p class="section-desc" style="margin-bottom:14px">
+          Visão de admin: todas as publicações e recomendações dos curadores oficiais.
+          Publicações apagadas ficam na lixeira por 7 dias antes da exclusão definitiva.
+        </p>
+        <div class="fisc-filters">
+          <button class="fisc-filter is-active" data-filter="all" data-testid="fisc-filter-all">Todas</button>
+          <button class="fisc-filter" data-filter="published" data-testid="fisc-filter-published">Publicadas</button>
+          <button class="fisc-filter" data-filter="archived" data-testid="fisc-filter-archived">Arquivadas</button>
+          <button class="fisc-filter" data-filter="pending_delete" data-testid="fisc-filter-trash">🗑 Lixeira</button>
+        </div>
+        <div class="fisc-list" id="fisc-list" data-testid="fisc-list">
+          <div class="fisc-loading">Carregando…</div>
         </div>
       </section>
     </main>

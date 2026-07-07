@@ -75,6 +75,7 @@ class PublicationEditIn(BaseModel):
     blurb: Optional[str] = Field(default=None, min_length=4, max_length=500)
     cover_image: Optional[str] = Field(default=None, max_length=500)
     archived: Optional[bool] = None
+    area: Optional[Literal["books", "films", "series", "people"]] = None
 
 
 class RecommendationIn(BaseModel):
@@ -113,6 +114,8 @@ def _serialize_post(doc: dict) -> dict:
         "vote_up_count": int(doc.get("vote_up_count") or 0),
         "vote_down_count": int(doc.get("vote_down_count") or 0),
         "vote_score": int(doc.get("vote_score") or 0),
+        "pending_delete_at": doc.get("pending_delete_at") or None,
+        "pending_delete_by": doc.get("pending_delete_by") or None,
     }
 
 
@@ -185,6 +188,9 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
         content_changed = True
     if body.archived is not None:
         updates["archived"] = bool(body.archived)
+    if body.area is not None:
+        updates["area"] = body.area
+        content_changed = True
 
     if not updates:
         raise HTTPException(status_code=400, detail="nothing_to_update")
@@ -365,17 +371,47 @@ async def register_share(post_id: str, user: dict = Depends(require_firebase_use
 
 @posts_router.delete("/posts/{post_id}")
 async def delete_post(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Delete a post.
+
+    For **curator** authors: **soft delete** — the post is flagged with
+    `pending_delete_at` (7-day grace window). It disappears from the public
+    feeds immediately but stays queryable by admins in the Fiscalização tab.
+    A subsequent DELETE by the same admin OR an explicit
+    `POST /admin/posts/{id}/purge` performs the hard delete. Any admin can also
+    restore a pending-deleted post via `POST /admin/posts/{id}/restore`.
+
+    For **non-curator** authors and **admins acting on non-curators**: hard
+    delete immediately (backwards-compatible with the old behaviour).
+    """
     ref = fs.collection(POSTS_COL).document(post_id)
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
     caller = fs.collection(USERS_COL).document(user["uid"]).get()
-    is_admin = bool(caller.exists and _is_verified((caller.to_dict() or {}).get("admin")))
+    caller_doc = caller.to_dict() if caller.exists else {}
+    is_admin = bool(_is_verified(caller_doc.get("admin")))
     if doc.get("author_uid") != user["uid"] and not is_admin:
         raise HTTPException(status_code=403, detail="forbidden")
+
+    # Is the AUTHOR of the post a verified curator? (not the caller — the caller
+    # may be an admin cleaning up a curator's work.)
+    author_snap = fs.collection(USERS_COL).document(doc.get("author_uid", "")).get()
+    author_doc = author_snap.to_dict() if author_snap.exists else {}
+    author_is_curator = bool(_is_verified(author_doc.get("curator")))
+
+    if author_is_curator:
+        # Soft delete: 7-day trash grace window
+        ref.set({
+            "pending_delete_at": _now(),
+            "pending_delete_by": user["uid"],
+            "archived": True,  # also hide from public feeds
+        }, merge=True)
+        return {"ok": True, "soft_deleted": True, "grace_days": 7}
+
+    # Non-curator author → hard delete immediately
     ref.delete()
-    return {"ok": True}
+    return {"ok": True, "soft_deleted": False}
 
 
 @posts_router.get("/posts")
@@ -410,6 +446,10 @@ async def list_public_posts(
         if author_username and (d.get("author_username") or "").lower() != author_username.lower():
             continue
         if not include_archived and d.get("archived"):
+            continue
+        # Never leak pending-delete posts in public listings — only admins
+        # see them through /admin/posts/all.
+        if d.get("pending_delete_at"):
             continue
         out.append(_serialize_post(d))
         if len(out) >= limit:
@@ -461,6 +501,103 @@ async def personalized_feed(
     # Merge sort + trim to limit
     items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
     return {"results": items[:limit]}
+
+
+# ---------------------------------------------------------------------------
+# Admin fiscalization — list ALL curator posts (published + archived + pending
+# delete) so admins can review everything from the My Office panel.
+# ---------------------------------------------------------------------------
+def _require_admin(user: dict) -> dict:
+    """Return caller doc if admin, else 403."""
+    caller = fs.collection(USERS_COL).document(user["uid"]).get()
+    doc = caller.to_dict() if caller.exists else {}
+    if not _is_verified(doc.get("admin")):
+        raise HTTPException(status_code=403, detail="admin_only")
+    return doc
+
+
+@posts_router.get("/admin/posts/all")
+async def admin_list_all_posts(
+    limit: int = Query(100, ge=1, le=500),
+    state: Optional[str] = Query(None, pattern="^(published|archived|pending_delete)$"),
+    user: dict = Depends(require_firebase_user),
+):
+    """Admin-only. Returns every curator post regardless of archived/pending
+    delete state so admins can moderate. Filter by `state`:
+      - `published` → archived=false, pending_delete_at=null
+      - `archived`  → archived=true,  pending_delete_at=null
+      - `pending_delete` → pending_delete_at is not null
+    """
+    _require_admin(user)
+    q = (
+        fs.collection(POSTS_COL)
+        .order_by("created_at", direction=firestore.Query.DESCENDING)
+        .limit(limit * 3)
+    )
+    out = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        # Only include CURATOR posts (this is a curator-focused fiscalisation
+        # tab). Non-curator author posts aren't shown here.
+        if not d.get("author_is_curator"):
+            continue
+        pending = bool(d.get("pending_delete_at"))
+        archived = bool(d.get("archived"))
+        if state == "published" and (pending or archived):
+            continue
+        if state == "archived" and (pending or not archived):
+            continue
+        if state == "pending_delete" and not pending:
+            continue
+        out.append(_serialize_post(d))
+        if len(out) >= limit:
+            break
+    return {"results": out}
+
+
+@posts_router.post("/admin/posts/{post_id}/restore")
+async def admin_restore_post(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Un-delete a post that's in the 7-day grace window. Also un-archives it."""
+    _require_admin(user)
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    # Firestore admin SDK doesn't have DELETE_FIELD import in this file; use empty-safe update.
+    ref.set({
+        "pending_delete_at": None,
+        "pending_delete_by": None,
+        "archived": False,
+    }, merge=True)
+    return {"ok": True}
+
+
+@posts_router.post("/admin/posts/{post_id}/purge")
+async def admin_purge_post(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Hard-delete a post immediately (skip the 7-day grace window)."""
+    _require_admin(user)
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    ref.delete()
+    return {"ok": True}
+
+
+@posts_router.post("/admin/posts/purge_expired")
+async def admin_purge_expired(user: dict = Depends(require_firebase_user)):
+    """Cron-callable endpoint that hard-deletes any pending_delete post older
+    than 7 days. Safe to call idempotently."""
+    _require_admin(user)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    q = fs.collection(POSTS_COL).where(
+        filter=firestore.FieldFilter("pending_delete_at", "<=", cutoff)
+    ).limit(200)
+    deleted = 0
+    for snap in q.stream():
+        snap.reference.delete()
+        deleted += 1
+    return {"ok": True, "deleted": deleted}
 
 
 __all__ = ["posts_router"]

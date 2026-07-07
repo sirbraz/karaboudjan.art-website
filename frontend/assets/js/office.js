@@ -417,12 +417,34 @@ function openEditModal(item, kind) {
         <input type="text" class="input" id="edit-title" value="${esc(item.title || "")}" data-testid="edit-title" />
       </div>
       <div class="office-form__row">
+        <label>Área</label>
+        <div class="collection-area-toggle" role="radiogroup">
+          ${["books","films","series","people"].map((a) => `
+            <label class="collection-area-toggle__opt">
+              <input type="radio" name="edit-area" value="${a}" ${item.area === a ? "checked" : ""} data-testid="edit-area-${a}" />
+              <span>${AREA_LABEL[a]}</span>
+            </label>
+          `).join("")}
+        </div>
+      </div>
+      <div class="office-form__row">
         <label>Corpo</label>
         <div id="edit-body-mount" data-testid="edit-body-mount"></div>
       </div>
       <div class="office-form__row">
-        <label>Capa (URL — deixe vazio para usar placeholder)</label>
-        <input type="text" class="input" id="edit-cover" value="${esc(item.cover_image || "")}" data-testid="edit-cover" placeholder="/api/posts/covers/... ou https://..." />
+        <label>Imagem de capa</label>
+        <div class="edit-cover-block">
+          ${item.cover_image ? `<img class="edit-cover-preview" id="edit-cover-preview" src="${esc(item.cover_image.startsWith('/api/') ? item.cover_image : item.cover_image)}" alt="capa atual" />` : `<div class="edit-cover-preview edit-cover-preview--empty" id="edit-cover-preview">Sem capa</div>`}
+          <div class="edit-cover-actions">
+            <label class="office-item__btn" style="cursor:pointer">
+              📷 Trocar imagem
+              <input type="file" accept="image/*" id="edit-cover-file" style="display:none" data-testid="edit-cover-file" />
+            </label>
+            <button type="button" class="office-item__btn" id="edit-cover-remove" data-testid="edit-cover-remove">Remover capa</button>
+          </div>
+          <input type="hidden" id="edit-cover" value="${esc(item.cover_image || "")}" data-testid="edit-cover" />
+          <div class="edit-cover-hint" id="edit-cover-hint"></div>
+        </div>
       </div>
       <span class="auth-error" id="edit-err"></span>
       <div class="edit-modal__actions">
@@ -438,6 +460,46 @@ function openEditModal(item, kind) {
     placeholder: "Escreva sua publicação…",
     testid: "edit-body-surface",
   });
+
+  // Cover image upload — reuse the same /posts/covers/upload endpoint
+  const coverFile = modal.querySelector("#edit-cover-file");
+  const coverInput = modal.querySelector("#edit-cover");
+  const coverPreview = modal.querySelector("#edit-cover-preview");
+  const coverHint = modal.querySelector("#edit-cover-hint");
+  coverFile.addEventListener("change", async () => {
+    const file = coverFile.files && coverFile.files[0];
+    if (!file) return;
+    coverHint.textContent = "Enviando…";
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
+      if (!r.ok) { coverHint.textContent = "Erro no upload."; return; }
+      const { url } = await r.json();
+      coverInput.value = url;
+      // Update preview
+      if (coverPreview.tagName === "IMG") coverPreview.src = url;
+      else {
+        const img = document.createElement("img");
+        img.className = "edit-cover-preview";
+        img.id = "edit-cover-preview";
+        img.src = url;
+        coverPreview.replaceWith(img);
+      }
+      coverHint.textContent = "Nova capa carregada. Clique em Salvar alterações para aplicar.";
+    } catch { coverHint.textContent = "Erro no upload."; }
+  });
+  modal.querySelector("#edit-cover-remove").addEventListener("click", () => {
+    coverInput.value = "";
+    const empty = document.createElement("div");
+    empty.className = "edit-cover-preview edit-cover-preview--empty";
+    empty.id = "edit-cover-preview";
+    empty.textContent = "Sem capa";
+    const cur = modal.querySelector("#edit-cover-preview");
+    if (cur) cur.replaceWith(empty);
+    coverHint.textContent = "Capa removida.";
+  });
+
   const close = () => modal.remove();
   modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
   document.addEventListener("keydown", function onEsc(e) {
@@ -448,11 +510,16 @@ function openEditModal(item, kind) {
     err.textContent = "";
     const title = modal.querySelector("#edit-title").value.trim();
     const body = editor.getHtml();
-    const cover = modal.querySelector("#edit-cover").value.trim();
+    const cover = coverInput.value.trim();
+    const newArea = modal.querySelector("input[name='edit-area']:checked")?.value;
     const payload = {};
     if (title !== item.title)   payload.title = title;
     if (sanitizeHtml(body) !== sanitizeHtml(item.body || "")) payload.body  = body;
     if (cover !== (item.cover_image || "")) payload.cover_image = cover;
+    if (newArea && newArea !== item.area) {
+      if (!confirm(`Trocar a área de "${AREA_LABEL[item.area] || item.area}" para "${AREA_LABEL[newArea]}"? Isso pode mudar onde a publicação aparece nas listagens.`)) return;
+      payload.area = newArea;
+    }
     if (!Object.keys(payload).length) { close(); return; }
     const r = await apiFetch(`/posts/${item.id}`, { method: "PATCH", body: JSON.stringify(payload) });
     if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
@@ -474,7 +541,7 @@ async function init() {
   const r = await apiFetch("/users/me");
   if (!r.ok) { loading.hidden = true; denied.hidden = false; return; }
   const me = await r.json();
-  if (!me.is_curator) { loading.hidden = true; denied.hidden = false; return; }
+  if (!me.is_curator && !me.is_admin) { loading.hidden = true; denied.hidden = false; return; }
 
   allowedAreas = me.curator_areas || [];
   const areaLabels = allowedAreas.map((a) => AREA_LABEL[a] || a);
@@ -484,6 +551,12 @@ async function init() {
 
   loading.hidden = true;
   shell.hidden = false;
+
+  // Show the Fiscalização tab for admins
+  if (me.is_admin) {
+    const fiscTab = document.querySelector('.office-tab--admin');
+    if (fiscTab) fiscTab.hidden = false;
+  }
 
   renderPane("publication");
   renderPane("recommendation");
@@ -496,9 +569,127 @@ async function init() {
       document.querySelectorAll(".office-pane").forEach((pane) => {
         pane.hidden = pane.dataset.pane !== target;
       });
+      if (target === "fiscalization") loadFiscalization();
     });
   });
 }
+
+// ---------------------------------------------------------------------------
+// Admin fiscalization tab — lists ALL curator posts with status badges and
+// countdown to hard-delete when applicable.
+// ---------------------------------------------------------------------------
+let currentFiscFilter = "all";
+let fiscPosts = [];
+let fiscCountdownTimer = null;
+
+async function loadFiscalization() {
+  const listEl = document.getElementById("fisc-list");
+  if (!listEl) return;
+  listEl.innerHTML = `<div class="fisc-loading">Carregando…</div>`;
+  const stateParam = currentFiscFilter === "all" ? "" : `?state=${currentFiscFilter}`;
+  try {
+    const r = await apiFetch(`/admin/posts/all${stateParam}`);
+    if (!r.ok) throw new Error("fail");
+    fiscPosts = (await r.json()).results || [];
+    renderFiscList();
+    if (fiscCountdownTimer) clearInterval(fiscCountdownTimer);
+    fiscCountdownTimer = setInterval(updateFiscCountdowns, 1000);
+  } catch {
+    listEl.innerHTML = `<div class="fisc-loading">Erro ao carregar.</div>`;
+  }
+}
+
+function fmtGrace(deletedAt) {
+  // Return { label, cls } for the countdown pill
+  try {
+    const deleted = new Date(deletedAt).getTime();
+    const expiresAt = deleted + 7 * 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const remaining = expiresAt - now;
+    if (remaining <= 0) return { label: "Expirado — pronto para purga", cls: "is-expired" };
+    const seconds = Math.floor(remaining / 1000);
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    let label;
+    if (days > 0) label = `Deleta-se em ${days} ${days === 1 ? "dia" : "dias"}`;
+    else if (hours > 0) label = `Deleta-se em ${hours}h ${minutes}min`;
+    else if (minutes > 0) label = `Deleta-se em ${minutes}min ${secs}s`;
+    else label = `Deleta-se em ${secs}s`;
+    const cls = days === 0 && hours < 2 ? "is-urgent" : "";
+    return { label, cls };
+  } catch { return { label: "?", cls: "" }; }
+}
+
+function updateFiscCountdowns() {
+  document.querySelectorAll("[data-grace-until]").forEach((el) => {
+    const iso = el.dataset.graceUntil;
+    const { label, cls } = fmtGrace(iso);
+    el.textContent = label;
+    el.classList.remove("is-urgent", "is-expired");
+    if (cls) el.classList.add(cls);
+  });
+}
+
+function renderFiscList() {
+  const listEl = document.getElementById("fisc-list");
+  if (!fiscPosts.length) {
+    listEl.innerHTML = `<div class="fisc-loading">Nenhum post nesta categoria.</div>`;
+    return;
+  }
+  listEl.innerHTML = fiscPosts.map((p) => {
+    let statusPill, actions;
+    if (p.pending_delete_at) {
+      const { label, cls } = fmtGrace(p.pending_delete_at);
+      statusPill = `<span class="fisc-status fisc-status--trash ${cls}" data-grace-until="${p.pending_delete_at}" data-testid="fisc-status-${p.id}">🗑 ${label}</span>`;
+      actions = `
+        <button class="fisc-btn fisc-btn--restore" data-post="${p.id}" data-action="restore" data-testid="fisc-restore-${p.id}">↺ Restaurar</button>
+        <button class="fisc-btn fisc-btn--purge" data-post="${p.id}" data-action="purge" data-testid="fisc-purge-${p.id}">⚡ Purgar agora</button>`;
+    } else if (p.archived) {
+      statusPill = `<span class="fisc-status fisc-status--archived" data-testid="fisc-status-${p.id}">📦 Arquivado</span>`;
+      actions = `<a class="fisc-btn" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="fisc-open-${p.id}">Abrir</a>`;
+    } else {
+      statusPill = `<span class="fisc-status fisc-status--published" data-testid="fisc-status-${p.id}">✅ Publicado</span>`;
+      actions = `<a class="fisc-btn" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="fisc-open-${p.id}">Abrir</a>`;
+    }
+    return `
+      <article class="fisc-item" data-testid="fisc-item-${p.id}">
+        <div class="fisc-item__meta">
+          <strong class="fisc-item__title">${escapeHtml(p.title || "(sem título)")}</strong>
+          <span class="fisc-item__sub">@${escapeHtml(p.author_username || "")} · ${AREA_LABEL[p.area] || p.area}</span>
+        </div>
+        ${statusPill}
+        <div class="fisc-item__actions">${actions}</div>
+      </article>`;
+  }).join("");
+
+  // Wire restore/purge buttons
+  listEl.querySelectorAll(".fisc-btn[data-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.post;
+      const action = btn.dataset.action;
+      if (action === "purge" && !confirm("Purgar este post permanentemente? Ação irreversível.")) return;
+      btn.disabled = true;
+      try {
+        const r = await apiFetch(`/admin/posts/${encodeURIComponent(pid)}/${action}`, { method: "POST" });
+        if (r.ok) loadFiscalization();
+        else btn.disabled = false;
+      } catch { btn.disabled = false; }
+    });
+  });
+}
+
+// Filter buttons
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".fisc-filter");
+  if (!btn) return;
+  currentFiscFilter = btn.dataset.filter;
+  document.querySelectorAll(".fisc-filter").forEach((b) => b.classList.toggle("is-active", b === btn));
+  loadFiscalization();
+});
+
+function escapeHtml(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
 
 init();
 

@@ -197,6 +197,86 @@
   border-bottom-color: #0088A9;
   font-weight: 600;
 }
+.office-tab--admin {
+  color: #B45309;
+}
+.office-tab--admin.is-active {
+  color: #B45309;
+  border-bottom-color: #B45309;
+}
+
+/* Fiscalization pane — admin-only listing of all curator posts */
+.fisc-filters {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 16px;
+}
+.fisc-filter {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #E5E7EB;
+  background: #fff;
+  color: #6B7280;
+  font: inherit; font-size: 0.82rem; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.fisc-filter:hover:not(.is-active) { color: #24252A; border-color: #9CA3AF; }
+.fisc-filter.is-active { background: #24252A; color: #fff; border-color: #24252A; }
+.fisc-list {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.fisc-loading {
+  padding: 40px 20px; text-align: center; color: #9CA3AF; font-style: italic;
+  border: 1px dashed #E5E7EB; border-radius: 12px;
+}
+.fisc-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  transition: box-shadow 0.15s ease;
+}
+.fisc-item:hover { box-shadow: 0 6px 18px -10px rgba(0,0,0,0.2); }
+.fisc-item__meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fisc-item__title { font-family: "Libre Baskerville", Georgia, serif; font-size: 1rem; color: #24252A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fisc-item__sub { color: #6B7280; font-size: 0.8rem; }
+.fisc-status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fisc-status--published { background: rgba(16,185,129,0.12); color: #047857; }
+.fisc-status--archived  { background: rgba(107,114,128,0.14); color: #374151; }
+.fisc-status--trash     { background: rgba(239,68,68,0.10);   color: #991B1B; border: 1px solid rgba(239,68,68,0.28); }
+.fisc-status--trash.is-urgent { background: rgba(239,68,68,0.22); animation: fisc-pulse 1.4s ease-in-out infinite; }
+.fisc-status--trash.is-expired { background: #7f1d1d; color: #fff; }
+@keyframes fisc-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.04); }
+}
+.fisc-item__actions { display: flex; gap: 6px; }
+.fisc-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #D1D5DB;
+  background: #fff;
+  color: #24252A;
+  font: inherit; font-size: 0.78rem; font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.fisc-btn:hover { background: #24252A; color: #fff; border-color: #24252A; }
+.fisc-btn--restore { color: #047857; border-color: rgba(16,185,129,0.35); }
+.fisc-btn--restore:hover { background: #10b981; color: #fff; border-color: #10b981; }
+.fisc-btn--purge { color: #B91C1C; border-color: rgba(220,38,38,0.35); }
+.fisc-btn--purge:hover { background: #DC2626; color: #fff; border-color: #DC2626; }
 
 .office-pane {
   min-height: 220px;
