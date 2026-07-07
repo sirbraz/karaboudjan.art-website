@@ -405,6 +405,41 @@ FRONTEND_URL=https://karaboudjan.art
 
 **Testes iteração 19**: 11/11 backend pytest (`test_iter19_editor_ownership.py`) + 100% frontend flows.
 
+
+### Fase Q (Iteração 20) — Hotfixes UI + Auto-save + Fase 3 Coleções (2026-02-08)
+
+**Hotfixes UI:**
+- **Drop-up da Estante**: reescrito com `position: fixed` + JS `getBoundingClientRect` para posicionar sempre 8-15px acima do botão. Fecha no scroll, reposiciona no resize. Se não houver espaço acima, cai para baixo do botão automaticamente.
+- **Página de cadastro (register.html)**: `.auth-shell` agora tem `padding: 72px 20px 60px` (era 48px 20px), media query estendida para 640px (era 500px). Card fica com >=40px de gap ao topo do main e ao site-footer em qualquer viewport.
+
+**Comportamento de arquivamento**:
+- Backend: `GET /api/posts/{id}` valida Bearer token opcional e retorna 404 para archived posts quando o caller não é o autor. Trending e listagem pública ignoram archived. `/posts/me` continua retornando archived para o owner.
+- Comportamento final: post arquivado só é visível ao autor no My Office (badge "Arquivado") e via link direto quando autenticado.
+
+**Enhancement — Auto-save de rascunho** (`editor-lib.js`):
+- Nova opção `draftKey` em `mountRichEditor(host, {draftKey})`. Throttle de 3s para salvar o `innerHTML` sanitizado em localStorage.
+- Barra "Rascunho salvo · HH:MM" abaixo do surface.
+- Ao recarregar, o rascunho é recuperado automaticamente e uma barra "Rascunho recuperado · descartar" aparece — o botão descarta limpa o localStorage e o editor.
+- `clearDraft()` chamado após publish success — some com a barra e limpa a chave.
+- Key namespaced por uid + kind: `karaboudjan:draft:publication:<uid>`.
+
+**Fase 3 — Coleções (parte 1):**
+- **Backend**:
+  - `CollectionIn` / `CollectionPatch` aceitam `dominant_area` (`books|films|series`).
+  - `_build_popular_results` reescrito: `score = follower_count * 10 + favorite_score`, filtra coleções criadas nos últimos 30 dias (TTL destaques). Response inclui `score`, `follower_count`, `favorite_score`.
+  - `/collections/recent` reescrito para "Coleções da Curadoria": apenas owners com `is_curator=true` + `created_at >= now - 30 days`, ordenado por `follower_count` DESC.
+- **Frontend**:
+  - Nova página `/pages/collection-new.html` com form (radio pills books/films/series + nome + descrição), acessível pelo botão "＋ Criar coleção" no `library-hero__actions`.
+  - `collection-new.js` cria via `POST /collections` (com dominant_area no payload) e redireciona para `collection.html?id=<id>`.
+  - Home: renomeado h2 para **"Coleções da Curadoria"** com subtítulo "As coleções mais salvas entre os curadores neste mês.".
+
+**Testes iteração 20**: 4/4 backend pytest (`test_iter20_hotfixes.py`) + 100% frontend flows.
+
+**Fase 3 restante (para próxima iteração):**
+- UI para adicionar/remover items dentro da coleção após criação
+- Página `/pages/collection.html` polida (já existe backend, precisa revisar frontend)
+- Empty state visual quando "Coleções da Curadoria" está vazia (atualmente `hidden`)
+
 **Backlog restante:**
 - 🟠 Fase 3 — Coleções (página de criação, popularidade por saves+views, "Coleções da Curadoria", TTL 1 mês)
 - 🟠 Fase 4 — Seguidores/Bloqueios (páginas 20/página, privacidade, remover seguidor, bloquear + página bloqueados)
