@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 24 review verified end-to-end. Backend: 4/4 pytest cases pass in /app/backend/tests/test_iter24_review.py — (1) counter drift healer: after Bob POST /api/follow/qa_alice, GET /api/users/qa_bob returns following_count reflecting real follow docs and is idempotent on repeated GETs (heal via merge=True); (2) Resend integration on POST /api/me/delete returns {ok:true, pending_deletion:true, restore_url:'.../restore.html?t=<token>', grace_days:7, email_sent:true} — Resend accepted email; restore via POST /api/account/restore/<token> reverts; (3) LGPD data export: POST /api/me/export returns {ok:true, job_id, status:'processing'}; immediate second POST returns 409 export_already_in_progress; polling GET /api/me/export/{job_id} transitions to status='done' with download_url and size_bytes>1KB within ~4s; GET on download_url (host substituted with REACT_APP_BACKEND_URL) returns application/zip; unzipped archive contains all 7 required files (profile.json, posts.json, comments.json, favorites.json, collections.json, follows.json, README.txt); (4) GET /api/exports/<short-token>.zip returns 400 and GET /api/exports/<long-invalid-token>.zip returns 404 — never 500. Frontend (Playwright): (a) /pages/settings-export.html [data-testid=request-export-btn] present + clickable, triggering [data-testid=export-status] to become visible with class 'export-status--processing' and text 'Iniciando exportação — isso pode levar alguns segundos.'; (b) /pages/transparency.html has standard header — <img class='logo'> present, <ul class='nav__links'> present with list-style-type: none, .search-container present; (c) /pages/library.html contains .library-create-btn and .hof-trophy-link is completely removed; (d) /pages/profile.js block-visibility-leak fix: after alice blocks bob, when bob visits /pages/profile.html?u=qa_alice, network request to /api/users/qa_alice DOES include 'Authorization: Bearer <bob-id-token>' header (verified via request interceptor) and #notfound element renders visible (auth-shell, not hidden); (e) /pages/admin.html as alice (admin) shows .admin-user-list with computed grid-template-columns='424px 424px' (2 columns) and display=grid at viewport 1920x1080.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "backend_pytest": "4/4 passed in /app/backend/tests/test_iter24_review.py; xml at /app/test_reports/pytest/iter24.xml",
+    "counter_drift_healer": "GET /api/users/qa_bob reflects real follow count after POST /api/follow/qa_alice; idempotent across repeated GETs",
+    "resend_email_sent_flag": "POST /api/me/delete returns email_sent=true (Resend accepted)",
+    "lgpd_data_export": "job_id → processing → done in ~4s, zip served via /api/exports/<token>.zip with all 7 files present and size>1KB",
+    "export_invalid_token": "short token → 400 invalid_token; long fake token → 404 not_found; no 500s",
+    "profile_apiFetch_auth_header": "Bearer token confirmed in network request to /api/users/qa_alice from bob's browser",
+    "profile_notfound_visible_when_blocked": "#notfound element present and visible (not hidden) when blocked",
+    "settings_export_ui": "request-export-btn triggers processing state pill correctly",
+    "transparency_header": "standard header restored (logo, nav__links list-style:none, search-container)",
+    "library_create_btn": ".library-create-btn present; .hof-trophy-link absent",
+    "admin_grid_2col": "computed grid-template-columns='424px 424px' at 1920px viewport"
+  },
+  "test_report_links": ["/app/backend/tests/test_iter24_review.py", "/app/test_reports/pytest/iter24.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "data_export.py _run_export_job uses asyncio.new_event_loop() inside a BackgroundTasks worker to run the async send_email — this works because BackgroundTasks runs synchronously on a threadpool, but a cleaner pattern is asyncio.run(send_email(...)). Not a bug, just style.",
+    "data_export.py exports_router 409 conflict path streams the existing query but only inspects presence; consider returning the existing job_id in the 409 body so the client can rejoin instead of asking user to retry blindly.",
+    "data_export.py cleanup_expired_exports() is defined but there is no scheduler wiring (same gap as account_lifecycle.hard_delete_expired_accounts). Wire both to a startup cron before enabling in prod so old zips don't accumulate on disk.",
+    "auth_firebase.py counter heal only writes when drift is detected — good. But there is no rate limit on the recount query cost: every anon GET to a popular profile triggers two Firestore range scans (up to 500 followers + 500 following). Consider a small in-memory TTL cache keyed by uid to shed repeated recounts within e.g. 60s.",
+    "data_export.py builds the zip in memory-then-write via zipfile.ZipFile on disk directly — fine at current scale. Watch for OOM when a user has thousands of covers (each 300–500KB); consider streaming ZIP or a size cap.",
+    "mailer.py send_email uses asyncio.to_thread with a sync SDK — good. resend.Emails.send return type isn't documented as always dict; the `.get('id')` guard is defensive. OK."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter24_review.py (NEW)", "/app/test_reports/pytest/iter24.xml (NEW)"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100% of iter24-spec UI items verified"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin, uid 8itb7O3u30cu4QRL1XDakgtjc3e2, username qa_alice); qa.bob@example.com / Test1234! (curator, uid 2rluwB9YdOf8495sk9eMxFlvZqc2, username qa_bob)",
+  "seed_data_creation": "During tests: (a) bob followed alice then unfollowed (net-zero); (b) bob was soft-deleted and immediately restored via token; (c) alice blocked bob (frontend flow) then unblocked; (d) one export .zip written to /app/backend/.user_uploads/exports/<token>.zip (48h TTL) — a small artifact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter24 backend+frontend green. New pytest file: /app/backend/tests/test_iter24_review.py. Resend key configured in /app/backend/.env (RESEND_API_KEY, RESEND_FROM_EMAIL='Karaboudjan.art <no-reply@karaboudjan.art>', FRONTEND_URL='https://karaboudjan.art'). email_sent=true confirms Resend API accepted the request — actual inbox delivery not verified. Data export download_url returned points to https://karaboudjan.art host; substitute REACT_APP_BACKEND_URL when testing from preview env. Counter healer runs on every GET /api/users/{username} — see auth_firebase.py line 529-537.",
+  "rca of the issue": "N/A — no regressions."
+}

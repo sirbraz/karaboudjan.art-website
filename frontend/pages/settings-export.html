@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exportar meus dados — Karaboudjan.art</title>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+</head>
+<body>
+  <header>
+    <img class="logo" src="../assets/img/logo.svg" alt="logo" />
+    <nav>
+      <ul class="nav__links">
+        <li><a href="library.html">Estante</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="curators.html">Curadores</a></li>
+        <li><a href="about.html">Sobre</a></li>
+      </ul>
+    </nav>
+    <div class="search-container">
+      <input type="text" id="search-input" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="search-bar" />
+      <div id="suggestions" class="suggestions-list"></div>
+    </div>
+    <div class="nav-auth-area" data-auth-nav></div>
+  </header>
+
+  <main class="settings-shell">
+    <a class="settings-back" href="settings.html">← Voltar para configurações</a>
+    <h1 class="settings-title">Exportar meus dados</h1>
+
+    <section class="settings-section" data-testid="export-section">
+      <h2>Direito à portabilidade (LGPD)</h2>
+      <p class="section-desc">
+        Você pode baixar uma cópia completa dos seus dados nesta plataforma — publicações, comentários, favoritos, coleções, quem você segue e capas de artigos.
+        Vamos preparar um arquivo <code>.zip</code> e enviar o link por email quando estiver pronto. O link fica válido por 48h.
+      </p>
+
+      <div class="export-status" id="export-status" data-testid="export-status" hidden></div>
+
+      <button type="button" class="settings-action-btn" id="request-export-btn" data-testid="request-export-btn">
+        Preparar exportação
+      </button>
+
+      <div class="export-info">
+        <h3>O que vai no arquivo?</h3>
+        <ul>
+          <li><strong>profile.json</strong> — seu perfil (bio, listas, foto, badges)</li>
+          <li><strong>posts.json</strong> — todas suas publicações e recomendações</li>
+          <li><strong>comments.json</strong> — todos seus comentários</li>
+          <li><strong>favorites.json</strong> — o que você favoritou</li>
+          <li><strong>collections.json</strong> — suas coleções e itens</li>
+          <li><strong>follows.json</strong> — quem você segue e quem te segue</li>
+          <li><strong>covers/</strong> — pasta com as capas de artigos que você enviou</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
+  </footer>
+
+  <script type="module" src="../assets/js/settings-export.js"></script>
+  <script type="module" src="../assets/js/header-toggle.js"></script>
+  <script type="module" src="../assets/js/stats-badge.js"></script>
+  <script type="module" src="../assets/js/search-lib.js"></script>
+  <script type="module" src="../assets/js/notifications.js"></script>
+</body>
+</html>

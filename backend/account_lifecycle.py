@@ -68,28 +68,44 @@ async def reactivate_me(user: dict = Depends(require_firebase_user)):
 @account_router.post("/me/delete")
 async def start_soft_delete(user: dict = Depends(require_firebase_user)):
     """Begin the 7-day soft-deletion window. Stores a random restore token
-    that we surface (via email later) so the user can undo."""
+    and emails the user a one-click restore link."""
     uid = user["uid"]
     token = secrets.token_urlsafe(24)
     now = _now()
+    # Read user doc to pull email + username for the confirmation mail
+    user_snap = fs.collection(USERS_COL).document(uid).get()
+    user_doc = user_snap.to_dict() if user_snap.exists else {}
+    username = user_doc.get("username") or "voce"
+    email = user_doc.get("email") or user.get("email")
+
     fs.collection(USERS_COL).document(uid).set({
         "pending_deletion_at": _iso(now),
         "deletion_grace_expires_at": _iso(now + timedelta(days=DELETION_GRACE_DAYS)),
         "restore_token": token,
-        "deactivated": True,        # hide immediately from all surfaces
+        "deactivated": True,
         "deactivated_at": _iso(now),
         "updated_at": _iso(now),
     }, merge=True)
     restore_url = f"{FRONTEND_URL.rstrip('/')}/pages/restore.html?t={token}"
     logger.info("Soft-delete started uid=%s expires=%s", uid, _iso(now + timedelta(days=DELETION_GRACE_DAYS)))
-    # TODO: send email via Resend once RESEND_API_KEY is configured. For now
-    # the restore_url is returned to the caller so the flow works end-to-end
-    # via the UI copy-to-clipboard fallback.
+
+    # Fire-and-forget confirmation email — no need to await, but we do await
+    # so any 4xx from Resend surfaces in logs. Failure is non-fatal.
+    email_id = None
+    if email:
+        try:
+            from mailer import send_email, account_deleted_template
+            subject, html = account_deleted_template(username, restore_url, grace_days=DELETION_GRACE_DAYS)
+            email_id = await send_email(email, subject, html)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("account-deleted email failed: %s", e)
+
     return {
         "ok": True,
         "pending_deletion": True,
         "restore_url": restore_url,
         "grace_days": DELETION_GRACE_DAYS,
+        "email_sent": bool(email_id),
     }
 
 

@@ -279,7 +279,13 @@ async function render() {
   }
 
   try {
-    const r = await fetch(`${API}/users/${encodeURIComponent(username)}`);
+    // Wait for auth before fetching so the backend can detect the viewer's
+    // block relationship with this profile. Without this, /users/:u would be
+    // called anonymously and the block filter would be bypassed.
+    try { await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); }); }
+    catch { /* ignore */ }
+
+    const r = await apiFetch(`/users/${encodeURIComponent(username)}`);
     if (!r.ok) { loading.hidden = true; notfound.hidden = false; return; }
     const p = await r.json();
 

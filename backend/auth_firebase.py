@@ -514,7 +514,31 @@ async def get_user_profile(username: str, request: Request):
         except Exception:
             pass
 
-    return _serialize_user(uid, user_snap.to_dict(), include_email=False)
+    # Heal follower/following counter drift by recomputing from the follows
+    # collection. Cheap for typical accounts (<500 follows). If drift found,
+    # write it back so the next read is even cheaper.
+    user_data = user_snap.to_dict() or {}
+    try:
+        from follows import FOLLOWS_COL
+        real_followers = sum(1 for _ in fs.collection(FOLLOWS_COL).where(
+            filter=firestore.FieldFilter("followee_uid", "==", uid)
+        ).stream())
+        real_following = sum(1 for _ in fs.collection(FOLLOWS_COL).where(
+            filter=firestore.FieldFilter("follower_uid", "==", uid)
+        ).stream())
+        stored_flw = int(user_data.get("follower_count") or 0)
+        stored_fwg = int(user_data.get("following_count") or 0)
+        if stored_flw != real_followers or stored_fwg != real_following:
+            fs.collection(USERS_COL).document(uid).set({
+                "follower_count": real_followers,
+                "following_count": real_following,
+            }, merge=True)
+            user_data["follower_count"] = real_followers
+            user_data["following_count"] = real_following
+    except Exception:
+        pass  # Non-fatal; fall through to stored counters
+
+    return _serialize_user(uid, user_data, include_email=False)
 
 
 def _viewer_from_request(request: Request) -> Optional[str]:

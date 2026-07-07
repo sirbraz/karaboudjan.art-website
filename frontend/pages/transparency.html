@@ -12,17 +12,20 @@
 </head>
 <body>
   <header>
-    <div class="logo"><a href="../index.html"><img src="../assets/img/karaboudjan.png" alt="Karaboudjan.art" /></a></div>
+    <img class="logo" src="../assets/img/logo.svg" alt="logo" />
     <nav>
-      <ul>
+      <ul class="nav__links">
         <li><a href="library.html">Estante</a></li>
         <li><a href="gallery.html">Gallery</a></li>
         <li><a href="curators.html">Curadores</a></li>
         <li><a href="about.html">Sobre</a></li>
       </ul>
     </nav>
-    <div class="search-bar"><input type="text" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="search-bar" /></div>
-    <div class="user-icon" id="user-menu"></div>
+    <div class="search-container">
+      <input type="text" id="search-input" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="search-bar" />
+      <div id="suggestions" class="suggestions-list"></div>
+    </div>
+    <div class="nav-auth-area" data-auth-nav></div>
   </header>
 
   <main class="transparency-shell">

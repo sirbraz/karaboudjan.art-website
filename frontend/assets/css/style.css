@@ -2489,6 +2489,24 @@ img.exp-col-card__avatar { object-fit: cover; }
 }
 .library-hero__text { flex: 1 1 320px; }
 .library-hero__actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.library-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #24252A;
+  color: #fff;
+  text-decoration: none;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.1s ease;
+  border: 1px solid #24252A;
+}
+.library-create-btn:hover { background: #000; transform: translateY(-1px); color: #fff; }
+.library-create-btn__icon { font-size: 1rem; line-height: 1; }
+.library-create-btn__label { line-height: 1.2; }
 .library-area-picker { position: relative; flex-shrink: 0; }
 .library-area-picker__btn {
     display: inline-flex;
