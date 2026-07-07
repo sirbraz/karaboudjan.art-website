@@ -104,8 +104,8 @@
 
 .auth-card {
   width: 100%;
-  max-width: 460px;
-  justify-self: end;
+  max-width: 480px;
+  justify-self: center;
   background: #fff;
   border-radius: 16px;
   padding: 40px 36px;
@@ -113,9 +113,17 @@
     0 30px 60px -40px rgba(0, 30, 45, 0.35),
     0 1px 0 rgba(255, 255, 255, 0.9) inset;
   border: 1px solid rgba(0, 0, 0, 0.05);
+  margin: 0 auto;
 }
+/* Two-column brand+form layout: the .auth-card sits in the right column,
+   flush toward the center of the page. */
+.auth-layout .auth-card { justify-self: end; }
 @media (max-width: 899px) {
-  .auth-card { justify-self: center; max-width: 480px; }
+  .auth-layout .auth-card { justify-self: center; }
+  .auth-card { max-width: 520px; }
+}
+@media (max-width: 600px) {
+  .auth-card { padding: 28px 22px; border-radius: 12px; }
 }
 
 .auth-card h1 {
@@ -1143,10 +1151,16 @@
 }
 .export-info ul {
   margin: 0; padding-left: 22px;
-  color: #4B5563;
+  color: #24252A;
   font-size: 0.86rem;
   line-height: 1.7;
+  list-style: disc;
 }
+.export-info li {
+  color: #24252A;
+  margin-bottom: 4px;
+}
+.export-info li strong { color: #24252A; }
 .export-info code {
   background: #E5E7EB; color: #24252A;
   padding: 1px 6px;
@@ -1154,4 +1168,48 @@
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 0.78rem;
 }
+
+.deletion-export-info { margin-top: 12px; }
+.deletion-export-info h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.1rem;
+  color: #24252A;
+  margin: 0 0 10px;
+}
+.deletion-export-info ul {
+  color: #24252A;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  padding-left: 22px;
+  margin-bottom: 18px;
+}
+.deletion-export-info li { margin-bottom: 6px; }
+.deletion-export-info code {
+  background: #E5E7EB; color: #24252A;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+.deletion-export-status {
+  padding: 18px 22px;
+  background: #F9FAFB;
+  border-radius: 10px;
+  border: 1px solid #E5E7EB;
+}
+.deletion-export-status h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.1rem;
+  color: #24252A;
+  margin: 0 0 6px;
+}
+.deletion-export-status p {
+  color: #4B5563;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.deletion-export-status--done { border-left: 3px solid #14532D; background: #F0FDF4; }
+.deletion-export-status--error { border-left: 3px solid #7F1D1D; background: #FEF2F2; }
+.deletion-export-note { color: #6B7280; font-size: 0.78rem; margin-top: 6px !important; }
 

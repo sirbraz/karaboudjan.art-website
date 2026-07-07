@@ -53,7 +53,7 @@ async def send_email(to: str, subject: str, html: str, reply_to: Optional[str] =
 # ---------------------------------------------------------------------------
 # Templates
 # ---------------------------------------------------------------------------
-def account_deleted_template(username: str, restore_url: str, grace_days: int = 7) -> tuple[str, str]:
+def account_deleted_template(username: str, restore_url: str, export_url: str, grace_days: int = 7) -> tuple[str, str]:
     """Returns (subject, html)."""
     subject = "Sua conta na Karaboudjan.art foi deletada"
     html = f"""
@@ -69,20 +69,32 @@ def account_deleted_template(username: str, restore_url: str, grace_days: int = 
       </td></tr>
       <tr><td style="padding:0 30px 8px">
         <p style="margin:16px 0 4px;color:#24252A;font-size:14px;line-height:1.6">
-          Sua conta acabou de entrar em processo de exclusão. Como já contamos, você tem
-          <strong>{grace_days} dias corridos</strong> pra reverter caso mude de ideia (ou caso não tenha sido você quem fez isso).
+          Sua conta acabou de entrar em processo de exclusão. Você tem
+          <strong>{grace_days} dias corridos</strong> pra reverter caso mude de ideia (ou caso não tenha sido você).
         </p>
       </td></tr>
-      <tr><td align="center" style="padding:14px 30px 24px">
+      <tr><td align="center" style="padding:14px 30px 4px">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#B91C1C" style="border-radius:999px">
           <a href="{restore_url}" style="display:inline-block;padding:12px 26px;color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Não fui eu — recuperar conta</a>
         </td></tr></table>
       </td></tr>
+      <tr><td style="padding:20px 30px 4px">
+        <h2 style="margin:0 0 6px;font-family:Georgia,serif;font-size:16px;color:#24252A">Antes de sumir de vez: baixe seus dados</h2>
+        <p style="margin:0;color:#4B5563;font-size:13.5px;line-height:1.6">
+          Pela LGPD você tem direito a uma cópia de tudo que criou aqui (posts, comentários, favoritos, coleções e capas).
+          Clique no botão abaixo para abrir a página de solicitação — só ali durante esse ciclo de exclusão você poderá gerar o arquivo.
+        </p>
+      </td></tr>
+      <tr><td align="center" style="padding:8px 30px 22px">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#0088A9" style="border-radius:999px">
+          <a href="{export_url}" style="display:inline-block;padding:11px 26px;color:#fff;font-family:Arial,sans-serif;font-size:13.5px;font-weight:700;text-decoration:none">Solicitar meus dados (LGPD)</a>
+        </td></tr></table>
+      </td></tr>
       <tr><td style="padding:0 30px 24px">
         <p style="margin:0;color:#6B7280;font-size:12.5px;line-height:1.6">
-          Se você preferir só desativar temporariamente da próxima vez, é possível fazer isso pelas Configurações.<br/>
-          Se o botão acima não abrir, copie e cole este link no navegador:<br/>
-          <span style="word-break:break-all;color:#0088A9">{restore_url}</span>
+          Se os botões não abrirem, copie e cole:<br/>
+          Recuperar: <span style="word-break:break-all;color:#0088A9">{restore_url}</span><br/>
+          Baixar dados: <span style="word-break:break-all;color:#0088A9">{export_url}</span>
         </p>
       </td></tr>
       <tr><td bgcolor="#F9FAFB" style="padding:16px 30px;border-top:1px solid #E5E7EB">

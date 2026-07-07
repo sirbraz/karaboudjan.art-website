@@ -328,6 +328,28 @@ async function render() {
     // Follow/Edit actions
     await renderFollowActions(p, viewer);
 
+    // If viewer has blocked this user — show a "blocked by you" banner and
+    // stop rendering posts/lists/collections. Their profile shell (name,
+    // avatar, counters) remains visible so viewer can unblock.
+    if (p.is_blocked_by_me) {
+      loading.hidden = true;
+      container.hidden = false;
+      const holder = document.getElementById("profile-lists-content") || container;
+      const banner = document.createElement("div");
+      banner.className = "profile-blocked-banner";
+      banner.dataset.testid = "profile-blocked-banner";
+      banner.innerHTML = `
+        <strong>Você bloqueou @${p.username}.</strong>
+        <div class="profile-blocked-banner__hint">Publicações, comentários e listas de @${p.username} ficam ocultos pra você. Clique em "Desbloquear" acima pra reverter.</div>
+      `;
+      // Clear the lists tabs area entirely
+      const tabsEl2 = document.getElementById("profile-lists-tabs");
+      const contentEl2 = document.getElementById("profile-lists-content");
+      if (tabsEl2) tabsEl2.hidden = true;
+      if (contentEl2) { contentEl2.innerHTML = ""; contentEl2.appendChild(banner); }
+      return;
+    }
+
     // Own profile? Load "Coleções que sigo"
     if (viewer && viewer === p.uid) {
       loadFollowedCollections();

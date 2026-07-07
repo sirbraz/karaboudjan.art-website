@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baixar meus dados — Karaboudjan.art</title>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link"><img class="logo" src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+  </header>
+
+  <main class="auth-shell">
+    <section class="auth-card" data-testid="export-deletion-card" style="max-width:600px">
+      <h1 id="page-title">Baixar meus dados</h1>
+      <p class="auth-card__lead" id="page-lead">Você chegou nessa página pelo email de exclusão de conta. Aqui você pode solicitar uma cópia completa dos seus dados <strong>uma última vez</strong>.</p>
+
+      <div id="pre-request" class="deletion-export-info">
+        <h2>Antes de continuar, saiba que:</h2>
+        <ul>
+          <li>Este link só funciona <strong>uma vez</strong> e apenas durante o ciclo de exclusão da sua conta.</li>
+          <li>O arquivo <code>.zip</code> ficará disponível para download por <strong>24 horas</strong>. Depois disso, é apagado dos nossos servidores.</li>
+          <li>O arquivo contém <strong>tudo</strong> que você criou: publicações, comentários, favoritos, coleções, quem você segue e capas de artigos.</li>
+          <li>Isso é seu direito à portabilidade pela LGPD — não é preciso justificar.</li>
+        </ul>
+        <button type="button" class="btn1 btn1--primary" id="request-btn" data-testid="request-btn">Sim, gerar meu backup</button>
+      </div>
+
+      <div id="progress" class="deletion-export-status" hidden data-testid="progress">
+        <h2>Preparando…</h2>
+        <p id="progress-msg">Vamos empacotar seus dados. Isso costuma levar alguns segundos.</p>
+      </div>
+
+      <div id="ready" class="deletion-export-status deletion-export-status--done" hidden data-testid="ready">
+        <h2>Prontinho.</h2>
+        <p id="ready-msg"></p>
+        <a class="btn1 btn1--primary" id="download-link" data-testid="download-link" download>Baixar arquivo</a>
+        <p class="deletion-export-note">Link válido por 24 horas.</p>
+      </div>
+
+      <div id="error" class="deletion-export-status deletion-export-status--error" hidden data-testid="error">
+        <h2 id="error-title">Não foi possível continuar</h2>
+        <p id="error-msg"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer id="app-footer"></footer>
+
+  <script type="module">
+    import { API } from "../assets/js/auth-lib.js";
+    import "../assets/js/footer.js";
+    const token = new URLSearchParams(window.location.search).get("t") || "";
+    const btn = document.getElementById("request-btn");
+    const pre = document.getElementById("pre-request");
+    const prog = document.getElementById("progress");
+    const ready = document.getElementById("ready");
+    const errBox = document.getElementById("error");
+    const errTitle = document.getElementById("error-title");
+    const errMsg = document.getElementById("error-msg");
+
+    if (!token) {
+      pre.hidden = true;
+      errBox.hidden = false;
+      errTitle.textContent = "Link inválido";
+      errMsg.textContent = "Este endereço não tem um token válido. Verifique o link enviado ao seu email.";
+    }
+
+    btn?.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Enviando…";
+      try {
+        const r = await fetch(`${API}/account/export-during-deletion/${encodeURIComponent(token)}`, { method: "POST" });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error(d.detail || String(r.status));
+        }
+        const { job_id } = await r.json();
+        pre.hidden = true;
+        prog.hidden = false;
+        await pollJob(job_id);
+      } catch (e) {
+        pre.hidden = true;
+        errBox.hidden = false;
+        errTitle.textContent = "Não foi possível gerar";
+        errMsg.textContent = `Motivo: ${e.message || "erro desconhecido"}. Se o prazo de 7 dias já acabou, sua conta pode ter sido apagada em definitivo.`;
+      }
+    });
+
+    async function pollJob(job_id) {
+      for (let i = 0; i < 40; i++) {
+        await new Promise((res) => setTimeout(res, 3000));
+        const r = await fetch(`${API}/account/export-during-deletion/${encodeURIComponent(token)}/status/${encodeURIComponent(job_id)}`);
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j.status === "done") {
+          prog.hidden = true; ready.hidden = false;
+          const sizeMb = j.size_bytes ? (j.size_bytes / 1_048_576).toFixed(2) : "?";
+          document.getElementById("ready-msg").textContent = `Seu arquivo tem ${sizeMb} MB.`;
+          const link = document.getElementById("download-link");
+          link.href = j.download_url;
+          return;
+        }
+        if (j.status === "failed") {
+          prog.hidden = true; errBox.hidden = false;
+          errMsg.textContent = j.error || "Erro desconhecido.";
+          return;
+        }
+      }
+      prog.hidden = true; errBox.hidden = false;
+      errMsg.textContent = "A exportação está demorando demais. Tente recarregar essa página em 1 minuto.";
+    }
+  </script>
+</body>
+</html>

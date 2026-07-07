@@ -500,14 +500,17 @@ async def get_user_profile(username: str, request: Request):
     if not user_snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
 
-    # If viewer is authenticated AND either direction of block exists between
-    # viewer and target, the profile is invisible — behave as if it doesn't
-    # exist. Anonymous viewers see profiles normally.
+    # Block semantics:
+    #   - If the VIEWER is blocked by the target user → profile is invisible (404)
+    #   - If the TARGET is blocked by the viewer → viewer still sees the profile
+    #     shell (so they can unblock), but the frontend hides posts/comments.
+    # This matches Instagram/Twitter behavior and what the user explicitly asked for.
     viewer = _viewer_from_request(request)
     if viewer and viewer != uid:
         try:
-            from blocks import either_direction_blocked
-            if either_direction_blocked(viewer, uid):
+            from blocks import has_blocked
+            # Is target blocking viewer? → 404 (viewer is the blocked one)
+            if has_blocked(uid, viewer):
                 raise HTTPException(status_code=404, detail="not_found")
         except HTTPException:
             raise
@@ -522,7 +525,31 @@ async def get_user_profile(username: str, request: Request):
     user_data = user_snap.to_dict() or {}
     _try_heal_follow_counts(uid, user_data)
 
-    return _serialize_user(uid, user_data, include_email=False)
+    # Block-aware counter adjustment. If viewer and target have a block
+    # relation (either direction), any mutual follow shouldn't contribute
+    # to the visible counters — matches user spec "nem contabilizam".
+    is_blocked_by_me = False
+    if viewer and viewer != uid:
+        try:
+            from blocks import has_blocked
+            i_blocked_them = has_blocked(viewer, uid)
+            they_blocked_me = has_blocked(uid, viewer)
+            is_blocked_by_me = i_blocked_them
+            if i_blocked_them or they_blocked_me:
+                from follows import FOLLOWS_COL, _follow_id
+                # Subtract the two possible follow docs if they exist.
+                fid_v_t = _follow_id(viewer, uid)
+                fid_t_v = _follow_id(uid, viewer)
+                if fs.collection(FOLLOWS_COL).document(fid_v_t).get().exists:
+                    user_data["follower_count"] = max(0, int(user_data.get("follower_count") or 0) - 1)
+                if fs.collection(FOLLOWS_COL).document(fid_t_v).get().exists:
+                    user_data["following_count"] = max(0, int(user_data.get("following_count") or 0) - 1)
+        except Exception:
+            pass
+
+    serialized = _serialize_user(uid, user_data, include_email=False)
+    serialized["is_blocked_by_me"] = is_blocked_by_me
+    return serialized
 
 
 _HEAL_CACHE: dict[str, float] = {}

@@ -156,8 +156,16 @@ async def following(
 
 
 def _guard_followers_privacy(target_uid: str, caller: Optional[dict]) -> None:
-    """Enforce user.followers_private toggle — only the owner can see their
-    lists when set to private."""
+    """Enforce (a) block relations and (b) user.followers_private toggle."""
+    if caller and caller.get("uid") and caller["uid"] != target_uid:
+        try:
+            from blocks import has_blocked
+            if has_blocked(target_uid, caller["uid"]):
+                raise HTTPException(status_code=404, detail="not_found")
+        except HTTPException:
+            raise
+        except Exception:
+            pass
     snap = fs.collection(USERS_COL).document(target_uid).get()
     if not snap.exists:
         return
@@ -168,10 +176,11 @@ def _guard_followers_privacy(target_uid: str, caller: Optional[dict]) -> None:
 
 def _paginate_follows(match_field: str, match_uid: str, project_field: str,
                      limit: int, offset: int, caller: Optional[dict]) -> dict:
-    from blocks import list_blocked_uids
-    blocked = set()
+    from blocks import list_blocked_uids, list_blocking_me_uids
+    hidden = set()
     if caller:
-        blocked = list_blocked_uids(caller["uid"])
+        # Filter BOTH directions: users I've blocked, and users who blocked me.
+        hidden = list_blocked_uids(caller["uid"]) | list_blocking_me_uids(caller["uid"])
     # No order_by to avoid requiring a composite index. We sort in memory.
     q = fs.collection(FOLLOWS_COL).where(
         filter=firestore.FieldFilter(match_field, "==", match_uid)
@@ -180,7 +189,7 @@ def _paginate_follows(match_field: str, match_uid: str, project_field: str,
     for snap in q.stream():
         d = snap.to_dict() or {}
         other_uid = d.get(project_field)
-        if not other_uid or other_uid in blocked:
+        if not other_uid or other_uid in hidden:
             continue
         rows.append((d.get("created_at") or "", other_uid))
     rows.sort(key=lambda x: x[0], reverse=True)

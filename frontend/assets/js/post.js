@@ -28,6 +28,14 @@ function fmtDate(iso) {
   try { return new Date(iso).toLocaleString("pt-BR", { day: "numeric", month: "long", year: "numeric" }); }
   catch { return ""; }
 }
+function fmtDateTime(iso) {
+  try {
+    return new Date(iso).toLocaleString("pt-BR", {
+      day: "numeric", month: "long", year: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+  } catch { return ""; }
+}
 
 async function render() {
   const params = new URLSearchParams(window.location.search);
@@ -65,9 +73,9 @@ async function render() {
       if (editedEl) {
         editedEl.hidden = false;
         if (p.edited_by_admin_username) {
-          editedEl.innerHTML = `Última edição: ${fmtDate(p.edited_at)} · <span class="post-view__edited-mod">editado pelo moderador <a href="profile.html?u=${encodeURIComponent(p.edited_by_admin_username)}">@${esc(p.edited_by_admin_username)}</a></span>`;
+          editedEl.innerHTML = `Última edição: ${fmtDateTime(p.edited_at)} · <span class="post-view__edited-mod">editado pelo moderador <a href="profile.html?u=${encodeURIComponent(p.edited_by_admin_username)}">@${esc(p.edited_by_admin_username)}</a></span>`;
         } else {
-          editedEl.textContent = `Última edição: ${fmtDate(p.edited_at)}`;
+          editedEl.textContent = `Última edição: ${fmtDateTime(p.edited_at)}`;
         }
       }
     }
@@ -115,6 +123,7 @@ async function render() {
 
     // Owner actions (Edit / Archive / Delete) — visible to author OR admin
     await renderOwnerActions(p);
+    await mountVoteWidget(p);
 
     // Archived banner
     if (p.archived) {
@@ -545,3 +554,78 @@ function showNotFound() {
 }
 
 render();
+
+/**
+ * mountVoteWidget — Reddit-style upvote/downvote UI for publications.
+ * Uses POST /posts/{id}/vote with value ∈ {-1, 0, 1}.
+ * Only visible to signed-in users who aren't the author.
+ */
+async function mountVoteWidget(post) {
+  const widget = document.getElementById("post-vote-widget");
+  if (!widget || post.kind !== "publication") return;
+
+  const upBtn = document.getElementById("vote-up-btn");
+  const downBtn = document.getElementById("vote-down-btn");
+  const scoreEl = document.getElementById("vote-score");
+
+  // Only signed-in non-authors can vote
+  let user = auth.currentUser;
+  if (!user) {
+    try { await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); }); }
+    catch { /* ignore */ }
+    user = auth.currentUser;
+  }
+  if (!user || user.uid === post.author_uid) {
+    // Show the widget in read-only mode with current score
+    widget.hidden = false;
+    upBtn.disabled = true;
+    downBtn.disabled = true;
+    scoreEl.textContent = String(post.vote_score || 0);
+    return;
+  }
+
+  widget.hidden = false;
+
+  // Fetch caller's current vote
+  let myVote = 0;
+  try {
+    const r = await apiFetch(`/posts/${encodeURIComponent(post.id)}/vote`);
+    if (r.ok) {
+      const d = await r.json();
+      myVote = d.my_vote || 0;
+      scoreEl.textContent = String(d.vote_score || 0);
+    } else {
+      scoreEl.textContent = String(post.vote_score || 0);
+    }
+  } catch { scoreEl.textContent = String(post.vote_score || 0); }
+  applyVoteVisual(upBtn, downBtn, myVote);
+
+  const cast = async (value) => {
+    upBtn.disabled = true;
+    downBtn.disabled = true;
+    try {
+      const r = await apiFetch(`/posts/${encodeURIComponent(post.id)}/vote`, {
+        method: "POST",
+        body: JSON.stringify({ value }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        myVote = d.my_vote || 0;
+        scoreEl.textContent = String(d.vote_score || 0);
+        applyVoteVisual(upBtn, downBtn, myVote);
+      }
+    } finally {
+      upBtn.disabled = false;
+      downBtn.disabled = false;
+    }
+  };
+
+  upBtn.addEventListener("click", () => cast(myVote === 1 ? 0 : 1));
+  downBtn.addEventListener("click", () => cast(myVote === -1 ? 0 : -1));
+}
+
+function applyVoteVisual(upBtn, downBtn, myVote) {
+  upBtn.classList.toggle("is-active", myVote === 1);
+  downBtn.classList.toggle("is-active", myVote === -1);
+}
+

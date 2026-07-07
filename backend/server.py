@@ -499,6 +499,7 @@ from blocks import blocks_router as _blocks_router  # noqa: E402
 from account_lifecycle import account_router as _account_router  # noqa: E402
 from transparency import transparency_router as _transparency_router  # noqa: E402
 from data_export import export_router as _export_router  # noqa: E402
+from votes import votes_router as _votes_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -516,6 +517,7 @@ api_router.include_router(_blocks_router)
 api_router.include_router(_account_router)
 api_router.include_router(_transparency_router)
 api_router.include_router(_export_router)
+api_router.include_router(_votes_router)
 
 # Include the router in the main app
 app.include_router(api_router)

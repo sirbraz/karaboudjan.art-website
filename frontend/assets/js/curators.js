@@ -56,7 +56,7 @@ function renderCard(entry) {
     : "";
 
   return `
-    <article class="curator-card" data-testid="curator-card-${c.username}" data-uid="${c.uid || ''}">
+    <article class="curator-card curator-card--clickable" data-testid="curator-card-${c.username}" data-uid="${c.uid || ''}" data-profile-url="profile.html?u=${encodeURIComponent(c.username || '')}">
       <div class="curator-card__header">
         ${av}
         <div>
@@ -89,6 +89,14 @@ async function load(area) {
       return;
     }
     grid.innerHTML = results.map(renderCard).join("");
+    // Whole-card click → profile (ignoring interactive descendants)
+    grid.querySelectorAll("article.curator-card--clickable").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("a, button, input, select, textarea")) return;
+        const url = card.dataset.profileUrl;
+        if (url) window.location.href = url;
+      });
+    });
   } catch (e) {
     console.warn("curators load failed", e);
     grid.innerHTML = `<p class="curators-empty">Não foi possível carregar os curadores. Tente novamente em instantes.</p>`;

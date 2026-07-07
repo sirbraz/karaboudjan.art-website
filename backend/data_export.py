@@ -44,7 +44,7 @@ EXPORT_JOBS_COL = "export_jobs"
 EXPORT_TTL_HOURS = 48
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://karaboudjan.art")
 
-POSTS_COL = "posts"
+POSTS_COL = "curator_posts"
 COMMENTS_COL = "comments"
 FAVS_COL = "favorites"
 COLLECTIONS_COL = "favorite_collections"

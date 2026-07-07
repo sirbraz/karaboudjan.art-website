@@ -110,6 +110,9 @@ def _serialize_post(doc: dict) -> dict:
         "favorite_count": int(doc.get("favorite_count") or 0),
         "share_count": int(doc.get("share_count") or 0),
         "comment_count": int(doc.get("comment_count") or 0),
+        "vote_up_count": int(doc.get("vote_up_count") or 0),
+        "vote_down_count": int(doc.get("vote_down_count") or 0),
+        "vote_score": int(doc.get("vote_score") or 0),
     }
 
 
@@ -270,7 +273,8 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=10)):
             continue
         p = _serialize_post(d)
         engagement = (
-            (p.get("favorite_count") or 0)
+            (p.get("vote_score") or 0) * 3
+            + (p.get("favorite_count") or 0)
             + (p.get("share_count") or 0) * 2
             + (p.get("comment_count") or 0)
         )

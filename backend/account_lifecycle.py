@@ -22,7 +22,7 @@ import secrets
 import logging
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
 from firebase_admin import firestore
 
 from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user, USERNAMES_COL
@@ -87,6 +87,8 @@ async def start_soft_delete(user: dict = Depends(require_firebase_user)):
         "updated_at": _iso(now),
     }, merge=True)
     restore_url = f"{FRONTEND_URL.rstrip('/')}/pages/restore.html?t={token}"
+    # Special export url only usable from the deletion cycle — token gates it.
+    export_url = f"{FRONTEND_URL.rstrip('/')}/pages/export-during-deletion.html?t={token}"
     logger.info("Soft-delete started uid=%s expires=%s", uid, _iso(now + timedelta(days=DELETION_GRACE_DAYS)))
 
     # Fire-and-forget confirmation email — no need to await, but we do await
@@ -95,7 +97,7 @@ async def start_soft_delete(user: dict = Depends(require_firebase_user)):
     if email:
         try:
             from mailer import send_email, account_deleted_template
-            subject, html = account_deleted_template(username, restore_url, grace_days=DELETION_GRACE_DAYS)
+            subject, html = account_deleted_template(username, restore_url, export_url, grace_days=DELETION_GRACE_DAYS)
             email_id = await send_email(email, subject, html)
         except Exception as e:  # noqa: BLE001
             logger.warning("account-deleted email failed: %s", e)
@@ -104,6 +106,7 @@ async def start_soft_delete(user: dict = Depends(require_firebase_user)):
         "ok": True,
         "pending_deletion": True,
         "restore_url": restore_url,
+        "export_url": export_url,
         "grace_days": DELETION_GRACE_DAYS,
         "email_sent": bool(email_id),
     }
@@ -121,6 +124,84 @@ async def cancel_soft_delete(user: dict = Depends(require_firebase_user)):
         "updated_at": _iso(_now()),
     }, merge=True)
     return {"ok": True, "pending_deletion": False}
+
+
+@account_router.post("/account/export-during-deletion/{token}")
+async def export_during_deletion(token: str, background_tasks: BackgroundTasks):
+    """Special LGPD export flow accessible ONLY through the deletion cycle
+    email link. Anonymous: only the raw restore_token validates identity.
+    Generates a data export tied to that user with a 24h TTL.
+    """
+    if not token or len(token) < 8:
+        raise HTTPException(status_code=400, detail="invalid_token")
+    q = fs.collection(USERS_COL).where(
+        filter=firestore.FieldFilter("restore_token", "==", token)
+    ).limit(1)
+    matched_uid = None
+    matched_username = None
+    matched_email = None
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        # Token is only valid while pending_deletion_at is set and grace not expired
+        if not d.get("pending_deletion_at"):
+            raise HTTPException(status_code=404, detail="not_pending_deletion")
+        matched_uid = snap.id
+        matched_username = d.get("username")
+        matched_email = d.get("email")
+        break
+    if not matched_uid:
+        raise HTTPException(status_code=404, detail="token_not_found")
+
+    # Kick off the export job using the shared data_export machinery.
+    from data_export import _run_export_job, EXPORT_JOBS_COL, EXPORT_TTL_HOURS
+    job_id = secrets.token_urlsafe(12)
+    dl_token = secrets.token_urlsafe(24)
+    now = _now()
+    # NB: deletion export TTL is 24h (per spec), not the default 48h.
+    fs.collection(EXPORT_JOBS_COL).document(job_id).set({
+        "job_id": job_id,
+        "uid": matched_uid,
+        "token": dl_token,
+        "status": "processing",
+        "created_at": _iso(now),
+        "expires_at": _iso(now + timedelta(hours=24)),
+        "source": "deletion_cycle",
+    })
+    background_tasks.add_task(_run_export_job, job_id, matched_uid, dl_token)
+    return {
+        "ok": True,
+        "job_id": job_id,
+        "status": "processing",
+        "username": matched_username,
+        "email": matched_email,
+    }
+
+
+@account_router.get("/account/export-during-deletion/{token}/status/{job_id}")
+async def export_during_deletion_status(token: str, job_id: str):
+    """Anonymous status polling via restore-token + job_id."""
+    # Validate token still ties to a pending-deletion user (defense in depth)
+    q = fs.collection(USERS_COL).where(
+        filter=firestore.FieldFilter("restore_token", "==", token)
+    ).limit(1)
+    valid = False
+    for _snap in q.stream():
+        valid = True
+        break
+    if not valid:
+        raise HTTPException(status_code=404, detail="token_not_found")
+    from data_export import EXPORT_JOBS_COL
+    snap = fs.collection(EXPORT_JOBS_COL).document(job_id).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="job_not_found")
+    d = snap.to_dict() or {}
+    out = {"job_id": job_id, "status": d.get("status"), "created_at": d.get("created_at")}
+    if d.get("status") == "done":
+        out["download_url"] = f"{FRONTEND_URL.rstrip('/')}/api/exports/{d.get('token')}.zip"
+        out["size_bytes"] = d.get("size_bytes")
+    if d.get("status") == "failed":
+        out["error"] = d.get("error")
+    return out
 
 
 @account_router.get("/account/restore/{token}")

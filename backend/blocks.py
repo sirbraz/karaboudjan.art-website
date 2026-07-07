@@ -47,13 +47,21 @@ def _block_id(blocker_uid: str, blocked_uid: str) -> str:
 
 
 def is_blocked(a_uid: str, b_uid: str) -> bool:
-    """True if either direction of the pair is blocked."""
+    """True if either direction of the pair is blocked. Kept for callers
+    that don't care about direction (search results, comments)."""
     if a_uid == b_uid:
         return False
     for pair in (_block_id(a_uid, b_uid), _block_id(b_uid, a_uid)):
         if fs.collection(BLOCKS_COL).document(pair).get().exists:
             return True
     return False
+
+
+def has_blocked(blocker_uid: str, blocked_uid: str) -> bool:
+    """DIRECTIONAL — True iff `blocker_uid` explicitly blocked `blocked_uid`."""
+    if blocker_uid == blocked_uid:
+        return False
+    return fs.collection(BLOCKS_COL).document(_block_id(blocker_uid, blocked_uid)).get().exists
 
 
 def list_blocked_uids(uid: str) -> set[str]:
