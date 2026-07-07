@@ -6,7 +6,7 @@ import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { esc } from "./home-common.js";
 
-const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 
 function renderCard(p, rank) {
   const link = `pages/post.html?id=${encodeURIComponent(p.id)}`;

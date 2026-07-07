@@ -18,7 +18,7 @@ const PAGE_SIZE = 15;
 let allBooks = [];   // cached in-memory for pagination
 let currentPage = 1;
 let currentArea = "books"; // books | films | series
-const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const AREA_COLLECTIONS = { books: "books", films: "films", series: "series" };
 
 // window.searchBooks is provided globally by search-lib.js — no local override

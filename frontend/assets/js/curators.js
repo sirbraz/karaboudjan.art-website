@@ -13,7 +13,7 @@ function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]));
 }
 
-function areaLabel(a) { return a === "films" ? "Filmes" : a === "series" ? "Séries" : "Livros"; }
+function areaLabel(a) { return a === "films" ? "Filmes" : a === "series" ? "Séries" : a === "people" ? "Pessoas" : "Livros"; }
 
 function tileFor(p) {
   if (p && p.author_image) {

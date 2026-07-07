@@ -1,7 +1,7 @@
 /*
  * home-common.js — small helpers shared by Home-page modules.
  */
-export const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+export const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 
 export function fmtDate(iso) {
   try {

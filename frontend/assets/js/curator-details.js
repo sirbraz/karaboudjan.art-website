@@ -31,7 +31,7 @@ function renderHero(data) {
     ? `<img class="curator-hero__avatar" src="${c.image.startsWith('/api/') ? c.image : proxied(c.image, { w: 200, q: 82 })}" alt="" onerror="this.remove()"/>`
     : `<span class="curator-hero__avatar curator-hero__avatar--initial">${esc((c.name || c.username || '?').trim().slice(0,1).toUpperCase())}</span>`;
   const areas = (c.curator_areas || []).map(
-    (a) => `<span class="curator-hero__area curator-hero__area--${a}">${{ books: "Livros", films: "Filmes", series: "Séries" }[a] || a}</span>`
+    (a) => `<span class="curator-hero__area curator-hero__area--${a}">${{ books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" }[a] || a}</span>`
   ).join("");
   hero.classList.add("curator-hero--ready");
   hero.innerHTML = `

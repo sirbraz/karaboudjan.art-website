@@ -185,6 +185,7 @@ export async function loadNetworkFeed() {
         { key: "books",  label: "Livros" },
         { key: "films",  label: "Filmes" },
         { key: "series", label: "Séries" },
+        { key: "people", label: "Pessoas" },
       ];
       chipsWrap.innerHTML = AREAS.map((a) => `
         <button type="button" class="network-feed__chip ${a.key === "all" ? "is-active" : ""}" data-area="${a.key}" data-testid="network-feed-chip-${a.key}" role="tab" aria-selected="${a.key === "all" ? "true" : "false"}">${a.label}</button>

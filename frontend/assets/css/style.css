@@ -1635,18 +1635,53 @@ img.notif-avatar { object-fit: cover; }
 .col-card__actions { grid-column: 3; grid-row: 1 / span 2; }
 .col-card__public {
     background: transparent;
-    border: none;
+    border: 1px solid #0088A9;
     color: #0088A9;
     text-decoration: none;
-    padding: 4px 8px;
+    padding: 6px 12px;
     cursor: pointer;
-    font-size: 0.95rem;
-    border-radius: 4px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border-radius: 999px;
     line-height: 1;
     display: inline-flex;
     align-items: center;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
-.col-card__public:hover { background: rgba(0, 136, 169, 0.1); }
+.col-card__public:hover { background: #0088A9; color: #fff; transform: translateY(-1px); }
+.col-card__priv {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    font-size: 0.7rem;
+    background: #24252A;
+    color: #E5E7EB;
+    border-radius: 999px;
+    vertical-align: middle;
+}
+
+/* Toast — small transient status message anchored bottom-right */
+.ka-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #24252A;
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.86rem;
+    font-weight: 600;
+    box-shadow: 0 12px 30px -12px rgba(0,0,0,0.35);
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 9999;
+}
+.ka-toast.is-visible { opacity: 1; transform: translateY(0); }
 
 
 /* =========================================================================
@@ -2093,6 +2128,7 @@ img.exp-col-card__avatar { object-fit: cover; }
 .curator-card__area--books  { background: rgba(0,136,169,0.12); color: #0088A9; }
 .curator-card__area--films  { background: rgba(91,33,182,0.12); color: #5B21B6; }
 .curator-card__area--series { background: rgba(6,95,70,0.12);  color: #065F46; }
+.curator-card__area--people { background: rgba(180,83,9,0.12); color: #B45309; }
 
 /* Top voted post — new editorial highlight */
 .curator-card__tvp {

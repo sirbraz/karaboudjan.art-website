@@ -7,7 +7,7 @@ import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib
 import { proxied } from "./proxied.js";
 import { confirmDialog, promptDialog } from "./ui-modal.js";
 
-const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const loading = document.getElementById("fav-loading");
 const empty   = document.getElementById("fav-empty");
 const list    = document.getElementById("fav-list");
@@ -15,7 +15,6 @@ const list    = document.getElementById("fav-list");
 // Collections DOM
 const colList = document.getElementById("col-list");
 const colForm = document.getElementById("col-form");
-const colNewBtn = document.getElementById("col-new-btn");
 const colCancel = document.getElementById("col-cancel");
 
 let allFavorites = [];   // array of post objects
@@ -34,6 +33,24 @@ function stripHtml(html) {
   const tmp = document.createElement("div");
   tmp.innerHTML = html || "";
   return (tmp.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+// Small transient toast for add/remove feedback. Uses a single reusable
+// element so rapid successive toasts replace instead of stacking.
+function showToast(message) {
+  let node = document.getElementById("__karaboudjan_toast");
+  if (!node) {
+    node = document.createElement("div");
+    node.id = "__karaboudjan_toast";
+    node.className = "ka-toast";
+    node.setAttribute("role", "status");
+    node.setAttribute("aria-live", "polite");
+    document.body.appendChild(node);
+  }
+  node.textContent = message;
+  node.classList.add("is-visible");
+  clearTimeout(node._t);
+  node._t = setTimeout(() => node.classList.remove("is-visible"), 2400);
 }
 
 function cardHTML(p, extra = "") {
@@ -170,14 +187,14 @@ function renderCollections() {
       <summary>
         ${renderMiniCover(c.items || [])}
         <div class="col-card__title">
-          <span>${esc(c.name)}</span>
+          <span>${esc(c.name)}${c.is_private ? ` <span class="col-card__priv" title="Coleção privada — só você vê" data-testid="col-priv-${c.id}">🔒</span>` : ""}</span>
           <span class="col-card__count" data-testid="col-count-${c.id}">${(c.items || []).length} posts</span>
         </div>
         <div class="col-card__desc">${esc(c.description || "")}</div>
         <div class="col-card__actions">
           <button class="col-card__move" data-dir="up" data-testid="col-move-up-${c.id}" title="Mover para cima" ${idx === 0 ? "disabled" : ""}>▲</button>
           <button class="col-card__move" data-dir="down" data-testid="col-move-down-${c.id}" title="Mover para baixo" ${idx === collections.length - 1 ? "disabled" : ""}>▼</button>
-          <a class="col-card__public" href="collection.html?id=${encodeURIComponent(c.id)}" target="_blank" data-testid="col-public-${c.id}" title="Abrir página pública">↗</a>
+          <a class="col-card__public" href="collection.html?id=${encodeURIComponent(c.id)}" data-testid="col-public-${c.id}" title="Abrir página da coleção">Ver coleção →</a>
           <button class="col-card__rename" data-testid="col-rename-${c.id}" title="Renomear">✎</button>
           <button class="col-card__delete" data-testid="col-delete-${c.id}" title="Apagar">×</button>
         </div>
@@ -363,6 +380,8 @@ function wireItemAdder(box, cid) {
       btn.addEventListener("click", async () => {
         btn.disabled = true;
         btn.textContent = "✓ Adicionado";
+        const savedSearch = searchEl.value;
+        const savedMode = mode;
         try {
           const r = await apiFetch(`/collections/${cid}/items`, {
             method: "POST", body: JSON.stringify({ post_id: btn.dataset.post }),
@@ -375,8 +394,17 @@ function wireItemAdder(box, cid) {
             const det = colList.querySelector(`details[data-col-id="${cid}"]`);
             const countEl = det?.querySelector(`[data-testid="col-count-${cid}"]`);
             if (countEl) countEl.textContent = `${(c?.items || []).length} posts`;
-            // Re-render items + adder inside this card
+            showToast(`Item adicionado a "${c?.name || 'coleção'}" ✓`);
+            // Re-render items + adder inside this card — restore search state
             renderCollectionItems(cid);
+            // After re-render, restore state
+            const newBox = colList.querySelector(`[data-col-items="${cid}"]`);
+            const newSearch = newBox?.querySelector('[data-role="adder-search"]');
+            const newFavBtn = newBox?.querySelector('[data-role="mode-fav"]');
+            const newAllBtn = newBox?.querySelector('[data-role="mode-all"]');
+            if (newSearch) newSearch.value = savedSearch;
+            if (savedMode === "all" && newAllBtn) newAllBtn.click();
+            else if (newSearch && savedSearch) newSearch.dispatchEvent(new Event("input"));
           } else {
             btn.disabled = false;
             btn.textContent = "＋ Adicionar";
@@ -502,33 +530,30 @@ async function moveCollection(cid, dir) {
   } catch { void 0; }
 }
 
-colNewBtn.addEventListener("click", () => {
-  colForm.hidden = false;
-  colNewBtn.hidden = true;
-  document.getElementById("col-name").focus();
-});
-colCancel.addEventListener("click", () => {
-  colForm.hidden = true;
-  colNewBtn.hidden = false;
-  colForm.reset();
-});
-colForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const name = document.getElementById("col-name").value.trim();
-  const desc = document.getElementById("col-desc").value.trim();
-  if (!name) return;
-  try {
-    const r = await apiFetch("/collections", {
-      method: "POST", body: JSON.stringify({ name, description: desc }),
-    });
-    if (!r.ok) return;
-    const newCol = await r.json();
-    collections.push(newCol);
-    colForm.hidden = true;
-    colNewBtn.hidden = false;
-    colForm.reset();
-    renderCollections();
-  } catch { void 0; }
-});
+// The "+ Nova coleção" button is now an anchor pointing directly at
+// collection-new.html (which has the full form with area + private toggle),
+// so we no longer show/hide an inline form here. Keep the form node in the
+// DOM (hidden) for backward compat; nothing else references it.
+if (colForm) colForm.hidden = true;
+if (colCancel) colCancel.addEventListener("click", () => { if (colForm) colForm.hidden = true; });
+if (colForm) {
+  colForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("col-name").value.trim();
+    const desc = document.getElementById("col-desc").value.trim();
+    if (!name) return;
+    try {
+      const r = await apiFetch("/collections", {
+        method: "POST", body: JSON.stringify({ name, description: desc }),
+      });
+      if (!r.ok) return;
+      const newCol = await r.json();
+      collections.push(newCol);
+      colForm.hidden = true;
+      colForm.reset();
+      renderCollections();
+    } catch { void 0; }
+  });
+}
 
 render();

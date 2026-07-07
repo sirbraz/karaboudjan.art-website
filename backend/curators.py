@@ -202,7 +202,7 @@ async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
 @curators_router.get("/curators/featured")
 async def curators_featured(
     limit: int = Query(12, ge=1, le=30),
-    area: Optional[str] = Query(None, pattern="^(books|films|series)$"),
+    area: Optional[str] = Query(None, pattern="^(books|films|series|people)$"),
 ):
     """Public — top curators by recent activity. Cached 30 min in Firestore."""
     cache_ref = fs.collection(CACHE_DOC[0]).document(CACHE_DOC[1])

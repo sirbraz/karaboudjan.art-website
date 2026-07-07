@@ -29,7 +29,7 @@ from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
 from auth_firebase import (
-    require_firebase_user, fs, USERS_COL, _serialize_user,
+    require_firebase_user, fs, USERS_COL, _serialize_user, _is_verified,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ POSTS_COL = "curator_posts"
 FOLLOWS_COL = "follows"
 
 ALLOWED_KINDS = {"publication", "recommendation"}
-ALLOWED_AREAS = {"books", "films", "series"}
+ALLOWED_AREAS = {"books", "films", "series", "people"}
 
 posts_router = APIRouter()
 
@@ -63,7 +63,7 @@ def _require_curator_for_area(uid: str, area: str) -> dict:
 
 
 class PublicationIn(BaseModel):
-    area: Literal["books", "films", "series"]
+    area: Literal["books", "films", "series", "people"]
     title: str = Field(min_length=3, max_length=140)
     body:  str = Field(min_length=10, max_length=8000)
     cover_image: Optional[str] = Field(default=None, max_length=500)
@@ -78,7 +78,7 @@ class PublicationEditIn(BaseModel):
 
 
 class RecommendationIn(BaseModel):
-    area: Literal["books", "films", "series"]
+    area: Literal["books", "films", "series", "people"]
     title: str = Field(min_length=2, max_length=140)
     blurb: str = Field(min_length=4, max_length=500)
     book_id: Optional[str] = Field(default=None, max_length=64)
@@ -165,7 +165,7 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
     is_owner = doc.get("author_uid") == user["uid"]
     caller_snap = fs.collection(USERS_COL).document(user["uid"]).get()
     caller_doc = caller_snap.to_dict() if caller_snap.exists else {}
-    is_admin = bool(caller_doc.get("admin") == "true")
+    is_admin = bool(_is_verified(caller_doc.get("admin")))
     if not is_owner and not is_admin:
         raise HTTPException(status_code=403, detail="forbidden")
 
@@ -371,7 +371,7 @@ async def delete_post(post_id: str, user: dict = Depends(require_firebase_user))
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
     caller = fs.collection(USERS_COL).document(user["uid"]).get()
-    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
+    is_admin = bool(caller.exists and _is_verified((caller.to_dict() or {}).get("admin")))
     if doc.get("author_uid") != user["uid"] and not is_admin:
         raise HTTPException(status_code=403, detail="forbidden")
     ref.delete()

@@ -9,7 +9,7 @@ import { proxied } from "./proxied.js";
 import { voteInline } from "./vote-icon.js";
 mountAuthNav();
 
-const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const RANK_LABEL = { 1: "1º lugar", 2: "2º lugar", 3: "3º lugar" };
 const RANK_MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
 const AUTHOR_PEN = "✒";

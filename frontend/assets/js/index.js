@@ -16,7 +16,7 @@ autoResumePush();
 
 async function loadFeed() {
   const feedContainer = document.getElementById("feed");
-  const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries" };
+  const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
   try {
     const resp = await fetch("/api/posts?limit=9");
     const data = resp.ok ? await resp.json() : { results: [] };

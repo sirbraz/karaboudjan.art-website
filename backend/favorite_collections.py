@@ -218,14 +218,14 @@ def _refresh_owner_total(uid: str) -> None:
 class CollectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
-    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
+    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series|people)$")
     is_private: bool = Field(default=False)
 
 
 class CollectionPatch(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
-    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
+    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series|people)$")
     is_private: Optional[bool] = None
 
 
@@ -458,7 +458,7 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
 @collections_router.get("/collections/popular")
 async def popular_collections(
     limit: int = Query(20, ge=1, le=50),
-    area: Optional[str] = Query(None, pattern="^(books|films|series)$"),
+    area: Optional[str] = Query(None, pattern="^(books|films|series|people)$"),
 ):
     """Public — top collections by materialised `favorite_score`.
     Reads `system/popular_cache` when fresh (TTL 30 min).
@@ -591,6 +591,14 @@ async def edit_collection(col_id: str, body: CollectionPatch, user: dict = Depen
         if "is_private" in updates:
             try:
                 fs.collection("system").document("curators_cache").delete()
+            except Exception:
+                pass
+            # Also invalidate popular_cache so a newly-private collection
+            # disappears from Home immediately (or a re-public one re-appears).
+            try:
+                fs.collection("system").document("popular_cache").set(
+                    {"invalidated_at": _now()}, merge=True
+                )
             except Exception:
                 pass
     return _serialize(doc, _load_items(doc, col_id))

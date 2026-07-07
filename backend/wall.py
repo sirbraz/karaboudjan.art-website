@@ -29,7 +29,7 @@ from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
 from auth_firebase import (
-    require_firebase_user, fs, USERS_COL, _serialize_user,
+    require_firebase_user, fs, USERS_COL, _serialize_user, _is_verified,
 )
 
 logger = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ async def delete_message(msg_id: str, user: dict = Depends(require_firebase_user
     uid = user["uid"]
     # Owner OR admin can delete
     caller = fs.collection(USERS_COL).document(uid).get()
-    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
+    is_admin = bool(caller.exists and _is_verified((caller.to_dict() or {}).get("admin")))
     if doc.get("author_uid") != uid and not is_admin:
         raise HTTPException(status_code=403, detail="forbidden")
     ref.delete()

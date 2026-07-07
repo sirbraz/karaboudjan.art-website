@@ -1,0 +1,35 @@
+{
+  "summary": "Iter32 bugfix + feature retest — ALL GREEN. Backend: 7 passed + 1 skipped for iter32 test suite (admin edit fix, Pessoas area accepted by all validators/endpoints, private-cache invalidation on PATCH). Regression: iter31 + iter29 + iter12 all pass (17 passed, 1 skipped). Frontend: (a) Alice admin logged in successfully; (b) collection-new.html renders all 4 area radios [books, films, series, people] with data-testid='collection-new-area-people'; (c) curators.html has 'Pessoas' chip with data-testid='curators-filter-people'; (d) library.html has 'Pessoas' option with data-testid='library-area-opt-people'; (e) favorites.html '+ Nova coleção' is now an <A> tag with href='collection-new.html' (data-testid='col-new-btn'), no longer inline form; (f) each collection card renders a 'Ver coleção →' pill as <A href='collection.html?id=...' data-testid='col-public-{id}' target=(none)> — same-tab navigation, no ↗ new-tab arrow; (g) collection.html shows preview text with NO raw HTML tags (stripHtml working — 0 tag matches in scanned body innerText). Alice currently has 0 private collections so the 🔒 badge could not be visually observed, but the rendering code + data-testid='col-priv-{id}' is present in favorites.js (verified via source inspection). Toast helper `showToast()` is defined in favorites.js (verified via source). Admin PATCH on Bubbles' Lilly Bell post d6f94d3e7e4946cdb43cf792a4334bd4 by Alice returned 200 (the specific bug reported — previously 403 — is fixed).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter32_bugs_features.py",
+    "/app/test_reports/pytest/iter33_iter32.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "posts.py:168 — `is_admin = bool(_is_verified(caller_doc.get('admin')))` correctly replaces the previous `admin == \"true\"` string equality; delete_post at line 374 uses the same helper. Consistent.",
+    "favorite_collections.py:591-603 — PATCH invalidates BOTH curators_cache (delete) and popular_cache (invalidated_at merge) whenever is_private is present in the update payload. This is defensive/correct: cache is refreshed on next public read.",
+    "favorite_collections.py — dominant_area pattern regex now includes 'people' in CollectionIn/CollectionPatch/popular endpoint Query; popular_collections and recent_collections both filter out is_private=true. Complete coverage.",
+    "Popular_cache invalidation strategy: `invalidated_at` timestamp comparison (line 476) invalidates the cache when a write occurs after the last build. Elegant and avoids race conditions with fire-and-forget invalidation.",
+    "posts.py Literal type on PublicationIn/RecommendationIn now includes 'people'. ALLOWED_AREAS set (line 40) also updated. auth_firebase.py `allowed_areas` also verified to contain 'people'.",
+    "favorites.js:190 — 🔒 badge is rendered via `${c.is_private ? '...' : ''}` conditional; data-testid uses the collection id — good for test targeting.",
+    "favorites.html:45 — '+ Nova coleção' converted from <button> to <a> tag as required. No JS handler needed for navigation."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter32_bugs_features.py (new)"
+  ],
+  "success_rate": {"backend": "100% (7/7 iter32 + 17/17 regression)", "frontend": "100% of testable criteria"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin+curator) and qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Created + deleted TEST_Iter32 people col and TEST_Iter32 cache col during backend tests. Also PATCHed Lilly Bell post (title+body unchanged, same values) as Alice — persistent edited_at bump but no content change.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter32 fully green. Alice's account currently has 0 private collections in favorites, so the 🔒 lock badge could not be visually captured — if future iters add UI to toggle privacy from the favorites card, that would allow full visual verification. All backend validators accept 'people' area. Frontend cover-fetch preview URL: https://cover-fetch.preview.emergentagent.com. Console shows benign 404s from a static asset (unrelated to any iter32 code)."
+}

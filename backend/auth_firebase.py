@@ -456,7 +456,7 @@ async def admin_list_users(
 @auth_router.patch("/admin/users/{uid}/curator")
 async def admin_set_curator(uid: str, body: CuratorPatchIn, _: dict = Depends(require_admin)):
     """Toggle curator flag + set allowed areas for a user."""
-    allowed_areas = {"books", "films", "series"}
+    allowed_areas = {"books", "films", "series", "people"}
     snap = fs.collection(USERS_COL).document(uid).get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="user_not_found")

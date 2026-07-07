@@ -4,8 +4,9 @@
  */
 import { API, apiFetch, auth, onAuthReady, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { stripHtml } from "./home-common.js";
 
-const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => (
@@ -116,7 +117,9 @@ async function render() {
         ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
         : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
       const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
-      const preview = (p.blurb || p.body || "").slice(0, 200);
+      const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
+      const preview = rawPreview.slice(0, 200);
+      const previewTail = rawPreview.length > 200 ? "…" : "";
       return `
         <article class="network-post" data-testid="collection-post-${p.id}">
           <header class="network-post__meta">
@@ -131,7 +134,7 @@ async function render() {
           <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}">
             <h3 class="network-post__title">${esc(p.title)}</h3>
           </a>
-          <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+          <p class="network-post__body">${esc(preview)}${previewTail}</p>
           <div class="network-post__stats">
             <span class="stat" aria-label="favoritos"><span class="stat__icon" aria-hidden="true">❤</span> ${p.favorite_count || 0}</span>
             <span class="stat" aria-label="comentários"><span class="stat__icon" aria-hidden="true">💬</span> ${p.comment_count || 0}</span>
