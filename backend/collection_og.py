@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from PIL import Image, ImageDraw, ImageFont
 from google.cloud import firestore
@@ -401,7 +401,7 @@ def _escape_html(s: str) -> str:
 
 
 @collection_og_router.get("/collections/{col_id}/share", response_class=HTMLResponse)
-async def collection_share_html(col_id: str, request=None):
+async def collection_share_html(col_id: str, request: Request):
     """Lightweight HTML page with OG meta tags. Social-media crawlers read
     the tags to render a rich preview; human browsers get a meta-refresh
     to the real collection page."""

@@ -313,8 +313,10 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=50)):
 async def get_post(post_id: str, request: Request):
     """Public permalink for a single publication/recommendation.
 
-    Archived posts return 404 to everyone EXCEPT the owner, who can still
-    reach the post via the direct URL from My Office.
+    Archived posts return 404 to everyone EXCEPT:
+      - the post's author (can always reach their own via My Office);
+      - admins, but ONLY for posts authored by an official curator
+        (moderation oversight of the official pipeline).
     """
     snap = fs.collection(POSTS_COL).document(post_id).get()
     if not snap.exists:
@@ -322,8 +324,7 @@ async def get_post(post_id: str, request: Request):
     doc = snap.to_dict() or {}
 
     if doc.get("archived"):
-        # Owner-only visibility: try to identify caller from Firebase ID token
-        # (optional Authorization header). If not the author, hide.
+        # Optional Firebase ID token identifies the caller.
         caller_uid = None
         auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
         if auth_header.lower().startswith("bearer "):
@@ -333,7 +334,24 @@ async def get_post(post_id: str, request: Request):
                 caller_uid = fb_auth.verify_id_token(token).get("uid")
             except Exception:
                 caller_uid = None
-        if caller_uid != doc.get("author_uid"):
+
+        allowed = caller_uid == doc.get("author_uid")
+        if not allowed and caller_uid:
+            # Check admin + author-is-official-curator.
+            from auth_firebase import USERS_COL as _U
+            caller_snap = fs.collection(_U).document(caller_uid).get()
+            caller_data = caller_snap.to_dict() if caller_snap.exists else {}
+            is_admin = caller_data.get("admin") in (True, "true")
+            if is_admin:
+                # Verify the post's author is an official curator.
+                author_uid = doc.get("author_uid")
+                if author_uid:
+                    author_snap = fs.collection(_U).document(author_uid).get()
+                    author_data = author_snap.to_dict() if author_snap.exists else {}
+                    if author_data.get("curator") in (True, "true"):
+                        allowed = True
+
+        if not allowed:
             raise HTTPException(status_code=404, detail="not_found")
 
     return _serialize_post(doc)

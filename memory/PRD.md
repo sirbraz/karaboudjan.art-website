@@ -967,6 +967,14 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+## Iter36 (2026-02-07) — Admin visibility over archived curator posts
+- **Regra nova**: `GET /api/posts/{id}` para post arquivado agora retorna 200 também para **admins** quando o autor do post é **curador oficial** (`curator=true`). Continua 404 para anônimos e usuários comuns; autor sempre vê o próprio.
+- Motivação: admin precisa auditar arquivamentos suspeitos no pipeline oficial mesmo após o curador arquivar.
+- **Fix aplicado em**: `/app/backend/posts.py::get_post` — verificação `admin ∈ {True, "true"}` + `author.curator ∈ {True, "true"}`.
+- **Fix minor iter35**: `collection_og.py::collection_share_html(request: Request)` — annotation adicionada para FastAPI injetar o Request e resolver `base_url` corretamente por ambiente.
+- **Teste**: `test_iter36_admin_archived_curator.py` — 3/3 verdes (anon 404, autor 200, admin 200 vendo curador).
+- Suite total: iter35 12/12 verdes (regressão) + iter36 3/3 verdes.
+
 ## Iter34 (2026-02-07) — Coleções avançadas + bug fixes de UX
 ### Novas features
 - **Filtro de curador na Fiscalização** (`office.html` + `office.js`): `<select data-role="curator-filter">` ao lado dos chips de status. Popula dinamicamente com os autores presentes no payload atual; filtra client-side sem novo request. Preserva a seleção quando o status é trocado.
