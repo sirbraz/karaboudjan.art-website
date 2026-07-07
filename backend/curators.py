@@ -131,14 +131,17 @@ def _build_featured() -> list[dict]:
         # Preview posts from the top collection (for the card)
         preview_posts = []
         if top_col:
-            from posts import _serialize_post
+            from posts import _serialize_post, _is_hidden_post
             for it in top_col["items"][:4]:
                 pid = it.get("post_id")
                 if not pid:
                     continue
                 ps = fs.collection(POSTS_COL).document(pid).get()
                 if ps.exists:
-                    preview_posts.append(_serialize_post(ps.to_dict() or {}))
+                    pd = ps.to_dict() or {}
+                    if _is_hidden_post(pd):
+                        continue
+                    preview_posts.append(_serialize_post(pd))
 
         # Serialize top-voted post snapshot
         top_voted_serialized = None

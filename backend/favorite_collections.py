@@ -400,7 +400,7 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
     determinative — they weigh 10x more than raw favorite engagement.
     Only collections created in the last 30 days count as "destaques do mês".
     """
-    from posts import _serialize_post
+    from posts import _serialize_post, _is_hidden_post
     from auth_firebase import USERS_COL, _serialize_user
 
     all_cols = list(fs.collection(COL_COL).limit(500).stream())
@@ -441,7 +441,9 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
             if ps.exists:
-                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+                pd_ = ps.to_dict() or {}
+                if not _is_hidden_post(pd_):
+                    preview_posts.append(_serialize_post(pd_))
 
         owner = None
         u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
@@ -499,7 +501,7 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
     collections **owned by curators** and **created in the last 30 days**,
     sorted by follower_count (saves) so the most-loved rise to the top.
     """
-    from posts import _serialize_post
+    from posts import _serialize_post, _is_hidden_post
     from auth_firebase import USERS_COL, _serialize_user
 
     cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
@@ -550,7 +552,9 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
             if ps.exists:
-                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+                pd_ = ps.to_dict() or {}
+                if not _is_hidden_post(pd_):
+                    preview_posts.append(_serialize_post(pd_))
 
         owner = None
         u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
@@ -774,7 +778,7 @@ async def suggest_items(col_id: str, limit: int = Query(5, ge=1, le=10), user: d
         scored.append((score, pd))
 
     scored.sort(key=lambda t: (t[0], t[1].get("created_at") or ""), reverse=True)
-    from posts import _serialize_post
+    from posts import _serialize_post, _is_hidden_post
     return {
         "results": [_serialize_post(pd) for _, pd in scored[:limit]],
         "seed_area": area,
@@ -896,7 +900,7 @@ async def get_collection(
 ):
     """Public — anyone can view a collection page by ID (share-friendly),
     EXCEPT private collections which are only visible to their owner."""
-    from posts import _serialize_post  # avoid cycles
+    from posts import _serialize_post, _is_hidden_post  # avoid cycles
 
     ref = fs.collection(COL_COL).document(col_id)
     snap = ref.get()
@@ -932,7 +936,12 @@ async def get_collection(
         ps = fs.collection(POSTS_COL).document(pid).get()
         if not ps.exists:
             continue
-        out_posts.append(_serialize_post(ps.to_dict() or {}))
+        pd = ps.to_dict() or {}
+        # Skip archived / soft-deleted posts — otherwise the card links to
+        # a "Publicação não encontrada" page for everyone but the author.
+        if _is_hidden_post(pd):
+            continue
+        out_posts.append(_serialize_post(pd))
 
     # Owner snapshot for the public page
     owner = None
@@ -1152,7 +1161,7 @@ async def collections_followed_by_me(
             owner = _serialize_user(cdoc.get("uid", ""), us.to_dict())
 
         # Load first 4 preview posts for the cover mosaic
-        from posts import _serialize_post
+        from posts import _serialize_post, _is_hidden_post
         preview_posts = []
         for it in items[:4]:
             pid = it.get("post_id")
@@ -1160,7 +1169,9 @@ async def collections_followed_by_me(
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
             if ps.exists:
-                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+                pd_ = ps.to_dict() or {}
+                if not _is_hidden_post(pd_):
+                    preview_posts.append(_serialize_post(pd_))
 
         results.append({
             "collection": _serialize(cdoc, items),
@@ -1241,7 +1252,7 @@ async def collections_by_username(
     docs.sort(key=lambda t: (t[1].get("created_at") or ""), reverse=True)
     docs.sort(key=_sort_key)
 
-    from posts import _serialize_post
+    from posts import _serialize_post, _is_hidden_post
     owner_snap = fs.collection(USERS_COL).document(uid).get()
     owner = _serialize_user(uid, owner_snap.to_dict()) if owner_snap.exists else None
 
@@ -1255,7 +1266,9 @@ async def collections_by_username(
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
             if ps.exists:
-                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+                pd_ = ps.to_dict() or {}
+                if not _is_hidden_post(pd_):
+                    preview_posts.append(_serialize_post(pd_))
         results.append({
             "collection": _serialize(d, items),
             "preview_posts": preview_posts,

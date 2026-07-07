@@ -821,12 +821,73 @@ img.notif-avatar { object-fit: cover; }
     text-align: center;
     color: #6b7280;
 }
+/* Elegant not-found placeholder — used when the post is archived,
+ * soft-deleted or never existed. We show only this card (comments and
+ * article containers are hidden by JS). */
+.post-notfound {
+    padding: 80px 20px 120px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.post-notfound__card {
+    max-width: 460px;
+    width: 100%;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 16px;
+    padding: 44px 32px 40px;
+    box-shadow: 0 25px 60px -30px rgba(0,30,45,0.28);
+    text-align: center;
+    animation: postNotFoundIn 0.35s ease-out;
+}
+@keyframes postNotFoundIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.post-notfound__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0088A9, #24252A);
+    color: #fff;
+    margin: 0 auto 18px;
+    box-shadow: 0 12px 24px -12px rgba(0,136,169,0.6);
+}
 .post-notfound h2 {
     font-family: "Libre Baskerville", Georgia, serif;
     color: #24252A;
-    margin-bottom: 10px;
+    font-size: 1.6rem;
+    margin: 0 0 12px;
+}
+.post-notfound p {
+    color: #6b7280;
+    line-height: 1.55;
+    margin: 0 0 24px;
+    font-size: 0.95rem;
+}
+.post-notfound__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 24px;
+    background: #24252A;
+    color: #fff !important;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.post-notfound__cta:hover {
+    background: #0088A9;
+    transform: translateY(-1px);
 }
 .post-notfound a { color: #0088A9; text-decoration: none; }
+.post-notfound a:hover { text-decoration: underline; }
 
 .post-view {
     background: #fff;

@@ -119,6 +119,21 @@ def _serialize_post(doc: dict) -> dict:
     }
 
 
+def _is_hidden_post(doc: dict) -> bool:
+    """A post is 'hidden from public listings' when it is archived by the
+    author OR sitting in the 7-day soft-delete trash. Callers that render
+    clickable post links MUST skip hidden posts — otherwise users click
+    into a 'Publicação não encontrada' page. Admin-only endpoints (fisc)
+    intentionally bypass this filter."""
+    if not doc:
+        return True
+    if doc.get("archived"):
+        return True
+    if doc.get("pending_delete_at"):
+        return True
+    return False
+
+
 def _attach_author(uid: str, profile: dict, payload: dict) -> dict:
     payload["author_uid"] = uid
     payload["author_username"] = profile.get("username")
@@ -497,7 +512,12 @@ async def personalized_feed(
             .limit(limit * 3)
         )
         for snap in q.stream():
-            items.append(_serialize_post(snap.to_dict() or {}))
+            d = snap.to_dict() or {}
+            # Skip archived / soft-deleted posts — they'd link to a
+            # "Publicação não encontrada" page for followers.
+            if _is_hidden_post(d):
+                continue
+            items.append(_serialize_post(d))
     # Merge sort + trim to limit
     items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
     return {"results": items[:limit]}

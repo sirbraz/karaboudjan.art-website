@@ -1,0 +1,33 @@
+{
+  "summary": "Iter35 fully validated. Backend: 12/12 pytest passing — Collection OG PNG (200, valid PNG, cache-bust variants both 200, 404 for unknown, 404 for private) + Share HTML (OG/Twitter meta tags, absolute og:image URL pointing to /og.png, meta-refresh to /pages/collection.html) + archived-post filtering across list_my_collections preview_posts, collection detail, popular_collections previews, personalized feed, favorites, AND author-visible /posts/me still includes archived. Frontend: not-found placeholders for both post.html (comments-section hidden via [hidden] attribute + article hidden + icon + Publicação indisponível heading + 'Voltar para a home' CTA) and collection.html verified. Collection Share button copies /api/collections/{id}/share URL, label swaps to 'Link copiado!', title attribute mentions WhatsApp/Twitter/Slack, and pasting the URL in a new tab meta-refreshes to /pages/collection.html?id=<id>.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/collections/{id}/share",
+        "issue": "In collection_og.py the function signature is `async def collection_share_html(col_id: str, request=None)` — the `request` kwarg is UNTYPED, so FastAPI does NOT inject the Request object and it stays None. Consequence: `base` always falls through to the hardcoded 'https://karaboudjan.art' default, so og:image URL and the meta-refresh target both point at the production domain regardless of which host served the /share endpoint. On the preview deployment (cover-fetch.preview.emergentagent.com) the meta-refresh sent us to karaboudjan.art (currently a Squarespace 'under construction' page) instead of the preview /pages/collection.html — same-host preview flow works but ONLY because the host coincidentally serves the same collection. Fix: `from fastapi import Request` and change signature to `request: Request`."
+      }
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter35_notfound_og_share.py",
+    "/app/test_reports/pytest/iter35.xml"
+  ],
+  "action_items": [
+    "Fix collection_og.py::collection_share_html — annotate `request: Request` (import from fastapi) so request.base_url returns the actual host and og:image / meta-refresh URLs match the deploy environment instead of always resolving to karaboudjan.art."
+  ],
+  "critical_code_review_comments": [
+    "collection_og.py in-memory _OG_CACHE dict is a per-worker cache; with multiple uvicorn workers a curator's cover change will invalidate only one worker's copy, so social re-crawls may see stale images for up to 10 min per worker. Consider using the existing Firestore-backed system/popular_cache pattern for cross-worker consistency, or add ?v=<cover-hash> as required (which the frontend does).",
+    "_load_collection_and_items() does sequential Firestore .get() calls for each of the first 4 items (up to 4 round-trips + 1 owner get + 1 col get). Fine for a warm cache but visible latency (~1-2s on the first render — I saw ~1s on the initial og.png request). Consider fs.get_all([...refs]) batch fetch.",
+    "Iter34 review already flagged favorite_collections.py length; still 1266+ lines — worth splitting since this iter added _is_hidden_post filters in 5 more places."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter35_notfound_og_share.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% (all 4 flows verified)"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin+curator); qa.bob@example.com / Test1234! (curator). Alice's public collection id used: 092ba98c7f0b4c3fa34a721ab1ac848f.",
+  "seed_data_creation": "During HiddenPostFiltering fixture: created a TEST_iter35 archived publication by Bob, added to Alice's public collection, archived it, then torn down (item removed + post deleted) after the class. On successful teardown no artefacts remain.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter35 pytest file /app/backend/tests/test_iter35_notfound_og_share.py is the regression suite for OG/share endpoints + archived-post filtering. Backend endpoint enums for future reference: POST /api/posts/publications (NOT /api/posts), POST /api/collections/{id}/items, PATCH /api/posts/{id} {archived:true}, GET /api/collections/popular, /me, /{id}. Share endpoint has one known minor bug (see backend_issues.minor) — otherwise all iter35 acceptance criteria pass.",
+  "rca of the issue": "collection_share_html signature bug: FastAPI only injects Request when the parameter is type-annotated as fastapi.Request. Because the code uses `request=None` (no annotation), FastAPI treats it as a plain default kwarg → None. The fallback branch `if not base: base = 'https://karaboudjan.art'` then kicks in, hard-coding the prod domain into every og:image URL and meta-refresh target regardless of the actual host serving /share."
+}

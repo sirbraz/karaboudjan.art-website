@@ -677,6 +677,13 @@ function setFavState(btn, favorited) {
 
 function showNotFound() {
   document.getElementById("loading").hidden = true;
+  // Hide the whole post area AND the comments section — an empty
+  // "Carregando…" comments card next to the not-found notice is confusing
+  // and unprofessional. The user should see the notice, nothing else.
+  const postEl = document.getElementById("post");
+  if (postEl) postEl.hidden = true;
+  const commentsEl = document.querySelector('[data-testid="comments-section"]');
+  if (commentsEl) commentsEl.hidden = true;
   document.getElementById("notfound").hidden = false;
 }
 

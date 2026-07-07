@@ -495,6 +495,7 @@ from comments import comments_router as _comments_router  # noqa: E402
 from favorite_collections import collections_router as _collections_router  # noqa: E402
 from curators import curators_router as _curators_router  # noqa: E402
 from curator_og import curator_og_router as _curator_og_router  # noqa: E402
+from collection_og import collection_og_router as _collection_og_router  # noqa: E402
 from blocks import blocks_router as _blocks_router  # noqa: E402
 from account_lifecycle import account_router as _account_router  # noqa: E402
 from transparency import transparency_router as _transparency_router  # noqa: E402
@@ -513,6 +514,7 @@ api_router.include_router(_comments_router)
 api_router.include_router(_collections_router)
 api_router.include_router(_curators_router)
 api_router.include_router(_curator_og_router)
+api_router.include_router(_collection_og_router)
 api_router.include_router(_blocks_router)
 api_router.include_router(_account_router)
 api_router.include_router(_transparency_router)

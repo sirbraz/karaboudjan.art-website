@@ -102,16 +102,29 @@ async function render() {
 
     // Owner controls (share/follow/pin/private) — wire BEFORE early-return
     // so an empty collection still shows the owner toggles.
+    //
+    // The Share button copies the /api/.../share URL (not the raw
+    // /pages/collection.html URL). That share URL renders OG meta tags
+    // server-side, so pasting it into WhatsApp/Twitter/Slack shows a rich
+    // preview with the collection cover + name + item count. Real humans
+    // clicking the link are transparently meta-refreshed to the actual
+    // collection page.
     document.getElementById("col-share-btn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
-      const url = window.location.href;
-      try { await navigator.clipboard.writeText(url); }
-      catch { window.prompt("Copie o link:", url); }
+      const origin = window.location.origin.replace(/\/$/, "");
+      const shareUrl = `${origin}/api/collections/${encodeURIComponent(id)}/share`;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        ok = true;
+      } catch {
+        try { window.prompt("Copie o link:", shareUrl); ok = true; } catch { /* noop */ }
+      }
       const span = btn.querySelector("span");
       const original = span.textContent;
-      span.textContent = "Copiado!";
+      span.textContent = ok ? "Link copiado!" : "Falhou :(";
       btn.classList.add("is-copied");
-      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1800);
     });
     wireFollowButton(id);
     loadFollowersStrip(id);

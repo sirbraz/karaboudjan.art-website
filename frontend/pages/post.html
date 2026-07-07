@@ -115,9 +115,20 @@
         </div>
       </section>
 
-      <div id="notfound" class="post-notfound" data-testid="post-notfound" hidden>>
-        <h2>Publicação não encontrada</h2>
-        <p><a href="/">Voltar para a home</a></p>
+      <div id="notfound" class="post-notfound" data-testid="post-notfound" hidden>
+        <div class="post-notfound__card">
+          <div class="post-notfound__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <circle cx="12" cy="16" r="0.6" fill="currentColor"/>
+            </svg>
+          </div>
+          <h2>Publicação indisponível</h2>
+          <p>Esta publicação foi arquivada, removida ou nunca existiu.<br />
+             Se você é o autor, verifique no <a href="office.html">My Office</a>.</p>
+          <a class="post-notfound__cta" href="/">Voltar para a home</a>
+        </div>
       </div>
     </main>
 

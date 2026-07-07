@@ -91,7 +91,7 @@ async def list_favorites(
     limit: int = Query(50, ge=1, le=100),
     user: dict = Depends(require_firebase_user),
 ):
-    from posts import _serialize_post  # avoid cycles
+    from posts import _serialize_post, _is_hidden_post  # avoid cycles
     from firebase_admin import firestore
 
     q = fs.collection(FAV_COL).where(
@@ -108,7 +108,12 @@ async def list_favorites(
         p_snap = fs.collection(POSTS_COL).document(post_id).get()
         if not p_snap.exists:
             continue
-        d = _serialize_post(p_snap.to_dict() or {})
+        pd = p_snap.to_dict() or {}
+        # Hide archived / soft-deleted posts from the caller's favorites
+        # listing (they'd link to a 'Publicação não encontrada' page).
+        if _is_hidden_post(pd):
+            continue
+        d = _serialize_post(pd)
         d["favorited_at"] = row.get("created_at")
         out.append(d)
     return {"results": out}
