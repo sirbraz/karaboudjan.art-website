@@ -516,8 +516,26 @@ async def get_user_profile(username: str, request: Request):
 
     # Heal follower/following counter drift by recomputing from the follows
     # collection. Cheap for typical accounts (<500 follows). If drift found,
-    # write it back so the next read is even cheaper.
+    # write it back so the next read is even cheaper. Rate-limited by a
+    # 60-second per-process TTL cache so popular profiles don't rescan on
+    # every anon page-view.
     user_data = user_snap.to_dict() or {}
+    _try_heal_follow_counts(uid, user_data)
+
+    return _serialize_user(uid, user_data, include_email=False)
+
+
+_HEAL_CACHE: dict[str, float] = {}
+_HEAL_TTL_SECONDS = 60
+
+
+def _try_heal_follow_counts(uid: str, user_data: dict):
+    import time
+    now_ts = time.time()
+    last = _HEAL_CACHE.get(uid, 0)
+    if now_ts - last < _HEAL_TTL_SECONDS:
+        return
+    _HEAL_CACHE[uid] = now_ts
     try:
         from follows import FOLLOWS_COL
         real_followers = sum(1 for _ in fs.collection(FOLLOWS_COL).where(
@@ -536,9 +554,7 @@ async def get_user_profile(username: str, request: Request):
             user_data["follower_count"] = real_followers
             user_data["following_count"] = real_following
     except Exception:
-        pass  # Non-fatal; fall through to stored counters
-
-    return _serialize_user(uid, user_data, include_email=False)
+        pass  # Non-fatal; keep stored counters
 
 
 def _viewer_from_request(request: Request) -> Optional[str]:

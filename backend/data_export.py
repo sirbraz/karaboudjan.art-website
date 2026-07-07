@@ -68,8 +68,13 @@ async def request_export(background_tasks: BackgroundTasks, user: dict = Depends
     ).where(
         filter=firestore.FieldFilter("status", "in", ["processing", "queued"])
     ).limit(1)
-    for _ in existing.stream():
-        raise HTTPException(status_code=409, detail="export_already_in_progress")
+    for snap in existing.stream():
+        d = snap.to_dict() or {}
+        # Return the existing job_id so the client can rejoin instead of retrying blindly.
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "export_already_in_progress", "job_id": d.get("job_id")},
+        )
 
     job_id = secrets.token_urlsafe(12)
     token = secrets.token_urlsafe(24)

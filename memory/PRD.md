@@ -576,3 +576,52 @@ FRONTEND_URL=https://karaboudjan.art
    3. Verificar domínio em https://resend.com/domains (ou usar `onboarding@resend.dev` p/ testes).
    4. Passar API key + "from" email pro agent.
 
+
+---
+
+## Iteração 24 — Resend + LGPD Export + Bugfixes críticos (07 Jul 2026)
+
+**🔴 Bugs críticos corrigidos:**
+- **Vazamento de bloqueio**: `profile.js` usava `fetch` sem token → backend não sabia quem era o viewer → não aplicava 404 para bloqueados. Trocado para `apiFetch` que envia Bearer. Agora bloqueado vê `#notfound` no perfil de quem o bloqueou.
+- **Counter drift de seguidores/seguindo**: `get_user_profile` agora recompõe `follower_count`/`following_count` on-the-fly a partir da coleção `follows`. Salva de volta se houver drift. Cache TTL 60s por-processo pra evitar recontagem em hot profiles.
+
+**🎨 UI fixes:**
+- Botão "Criar coleção" na Estante — troquei do trophy gradient laranja gigante para um pill preto discreto (`.library-create-btn`), fica no `.library-hero__actions` sem invadir o layout.
+- Página `/pages/transparency.html` — header padrão restaurado (`img.logo`, `ul.nav__links`, `.search-container`) — antes usava tags antigas sem CSS aplicado.
+- Painel Admin `.admin-user-list` — agora `display:grid` 2 colunas em desktop (>900px), 1 coluna em mobile.
+
+**📧 Resend (email transacional) — WIRED:**
+- API key configurada em `/app/backend/.env` (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `FRONTEND_URL`).
+- Novo módulo `/app/backend/mailer.py` — wrapper async + templates HTML inline.
+- `POST /api/me/delete` agora envia email real "Sua conta foi deletada" com link de restore. Retorna `email_sent:true`.
+- Template também usado para `data_export_ready_template`.
+
+**💾 LGPD Data Export (enhancement implementada):**
+- `/app/backend/data_export.py` (NEW) — endpoints:
+   - `POST /me/export` → dispara job background, retorna `{job_id, status:'processing'}`. 409 se já houver job (retorna `job_id` existente).
+   - `GET /me/export/{job_id}` → status/download_url quando `done`.
+   - `GET /exports/{token}.zip` → download token-based sem auth (48h TTL).
+- Empacota: `profile.json`, `posts.json`, `comments.json`, `favorites.json`, `collections.json`, `follows.json`, `README.txt`, e `covers/<uid>-*.jpg`.
+- Envia email `data_export_ready_template` com link ao concluir.
+- Frontend: `/pages/settings-export.html` + `settings-export.js` — polling a cada 3s, mostra tamanho do arquivo, link direto pra baixar.
+- Link em Settings: `[data-testid=settings-export-link]`.
+
+**Testes iter24:**
+- `/app/backend/tests/test_iter24_review.py` → 4/4 pytest passing.
+- Testing agent v3: 100% em 10 flows (backend + frontend).
+
+---
+
+## 🟠 Backlog Fase 5 (Moderação) — próxima iteração
+- Modelo `reports` (report profile/comment), página admin com paginação 10.
+- Sistema 3-strikes: `users.strikes`, warning banners no home (`/me/warnings` já placeholder), suspensão 90d/ban 120d.
+- Restringir/banir usuários (temp + perma).
+
+## 🎨 Backlog cosmético
+- Redesign dos cards em `/pages/curators.html` (mais artístico, profissional).
+- Emoji reactions (❤️ 👏 😮 🤔 🎯) apenas em comentários.
+
+## 🔧 Débitos técnicos (do code review)
+- Wire cron (startup task) para `cleanup_expired_exports()` e `hard_delete_expired_accounts()`.
+- Consider stream-based ZIP se houver usuários com milhares de capas.
+
