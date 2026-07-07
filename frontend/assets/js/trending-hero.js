@@ -2,7 +2,7 @@
  * trending-hero.js — "Trending esta semana" hero at the top of the Home page.
  * Uses /api/posts/trending (last-7-days engagement ranking).
  */
-import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { esc } from "./home-common.js";
 
@@ -40,7 +40,7 @@ function renderCard(p, rank) {
         <div class="trending-card__stats" data-testid="trending-stats-${p.id}">
           <span aria-label="${p.favorite_count || 0} favoritos">❤ ${p.favorite_count || 0}</span>
           <span aria-label="${p.comment_count || 0} comentários">💬 ${p.comment_count || 0}</span>
-          <span aria-label="${p.share_count || 0} compartilhamentos">↗ ${p.share_count || 0}</span>
+          <span aria-label="${p.share_count || 0} compartilhamentos" class="th-share">${SHARE_SVG} ${p.share_count || 0}</span>
         </div>
       </div>
     </a>`;

@@ -52,7 +52,7 @@ async function loadTrending() {
                 <span class="gt-item__flame" data-testid="gallery-trending-flame">🔥 Em alta</span>
               </span>
               <h3 class="gt-item__title">${esc(title)}</h3>
-              <span class="gt-item__meta">por ${esc(author)} · ❤ ${p.favorite_count || 0} · 💬 ${p.comment_count || 0} · ↗ ${p.share_count || 0}</span>
+              <span class="gt-item__meta">por ${esc(author)} · ❤ ${p.favorite_count || 0} · 💬 ${p.comment_count || 0}</span>
             </div>
           </a>
         </li>`;

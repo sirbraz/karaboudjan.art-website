@@ -503,3 +503,76 @@ FRONTEND_URL=https://karaboudjan.art
 - Quebrar `server.py` (lifespan events + registro de routers → módulos separados).
 - Extrair `stripHtml()` para util compartilhado (usado em favorites, cards de trending).
 
+
+---
+
+## Iteração 23 — UI Polish + Block Redesign + Danger Zone + Transparência (07 Jul 2026)
+
+**Bugs corrigidos:**
+- Cards da Home "Da sua rede" e Favoritos: (a) preview limpo (sem `<div>` HTML) via `stripHtml()`; (b) card inteiro clicável (não só o título); (c) ícone `↗` substituído por SVG paperplane (`SHARE_SVG` em auth-lib.js).
+- Delete comment/wall/collection/post: todos usam `confirmDialog` bonito em vez de `confirm()`. Padrão único no site inteiro.
+- Botão "Escolher imagem" no editor: agora `#0088A9` bg + branco (readable, era escuro no escuro).
+- Upload de capa: melhor logging de erros (URL/status/body) pra debugar o "404 page not found" reportado — endpoint testado end-to-end via curl (200 OK).
+
+**Sistema de bloqueio redesenhado:**
+- Follow relations **PRESERVADAS** ao bloquear (não são mais severed). Ao desbloquear, tudo volta ao normal — como Instagram/Twitter.
+- Bloqueado NÃO vê profile do bloqueador → `GET /users/:username` retorna 404 quando ou o viewer bloqueou o target ou vice-versa.
+- Bloqueado NÃO aparece em search (`GET /users/search` filtra ambas direções).
+- Comentários de blocked users **filtrados** do `GET /posts/:id/comments`.
+- Botão "Bloquear/Desbloquear" no profile é toggle in-place (não redireciona para Home).
+
+**Post-login banners → Home:**
+- Novo `/assets/js/home-alerts.js` renderiza banners em `#home-alerts`. Login não faz mais delay de 2.5s — redireciona imediatamente com flag `kar_verify_sent` no sessionStorage.
+- Banner de "Verifique seu email" aparece na Home com botão "Reenviar email".
+- Endpoint futuro `/me/warnings` pré-preparado no home-alerts.js para os pop-ups da Fase 5 (3-strikes).
+
+**Danger Zone (Configurações) — estilo GitHub:**
+- Nova seção `[data-testid=settings-danger-zone]` no fim das settings. Header vermelho.
+- **Desativar temporariamente**: `POST /me/deactivate` → conta invisível; próximo login reativa.
+- **Deletar conta** (fluxo 3-step):
+  1. Modal 1: "Antes de deletar…" oferece Desativar em vez.
+  2. Modal 2 `[data-testid=delete-account-modal]`: exige typing exato "DELETAR MINHA CONTA" (botão disabled até bater).
+  3. Confirma → `POST /me/delete` seta `pending_deletion_at`+`restore_token`, retorna `restore_url`. Usuário é deslogado.
+  4. Após 7 dias, `hard_delete_expired_accounts()` limpa (nome → "[CONTA DELETADA]", username liberado).
+- Página `/pages/restore.html?t=<token>` para reversão via link. `POST /api/account/restore/:token` faz o rollback.
+- **⚠ Email NÃO wired ainda** — restore_url é retornado no body da response e copiado ao clipboard via modal. Precisa RESEND_API_KEY do user.
+
+**Página de Transparência pública:**
+- `/pages/transparency.html` + endpoint `GET /transparency/monthly?months=12` agrega da coleção `mod_actions`.
+- 4 summary cards + tabela mensal com posts_removed/comments_removed/bans_temporary/bans_permanent/reports_resolved/warnings_issued/avg_report_resolution_hours.
+- Link no footer de `index.html`. Requer coleção `mod_actions` popular quando Fase 5 rodar.
+
+**Outros ajustes:**
+- Estante do profile paginada em **8 itens/página** com pager `[data-testid=shelf-prev|next|info-<key>]`.
+- Página Sobre — quando logado, título vira "Você faz parte disso", remove botão "Criar conta", mensagem de agradecimento personalizada.
+- Push notifications no settings — toggle NUNCA disabled por permission denied. Clique em estado denied mostra alertDialog com instruções por navegador (Chrome/Firefox/Safari).
+- Post viewer: parágrafos e ícone share fixados via SVG.
+
+**Backend/Firestore:**
+- Novo `account_lifecycle.py` (5 endpoints).
+- Novo `transparency.py` (1 endpoint).
+- `blocks.py`: adiciona `list_blocking_me_uids`, `either_direction_blocked`.
+- `auth_firebase.py`: `get_user_profile` e `search_users` agora usam `Request` para inspecionar viewer.
+- `comments.py`: `list_comments` recebe `Request` e filtra bloqueados.
+
+**Testes (iter23):**
+- `/app/backend/tests/test_iter23_review.py` → 9/9 pytest passing.
+- Frontend testing agent: 100% dos 17 itens validados via Playwright.
+
+---
+
+## 🟠 Ainda pendente (Fase 5 — Moderação)
+
+- Modelo `reports` + endpoints (report profile/comment) e página admin com paginação.
+- Sistema 3-strikes: `users.strikes`, warning banners no home (endpoint `/me/warnings` já placeholder), suspensão 90d/ban 120d.
+- Restringir/banir usuários (temp + permanente).
+- **Emojis de reação** (❤️ 👏 😮 🤔 🎯) — só em COMMENTS, deferred pelo user.
+- **Curadores em destaque** redesign de cards — deferred pra próxima iteração de polish.
+
+## 🔴 Integração pendente (bloqueando o fluxo de email)
+- **Resend**: user precisa criar API key em https://resend.com/api-keys.
+   1. Login → API Keys → Create → "Sending access" → nome (ex: "Karaboudjan Prod").
+   2. Copiar key (começa com `re_`).
+   3. Verificar domínio em https://resend.com/domains (ou usar `onboarding@resend.dev` p/ testes).
+   4. Passar API key + "from" email pro agent.
+

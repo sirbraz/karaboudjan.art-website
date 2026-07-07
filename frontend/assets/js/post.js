@@ -2,7 +2,7 @@
  * post.js — Full render of a single publication or recommendation
  * via /api/posts/{id}. Includes share-to-clipboard button.
  */
-import { API, VERIFIED_SVG, CURATOR_SVG, auth, apiFetch } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG, auth, apiFetch } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
 
@@ -110,6 +110,8 @@ async function render() {
     document.getElementById("post-fav-count").textContent = p.favorite_count || 0;
     document.getElementById("post-cmt-count").textContent = p.comment_count || 0;
     document.getElementById("post-shr-count").textContent = p.share_count || 0;
+    const shrIcon = document.querySelector('[data-role="share-icon"]');
+    if (shrIcon) shrIcon.innerHTML = SHARE_SVG;
 
     // Owner actions (Edit / Archive / Delete) — visible to author OR admin
     await renderOwnerActions(p);

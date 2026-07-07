@@ -2,7 +2,7 @@
  * collection.js — Public collection page. Renders a 2×2 cover from the
  * first four post authors + a network-feed grid of every post.
  */
-import { API, apiFetch, auth, onAuthReady, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, apiFetch, auth, onAuthReady, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
@@ -105,7 +105,7 @@ async function render() {
           <div class="network-post__stats">
             <span class="stat" aria-label="favoritos"><span class="stat__icon" aria-hidden="true">❤</span> ${p.favorite_count || 0}</span>
             <span class="stat" aria-label="comentários"><span class="stat__icon" aria-hidden="true">💬</span> ${p.comment_count || 0}</span>
-            <span class="stat" aria-label="compartilhamentos"><span class="stat__icon" aria-hidden="true">↗</span> ${p.share_count || 0}</span>
+            <span class="stat" aria-label="compartilhamentos"><span class="stat__icon" aria-hidden="true">${SHARE_SVG}</span> ${p.share_count || 0}</span>
           </div>
         </article>`;
     }).join("");
