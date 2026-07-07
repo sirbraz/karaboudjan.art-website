@@ -381,3 +381,32 @@ FRONTEND_URL=https://karaboudjan.art
 - `IMG_RATE_LIMIT=60`, `IMG_RATE_WINDOW=60` — 60 req/min por IP (429 + Retry-After).
 - `IMG_NEG_CACHE_TTL=300` — segundos para memoizar erros upstream (0 desativa).
 - `IMG_STATS_FLUSH_INTERVAL=30` — período do flush de counters para Mongo.
+
+
+### Fase P (Iteração 19) — Bugs P0 + Editor rico + Ownership + Aba Artigos (2026-02-07)
+
+**Fase 1 — Bugs P0 do usuário:**
+- **Home "Artigos mais recentes"** ganhou wrapper `<section class="recent-posts">` com header padrão. Cards `.feed .curator-post-card` mudaram de `aspect-ratio: 3/4` (alto demais, título somia) para **`4/3` + `min-height: 220px`**.
+- **Gallery** libera navegação real: Livros/Filmes/Séries agora linkam para `library.html?area=<X>`.
+- **Estante multi-categoria** com **drop-up** (`bottom: calc(100% + 8px)`). Selecionar troca URL via `history.replaceState` sem full reload. Films/Series exibem placeholder "Nenhum item em X ainda.".
+- **Busca universal**: `search-lib.js` consulta `books` + `films` + `series` + `users`, agrupado por seção. `window.searchBooks` set incondicionalmente. Linkado em index/library/details.
+
+**Fase 2 — Editor + Ownership:**
+- **Backend novos endpoints**:
+  - `POST /api/posts/covers/upload` (Pillow 1600×900 quality 82, 8 MB limit).
+  - `PATCH /api/posts/{id}` owner-only (`title/body/blurb/cover_image/archived`). Content changes bumpa `edited_at`; archive toggle NÃO.
+  - `GET /api/posts?author_username=<u>&include_archived=<bool>`.
+  - Serializer inclui `cover_image`, `cover_seed`, `edited_at`, `archived`.
+- **`editor-lib.js`** novo módulo: `mountRichEditor()` (contenteditable + toolbar de 12 comandos) e `sanitizeHtml()` (whitelist de tags/atributos, força `target=_blank rel=noopener` em anchors externos, bloqueia `javascript:`).
+- **Cover placeholder colorido** (`.cover-placeholder`): hash de `cover_seed` → paleta de 8 gradientes, título centrado sobre o gradiente.
+- **My Office**: form com editor rico + uploader de capa; lista paginada 5x5 in-place; cada card com botões Editar (modal com editor pré-preenchido) / Arquivar / Apagar; cover+título linkam para post detail.
+- **Post detail**: renderiza body com `sanitizeHtml`; cover (imagem OU placeholder); "Última edição: DD/MM/YYYY" quando editado; banner "arquivado" quando `archived=true`; **owner actions** (Editar/Arquivar/Apagar) visíveis SÓ para o autor.
+- **Perfil do curador — aba Artigos**: nova `#profile-articles` renderizada **antes** das reading-lists tabs em curadores; paginação 5x5 in-place; não aparece para não-curadores.
+
+**Testes iteração 19**: 11/11 backend pytest (`test_iter19_editor_ownership.py`) + 100% frontend flows.
+
+**Backlog restante:**
+- 🟠 Fase 3 — Coleções (página de criação, popularidade por saves+views, "Coleções da Curadoria", TTL 1 mês)
+- 🟠 Fase 4 — Seguidores/Bloqueios (páginas 20/página, privacidade, remover seguidor, bloquear + página bloqueados)
+- 🟠 Fase 5 — Moderação (denúncias, restringir/banir, 3 strikes, pop-ups, "[CONTA BANIDA]")
+- 🟢 Fase 6 — LGPD (Danger Zone → deletar conta, Política de Privacidade, banner de cookies)
