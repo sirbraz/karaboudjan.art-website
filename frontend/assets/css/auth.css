@@ -9,13 +9,18 @@
 .auth-shell {
   min-height: calc(100vh - 200px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 72px 20px 60px;
+  padding: 40px 20px 60px;
   background:
     radial-gradient(circle at 15% 20%, rgba(0,136,169,0.10) 0, transparent 55%),
     radial-gradient(circle at 85% 80%, rgba(139,35,37,0.08) 0, transparent 55%),
     linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
+}
+/* Vertically center content only when it's smaller than the viewport — this
+   avoids clipping the top of tall forms (Criar coleção, Register). */
+@media (min-height: 760px) {
+  .auth-shell { align-items: center; padding-top: 60px; }
 }
 
 /* Wrapper introduced by login/register pages to enable the two-column
@@ -922,6 +927,28 @@
   font-size: 0.94rem;
   line-height: 1.55;
   margin: 0 0 22px;
+}
+.ui-modal__input {
+  width: 100%;
+  padding: 10px 14px;
+  margin: 6px 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.94rem;
+  color: #24252A;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ui-modal__input:focus {
+  outline: none;
+  border-color: #0088A9;
+  box-shadow: 0 0 0 3px rgba(0,136,169,0.14);
+}
+.ui-modal__error {
+  color: #B91C1C;
+  font-size: 0.82rem;
+  margin: -8px 0 12px;
 }
 .ui-modal__actions {
   display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;

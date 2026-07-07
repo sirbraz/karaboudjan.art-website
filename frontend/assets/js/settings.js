@@ -5,7 +5,7 @@
 import { auth, apiFetch, mountAuthNav, actionCodeSettings } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { subscribePush, unsubscribePush, getPushState, isPushSupported } from "./push-lib.js";
-import { confirmDialog, alertDialog } from "./ui-modal.js";
+import { confirmDialog, alertDialog, promptDialog } from "./ui-modal.js";
 import {
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -168,12 +168,19 @@ document.getElementById("change-password-btn").addEventListener("click", async (
 
 document.getElementById("change-email-btn").addEventListener("click", async (e) => {
   e.preventDefault();
-  const newEmail = prompt("Digite o novo email:");
+  const newEmail = await promptDialog({
+    title: "Trocar email",
+    message: "Vamos enviar um link de confirmação para o novo endereço. Só depois de clicar nele a troca é efetivada.",
+    placeholder: "novo@email.com",
+    inputType: "email",
+    confirmLabel: "Enviar link",
+    validate: (v) => {
+      if (!v || !v.trim()) return "Digite um email.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())) return "Email inválido.";
+      return null;
+    },
+  });
   if (!newEmail) return;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-    say("Email inválido.", true);
-    return;
-  }
   const btn = e.currentTarget;
   btn.disabled = true; btn.textContent = "Enviando…";
   try {

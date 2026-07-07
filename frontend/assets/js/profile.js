@@ -339,8 +339,9 @@ async function render() {
       banner.className = "profile-blocked-banner";
       banner.dataset.testid = "profile-blocked-banner";
       banner.innerHTML = `
+        <div class="profile-blocked-banner__icon" aria-hidden="true">🚫</div>
         <strong>Você bloqueou @${p.username}.</strong>
-        <div class="profile-blocked-banner__hint">Publicações, comentários e listas de @${p.username} ficam ocultos pra você. Clique em "Desbloquear" acima pra reverter.</div>
+        <div class="profile-blocked-banner__hint">O conteúdo desse perfil (publicações, comentários, listas e coleções) não é exibido enquanto o bloqueio estiver ativo. Se quiser ver o que ele(a) anda compartilhando, clique em "Desbloquear" acima primeiro.</div>
       `;
       // Clear the lists tabs area entirely
       const tabsEl2 = document.getElementById("profile-lists-tabs");

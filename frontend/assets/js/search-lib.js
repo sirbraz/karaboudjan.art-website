@@ -13,7 +13,7 @@
 
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
 import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
-import { API, VERIFIED_SVG, CURATOR_SVG, firebaseConfig } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, firebaseConfig, apiFetch } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -50,7 +50,7 @@ async function globalSearch(text) {
   const filmsP  = areaP("films");
   const seriesP = areaP("series");
 
-  const usersP = fetch(`${API}/users/search?q=${encodeURIComponent(text)}&limit=5`)
+  const usersP = apiFetch(`/users/search?q=${encodeURIComponent(text)}&limit=5`)
     .then((r) => (r.ok ? r.json() : { results: [] }))
     .then((d) => d.results || [])
     .catch(() => []);

@@ -568,15 +568,14 @@ async function mountVoteWidget(post) {
   const downBtn = document.getElementById("vote-down-btn");
   const scoreEl = document.getElementById("vote-score");
 
-  // Only signed-in non-authors can vote
+  // Everyone (signed-in or not) can vote — anonymous uses IP+UA fingerprint.
+  // Post authors are the only exception: they see the widget in read-only mode.
   let user = auth.currentUser;
-  if (!user) {
-    try { await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); }); }
-    catch { /* ignore */ }
-    user = auth.currentUser;
-  }
-  if (!user || user.uid === post.author_uid) {
-    // Show the widget in read-only mode with current score
+  try { await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); }); }
+  catch { /* ignore */ }
+  user = auth.currentUser;
+  const isAuthor = !!user && user.uid === post.author_uid;
+  if (isAuthor) {
     widget.hidden = false;
     upBtn.disabled = true;
     downBtn.disabled = true;

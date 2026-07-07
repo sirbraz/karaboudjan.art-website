@@ -63,3 +63,67 @@ export function confirmDialog(opts = {}) {
 export function alertDialog(opts = {}) {
   return confirmDialog({ ...opts, hideCancel: true, confirmLabel: opts.confirmLabel || "OK" });
 }
+
+/**
+ * promptDialog — pretty replacement for window.prompt().
+ * Returns the entered string, or null if cancelled.
+ * opts: { title, message, placeholder, confirmLabel, cancelLabel, defaultValue, inputType, validate }
+ * `validate(v)` — optional; return string error to show, or falsy to accept.
+ */
+export function promptDialog(opts = {}) {
+  return new Promise((resolve) => {
+    const modal = document.createElement("div");
+    modal.className = "ui-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.dataset.testid = "ui-prompt-modal";
+    modal.innerHTML = `
+      <div class="ui-modal__backdrop" data-close="cancel"></div>
+      <div class="ui-modal__panel">
+        <button type="button" class="ui-modal__close" data-close="cancel" aria-label="Fechar">×</button>
+        <h3 class="ui-modal__title">${esc(opts.title || "Digite:")}</h3>
+        ${opts.message ? `<p class="ui-modal__message">${esc(opts.message).replace(/\n/g, "<br/>")}</p>` : ""}
+        <input type="${opts.inputType || 'text'}"
+               class="ui-modal__input"
+               data-testid="ui-prompt-input"
+               placeholder="${esc(opts.placeholder || '')}"
+               value="${esc(opts.defaultValue || '')}"
+               autocomplete="off"
+               spellcheck="false" />
+        <div class="ui-modal__error" data-testid="ui-prompt-error" hidden></div>
+        <div class="ui-modal__actions">
+          <button type="button" class="ui-modal__btn" data-close="cancel" data-testid="ui-prompt-cancel">${esc(opts.cancelLabel || "Cancelar")}</button>
+          <button type="button" class="ui-modal__btn ui-modal__btn--primary" data-testid="ui-prompt-confirm">${esc(opts.confirmLabel || "Confirmar")}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const input   = modal.querySelector('[data-testid="ui-prompt-input"]');
+    const errEl   = modal.querySelector('[data-testid="ui-prompt-error"]');
+    const confirm = modal.querySelector('[data-testid="ui-prompt-confirm"]');
+    setTimeout(() => input.focus(), 30);
+
+    const close = (val) => {
+      document.removeEventListener("keydown", onKey);
+      modal.remove();
+      resolve(val);
+    };
+    const submit = () => {
+      const v = input.value;
+      const err = opts.validate ? opts.validate(v) : null;
+      if (err) {
+        errEl.textContent = err;
+        errEl.hidden = false;
+        return;
+      }
+      close(v);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close(null);
+      else if (e.key === "Enter") { e.preventDefault(); submit(); }
+    };
+    document.addEventListener("keydown", onKey);
+    modal.querySelectorAll('[data-close]').forEach((el) => el.addEventListener("click", (e) => { e.preventDefault(); close(null); }));
+    confirm.addEventListener("click", (e) => { e.preventDefault(); submit(); });
+  });
+}

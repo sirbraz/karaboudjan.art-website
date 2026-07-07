@@ -254,13 +254,14 @@ async def list_my_posts(
 
 
 @posts_router.get("/posts/trending")
-async def list_trending_posts(limit: int = Query(3, ge=1, le=10)):
+async def list_trending_posts(limit: int = Query(3, ge=1, le=50)):
     """Public — top posts by engagement in the last 7 days. Powers the
-    'Trending esta semana' hero at the top of the Home page."""
+    'Trending esta semana' hero (limit=3 default) and the full page
+    /pages/trending.html (limit=50)."""
     q = (
         fs.collection(POSTS_COL)
         .order_by("created_at", direction=firestore.Query.DESCENDING)
-        .limit(80)
+        .limit(max(200, limit * 4))
     )
     cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     candidates = []

@@ -1,0 +1,65 @@
+{
+  "summary": "Iter26 review — 2 real frontend bugs found; backend 100% green. Backend pytest 6/6 new (test_iter26_review.py) + 32/32 regression (iter20–iter25): (a) BLOCKED SEARCH — Alice blocks Bob → Bob's /api/users/search?q=qa_alice returns 0 hits for qa_alice; sanity check that Alice can still find qa_bob passes; DELETE block restores. (b) ANON VOTE UP+REMOVE — POST /api/posts/{Bubbles}/vote {value:1} with NO Authorization and custom User-Agent → vote_up_count +1; GET returns my_vote=1; POST {value:0} → returns to baseline. (c) ANON MULTI-UA — two distinct User-Agent headers both cast +1 → +2 total; each GET returns my_vote=1 for own UA. (d) SIGNED-IN VOTE — POST as Alice with Bearer token → up_count +1; GET my_vote=1; cleanup returns to baseline. (e) TRENDING limit=50 → 200 list of publications; limit=200 → clamps/returns non-500 (verified 200). Frontend (Playwright): (a) /pages/trending.html loads, [data-testid=trending-top3] has 3 podium-card-{1,2,3}, [data-testid=trending-grid] has cards, [data-testid=trending-pager] visible, footer.js injects transparency link; (b) home / has [data-testid=trending-see-all] pointing to 'pages/trending.html'; (c) /pages/post.html?id=<id> as anonymous user shows label 'Vote em mim!' (no Spanish 'Vótame'); [data-testid=vote-up-btn] not disabled → clicking increments [data-testid=vote-widget-score] from 3→4 without login; (d) /pages/settings.html #change-email-btn opens [data-testid=ui-prompt-modal] with input/confirm/cancel testids; submitting 'not-an-email' → modal stays, [data-testid=ui-prompt-error] shows 'Email inválido.'; cancel closes modal; (e) 900x760 viewport: register.html + collection-new.html — .auth-card titles ('Criar conta', 'Criar coleção') fully visible (title.top≥0), not clipped. TWO FRONTEND BUGS DISCOVERED (see frontend_issues).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "profile.js (blocked banner)",
+        "issue": "When Alice has blocked Bob, GET /api/users/qa_bob returns is_blocked_by_me=true (confirmed via network) but [data-testid=profile-blocked-banner] is NEVER inserted into the DOM. Root cause: profile.js line 337 does document.getElementById('profile-lists-content') and line 347/348 uses 'profile-lists-tabs' / 'profile-lists-content', but /app/frontend/pages/profile.html declares id=\"lists-content\" and id=\"lists-tabs\" (they only have data-testid=profile-lists-*). Both getElementById calls return null → the banner is created but never appended, and the tabs never hidden. Fix: change profile.js to document.getElementById('lists-content') and 'lists-tabs' (or add id=profile-lists-* to the HTML).",
+        "selector": "[data-testid=profile-blocked-banner]",
+        "priority": "HIGH"
+      },
+      {
+        "component": "trending.js / trending.html",
+        "issue": "console.warn 'trending load failed TypeError: Cannot set properties of null (setting textContent)' at trending.js:79 → info.textContent. trending.js queries document.getElementById('trending-info') but /app/frontend/pages/trending.html declares only data-testid=\"trending-info\" on the <span class=\"pager-info\"> without an id attribute. Impact: 'Página X de Y' label never renders (span is empty); prev/next buttons still work but page count is invisible. Also throws a caught error that falls into the catch clause and REPLACES the whole grid with 'Não foi possível carregar' if the exception happens BEFORE grid was written — actually here the grid was already rendered so the catch merely logs. Fix: add id=\"trending-info\" to the <span> in trending.html (line 46) OR change the JS to document.querySelector('[data-testid=trending-info]').",
+        "selector": "[data-testid=trending-info] / #trending-info",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_details": {
+    "backend_new_tests": "6/6 passed in /app/backend/tests/test_iter26_review.py",
+    "backend_regression": "32/32 passed across iter20-iter25 pytest files",
+    "anon_vote_up": "anon UA 'karaboudjan-testagent-A/1.0' POST /vote value:1 → up_count +1; GET returns my_vote=1; value:0 returns to baseline",
+    "anon_vote_multi_ua": "two distinct UAs POST value:1 → +2 total (each is a separate voter)",
+    "signed_in_vote": "Alice Bearer token POST value:1 → +1 up_count; GET my_vote=1; value:0 rollback",
+    "blocked_search": "Bob GET /api/users/search?q=qa_alice returns results list with 0 qa_alice entries after Alice blocks Bob",
+    "trending_endpoint": "/api/posts/trending?limit=50 returns 200 list ≤50 items; limit=200 does not 500",
+    "trending_page_ui": "podium 3 cards; grid ≥1 card; pager visible; footer.transparency-link injected",
+    "home_see_all": "[data-testid=trending-see-all] href='pages/trending.html' on /",
+    "vote_widget_label": "post.html widget contains 'Vote em mim!' — 'Vótame' NOT found; vote-up-btn NOT disabled for anon; clicking increments score 3→4",
+    "email_modal": "opens with ui-prompt-modal/input/confirm/cancel testids; validate() on submit shows 'Email inválido.' for 'not-an-email' and keeps modal open; cancel closes modal",
+    "cards_layout_900x760": "register.html card.top=77.9 title.top=118.9; collection-new.html card.top=82.9 title.top=161.9 — both titles fully visible (top>=0). NOTE: align-items resolved to 'center' (not flex-start) at exactly 760px height because @media(min-height:760px) inclusive-of-boundary; but nothing clipped, so acceptable."
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter26_review.py",
+    "/app/test_reports/pytest/iter26.xml"
+  ],
+  "action_items": [
+    "FIX profile.js — replace getElementById('profile-lists-content')/('profile-lists-tabs') with getElementById('lists-content')/('lists-tabs') OR add id=profile-lists-content / id=profile-lists-tabs to /app/frontend/pages/profile.html. This makes the blocked-user banner actually appear.",
+    "FIX trending.html — add id=\"trending-info\" to the <span class=\"pager-info\" data-testid=\"trending-info\"> element (line 46), so trending.js can populate the 'Página X de Y' label. Alternatively change trending.js:19 to use querySelector('[data-testid=trending-info]').",
+    "OPTIONAL: The change-email modal validates on submit (inline error) — this satisfies 'validated' in the spec. If the intent was to keep the confirm button visually disabled until email is valid, that's a UX enhancement not covered by this implementation."
+  ],
+  "critical_code_review_comments": [
+    "profile.js:337 — using getElementById with an id that doesn't exist in profile.html is a silent failure surface. Prefer querySelector('[data-testid=...]') to keep the testid the single source of truth, OR always mirror data-testid to id when both are used (a codebase-wide convention).",
+    "trending.js — same silent-null issue with getElementById('trending-info'). The catch clause at trending.js:93 masks it as 'trending load failed', which is misleading because the fetch actually succeeded — the error is a downstream DOM issue.",
+    "votes.py cast_vote — anonymous voting via IP+UA hash is spoofable (X-Forwarded-For, curl -A) so vote inflation is trivial. Acceptable for MVP but should be rate-limited and later moved behind a captcha / one-vote-per-fingerprint-per-N-hours rule.",
+    "ui-modal.js promptDialog — validate() only fires on submit; the confirm button never disables. If we want a stricter UX, wire an 'input' listener that toggles confirm.disabled based on validate(v). Current behavior does honor the spec ('disabled/validated')."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter26_review.py (NEW)",
+    "/app/test_reports/pytest/iter26.xml (NEW)"
+  ],
+  "success_rate": {
+    "backend": "100% (6/6 new + 32/32 regression)",
+    "frontend": "~78% (7/9 iter26 UI items pass; 2 real bugs: blocked banner missing + trending-info id mismatch)"
+  },
+  "test_credentials": "qa.alice@example.com / Test1234! (admin, uid 8itb7O3u30cu4QRL1XDakgtjc3e2, username qa_alice); qa.bob@example.com / Test1234! (curator, uid 2rluwB9YdOf8495sk9eMxFlvZqc2, username qa_bob)",
+  "seed_data_creation": "All tests self-clean: (a) Anon votes rolled back to 0; (b) Alice signed-in vote on Bubbles post d6f94d3e7e4946cdb43cf792a4334bd4 reset to 0; (c) Any Alice→Bob block created during a test is DELETEd in finally block. No persistent side-effects.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iter26: backend 100% green. Two frontend bugs both are trivial id mismatches: (1) profile.js expects id='profile-lists-content'/'profile-lists-tabs' but profile.html has id='lists-content'/'lists-tabs'; (2) trending.html span data-testid=trending-info lacks matching id. After E1 fixes, re-run: (a) Playwright — block Bob then goto profile.html?u=qa_bob and assert [data-testid=profile-blocked-banner] visible with '🚫' + 'Você bloqueou @qa_bob' + 'O conteúdo desse perfil'; (b) trending page — assert [data-testid=trending-info] textContent matches /Página \\d+ de \\d+/ and no console.warn 'trending load failed'. Trending post_id used for votes: d6f94d3e7e4946cdb43cf792a4334bd4. Bubbles is the author.",
+  "rca of the issue": "BUG1 (blocked banner): profile.js line 337 `document.getElementById('profile-lists-content')` returns null because the actual HTML at /app/frontend/pages/profile.html line 77 uses id=\"lists-content\" (only data-testid=profile-lists-content). Since the code returns null but then does `contentEl2.appendChild(banner)` inside an `if (contentEl2)` guard, banner is silently dropped. Reproduce: login as Alice → POST /api/users/qa_bob/block → visit /pages/profile.html?u=qa_bob → banner missing (confirmed via SCAN by class .profile-blocked-banner returned present=false). Mitigation: change JS to 'lists-content'/'lists-tabs' or add those ids to HTML. BUG2 (trending-info): trending.js line 19 `document.getElementById('trending-info')` returns null → line 79 `info.textContent = ...` throws TypeError. Caught by outer catch at load() → grid already had content so page seems fine, but pager info label is empty. Mitigation: add id='trending-info' to the <span> in trending.html line 46."
+}
