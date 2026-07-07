@@ -24,7 +24,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
@@ -249,6 +249,9 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=10)):
         d = snap.to_dict() or {}
         if (d.get("created_at") or "") < cutoff:
             continue
+        if d.get("archived"):
+            # Archived posts are only visible to the owner in My Office.
+            continue
         p = _serialize_post(d)
         engagement = (
             (p.get("favorite_count") or 0)
@@ -265,12 +268,33 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=10)):
 
 
 @posts_router.get("/posts/{post_id}")
-async def get_post(post_id: str):
-    """Public permalink for a single publication/recommendation."""
+async def get_post(post_id: str, request: Request):
+    """Public permalink for a single publication/recommendation.
+
+    Archived posts return 404 to everyone EXCEPT the owner, who can still
+    reach the post via the direct URL from My Office.
+    """
     snap = fs.collection(POSTS_COL).document(post_id).get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
-    return _serialize_post(snap.to_dict() or {})
+    doc = snap.to_dict() or {}
+
+    if doc.get("archived"):
+        # Owner-only visibility: try to identify caller from Firebase ID token
+        # (optional Authorization header). If not the author, hide.
+        caller_uid = None
+        auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header.split(" ", 1)[1]
+            try:
+                from firebase_admin import auth as fb_auth
+                caller_uid = fb_auth.verify_id_token(token).get("uid")
+            except Exception:
+                caller_uid = None
+        if caller_uid != doc.get("author_uid"):
+            raise HTTPException(status_code=404, detail="not_found")
+
+    return _serialize_post(doc)
 
 
 _SHARE_COOLDOWN_SEC = 30

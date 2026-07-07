@@ -116,6 +116,48 @@ export function mountRichEditor(host, opts = {}) {
   const surface = host.querySelector(".rich-editor__surface");
   surface.innerHTML = sanitizeHtml(initial);
 
+  // ---- Draft auto-save (localStorage, 3s throttle) ----
+  const draftKey = opts.draftKey || null;
+  let draftTimer = null;
+  const draftBar = document.createElement("div");
+  draftBar.className = "rich-editor__draft";
+  draftBar.hidden = true;
+  host.appendChild(draftBar);
+
+  const saveDraft = () => {
+    if (!draftKey) return;
+    try {
+      localStorage.setItem(draftKey, surface.innerHTML);
+      draftBar.hidden = false;
+      draftBar.textContent = `Rascunho salvo · ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+    } catch {
+      // storage full / disabled — silent
+    }
+  };
+  const scheduleSave = () => {
+    if (!draftKey) return;
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 3000);
+  };
+
+  // If a draft exists, restore it and let the caller decide via `restoreDraft`.
+  if (draftKey && !initial) {
+    const saved = localStorage.getItem(draftKey);
+    if (saved && saved.trim()) {
+      surface.innerHTML = sanitizeHtml(saved);
+      draftBar.hidden = false;
+      draftBar.innerHTML = `Rascunho recuperado · <button type="button" class="rich-editor__draft-discard" data-testid="rich-draft-discard">descartar</button>`;
+      const discardBtn = draftBar.querySelector(".rich-editor__draft-discard");
+      discardBtn.addEventListener("click", () => {
+        surface.innerHTML = "";
+        try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+        draftBar.hidden = true;
+      });
+    }
+  }
+
+  surface.addEventListener("input", scheduleSave);
+
   const exec = (cmd, val = null) => {
     surface.focus();
     // execCommand is deprecated but still the shortest working path for
@@ -164,8 +206,17 @@ export function mountRichEditor(host, opts = {}) {
 
   return {
     getHtml() { return sanitizeHtml(surface.innerHTML); },
-    setHtml(v) { surface.innerHTML = sanitizeHtml(v || ""); },
+    setHtml(v) {
+      surface.innerHTML = sanitizeHtml(v || "");
+      if (draftTimer) clearTimeout(draftTimer);
+    },
     focus() { surface.focus(); },
     isEmpty() { return !surface.textContent.trim(); },
+    clearDraft() {
+      if (draftKey) {
+        try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+      }
+      draftBar.hidden = true;
+    },
   };
 }

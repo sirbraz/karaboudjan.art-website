@@ -2465,6 +2465,7 @@ img.exp-col-card__avatar { object-fit: cover; }
     flex-wrap: wrap;
 }
 .library-hero__text { flex: 1 1 320px; }
+.library-hero__actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .library-area-picker { position: relative; flex-shrink: 0; }
 .library-area-picker__btn {
     display: inline-flex;
@@ -2486,9 +2487,7 @@ img.exp-col-card__avatar { object-fit: cover; }
 .library-area-picker__caret { display: inline-block; transition: transform 0.2s ease; font-size: 0.75rem; }
 .library-area-picker__btn[aria-expanded="true"] .library-area-picker__caret { transform: rotate(180deg); }
 .library-area-picker__menu {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 8px);
+    position: fixed;
     background: #fff;
     list-style: none;
     padding: 6px;
@@ -2497,7 +2496,7 @@ img.exp-col-card__avatar { object-fit: cover; }
     box-shadow: 0 20px 40px -18px rgba(0,0,0,0.35);
     border: 1px solid rgba(0,0,0,0.06);
     min-width: 160px;
-    z-index: 20;
+    z-index: 60;
     animation: libDropUp 0.18s cubic-bezier(.2,.8,.2,1);
 }
 @keyframes libDropUp {

@@ -41,16 +41,23 @@
             <h1 id="library-title">Estante</h1>
             <p id="library-subtitle">Todo o acervo, do primeiro ao último título — navegue por página, sem sobrecarregar seu navegador.</p>
           </div>
-          <div class="library-area-picker" data-testid="library-area-picker">
-            <button id="library-area-btn" class="library-area-picker__btn" type="button" aria-haspopup="listbox" aria-expanded="false" data-testid="library-area-btn">
-              <span id="library-area-label">Livros</span>
-              <span class="library-area-picker__caret" aria-hidden="true">▾</span>
-            </button>
-            <ul class="library-area-picker__menu" id="library-area-menu" role="listbox" hidden>
-              <li role="option" data-area="books"  data-testid="library-area-opt-books">Livros</li>
-              <li role="option" data-area="films"  data-testid="library-area-opt-films">Filmes</li>
-              <li role="option" data-area="series" data-testid="library-area-opt-series">Séries</li>
-            </ul>
+          <div class="library-hero__actions">
+            <a class="hof-trophy-link" href="collection-new.html" data-testid="library-create-collection" title="Criar coleção de livros, filmes ou séries">
+              <span class="hof-trophy-link__icon" aria-hidden="true">＋</span>
+              <span class="hof-trophy-link__label">Criar coleção</span>
+              <span class="hof-trophy-link__arrow" aria-hidden="true">→</span>
+            </a>
+            <div class="library-area-picker" data-testid="library-area-picker">
+              <button id="library-area-btn" class="library-area-picker__btn" type="button" aria-haspopup="listbox" aria-expanded="false" data-testid="library-area-btn">
+                <span id="library-area-label">Livros</span>
+                <span class="library-area-picker__caret" aria-hidden="true">▾</span>
+              </button>
+              <ul class="library-area-picker__menu" id="library-area-menu" role="listbox" hidden>
+                <li role="option" data-area="books"  data-testid="library-area-opt-books">Livros</li>
+                <li role="option" data-area="films"  data-testid="library-area-opt-films">Filmes</li>
+                <li role="option" data-area="series" data-testid="library-area-opt-series">Séries</li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>

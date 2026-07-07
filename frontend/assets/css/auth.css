@@ -7,19 +7,18 @@
 [hidden] { display: none !important; }
 
 .auth-shell {
-  min-height: calc(100vh - 180px);
+  min-height: calc(100vh - 200px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 20px;
+  padding: 72px 20px 60px;
   background: linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
 }
 
-@media (max-width: 500px) {
+@media (max-width: 640px) {
   .auth-shell {
-    padding: 24px 16px;
+    padding: 40px 16px 32px;
     align-items: flex-start;
-    padding-top: 32px;
   }
   .auth-card {
     padding: 28px 22px !important;

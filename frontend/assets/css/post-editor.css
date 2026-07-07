@@ -76,6 +76,61 @@
 .rich-editor__surface img { max-width: 100%; height: auto; border-radius: 6px; margin: 6px 0; }
 .rich-editor__surface ul, .rich-editor__surface ol { padding-left: 24px; margin: 6px 0 12px; }
 
+/* Draft auto-save bar (below the surface) */
+.rich-editor__draft {
+  padding: 6px 14px;
+  border-top: 1px solid #e5e7eb;
+  background: rgba(0,136,169,0.06);
+  font-size: 0.75rem;
+  color: #005f7a;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px;
+}
+.rich-editor__draft-discard {
+  background: transparent; border: none;
+  color: #8B2325; font-weight: 700; cursor: pointer;
+  font-size: 0.75rem; padding: 0;
+  text-decoration: underline;
+}
+.rich-editor__draft-discard:hover { color: #4a0c0e; }
+
+/* --- Collection area toggle (radio pills) ---------------------------- */
+.collection-area-toggle {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f3f4f6;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+.collection-area-toggle__opt {
+  flex: 1 1 auto;
+  cursor: pointer;
+  position: relative;
+}
+.collection-area-toggle__opt input {
+  position: absolute; opacity: 0; pointer-events: none;
+}
+.collection-area-toggle__opt span {
+  display: block;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4b5563;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.collection-area-toggle__opt input:checked + span {
+  background: #24252A;
+  color: #fff;
+  box-shadow: 0 4px 12px -6px rgba(0,0,0,0.35);
+}
+.collection-area-toggle__opt:hover span { color: #24252A; }
+.collection-area-toggle__opt input:checked + span { color: #fff; }
+
 /* ============================================================
    Cover uploader
    ============================================================ */

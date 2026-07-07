@@ -169,6 +169,7 @@ function renderPane(kind) {
       paneState.publication.editor = mountRichEditor(mount, {
         placeholder: "Escreva sua publicação — use a barra acima para formatar.",
         testid: "office-editor-body",
+        draftKey: `karaboudjan:draft:publication:${auth.currentUser ? auth.currentUser.uid : "anon"}`,
       });
     } else {
       wireBookPicker(form);
@@ -202,6 +203,7 @@ function renderPane(kind) {
         form.reset();
         if (isPub) {
           paneState.publication.editor.setHtml("");
+          paneState.publication.editor.clearDraft();
           resetCoverUploader(form);
         }
         await loadList(kind);

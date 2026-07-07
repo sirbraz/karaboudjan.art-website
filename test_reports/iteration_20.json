@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 20 (hotfixes + auto-save + Fase 3 coleções) verified end-to-end. Backend: 4/4 pytest cases pass in /app/backend/tests/test_iter20_hotfixes.py covering archived post visibility matrix (anon=404, owner=200 archived=true, list author_username excludes archived, /posts/trending excludes archived, /posts/me?kind=publication includes archived for owner), POST /collections + PATCH /collections/{id} with dominant_area=books|films|series, GET /collections/popular returns score+follower_count+favorite_score fields with score == follower_count*10 + favorite_score, GET /collections/recent returns only curator-owned collections. Frontend: (1) /pages/register.html at 1920x900 — card top-gap=50px (>=40), bottom-gap=58px (>=40); at 375x800 — .auth-shell paddingTop=40px, alignItems=flex-start, no overlap. (2) /pages/library.html drop-up — clicking [data-testid=library-area-btn] opens [data-testid=library-area-menu] with position:fixed, gap between menu bottom and btn top = 10px (spec 8-15), all three options (books/films/series) present; scroll event closes menu (hidden=true), resize event keeps menu open and repositions. (3) /pages/collection-new.html — all fields present (data-testid=collection-new-area-{books,films,series}, collection-new-{name,desc,submit}), submit created collection via POST /collections with dominant_area=films, redirected to collection.html?id=<hex>. (4) Auto-save de rascunho on /pages/office.html — after typing in contenteditable, localStorage key karaboudjan:draft:publication:<uid> populated with 53-char HTML; label .rich-editor__draft shows 'Rascunho salvo · HH:MM'; after page reload, editor content restored + 'Rascunho recuperado · descartar' shown + [data-testid=rich-draft-discard] button present; clicking discard clears localStorage draft keys (0 remaining). (5) Home / — [data-testid=recent-collections] section has h2='Coleções da Curadoria' and p='As coleções mais salvas entre os curadores neste mês.' (currently hidden with 0 items because no curator-owned collections were created in the last 30 days — expected empty state).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "backend_pytest": "4/4 passed — /app/backend/tests/test_iter20_hotfixes.py",
+    "archived_visibility": "anon GET /posts/{id} -> 404; owner GET -> 200 archived=true; author_username list excludes archived; trending (limit<=10) excludes archived; /posts/me?kind=publication includes archived. Post restored to archived=false in teardown.",
+    "collections_dominant_area": "POST /collections {dominant_area:books} -> 200 with dominant_area=books; PATCH -> dominant_area=films; DELETE cleanup 200 ok:true",
+    "collections_popular": "score == follower_count*10 + favorite_score for all returned entries",
+    "collections_recent_curators_only": "all owner.is_curator=true in returned results",
+    "register_desktop_1920x900": "cardTop=165, headerBottom=115 -> top gap 50; cardBottom=791, footerTop=850 -> bottom gap 58 (>=40 both)",
+    "register_mobile_375x800": ".auth-shell paddingTop=40px, alignItems=flex-start",
+    "library_dropup": "btnTop=240 menuTop=105 (menu ABOVE), gap=10px, position=fixed, opts=[books,films,series]",
+    "library_scroll_close": "dispatch scroll event -> menu.hidden=true",
+    "library_resize_reposition": "dispatch resize event -> menu.hidden=false; left position updated by reposition()",
+    "collection_new_form": "all 6 data-testids present, submit creates collection with dominant_area=films, redirects to collection.html?id=<hex>",
+    "auto_save_draft": "localStorage key karaboudjan:draft:publication:<uid> = HTML (53 chars); label 'Rascunho salvo · 05:15'; after reload editor restores content + 'Rascunho recuperado · descartar' + rich-draft-discard button; discard clears key (0 remaining)",
+    "home_curator_collections": "h2='Coleções da Curadoria', p='As coleções mais salvas entre os curadores neste mês.', section hidden (no curator collections in last 30d — empty state working as designed)"
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter20_hotfixes.py",
+    "/app/test_reports/pytest/iter20.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "library.js reposition: when the button sits close to the top of the viewport (top < menuHeight+18), `above` becomes <=8 and menu falls back BELOW the button. This is the correct guard, but visually it defeats the 'drop-up' intent when e.g. window resize shrinks vertical space or user has just scrolled to top. Consider clamping menu height / shifting up with translateY to always stay above whenever possible.",
+    "/collections/recent depends on Users doc `is_curator` flag; a curator toggle back-and-forth won't invalidate the response since there's no cache — good. But the endpoint reads up to 200 collections + N user docs synchronously per request; add pagination or a materialised curator-collection index once traffic grows.",
+    "POST /collections returns the serialised collection but the top-level shape differs from GET /collections/{id} (top-level fields vs nested {collection}). Frontend collection-new.js appears to handle both; recommend unifying the create/get response shape to reduce client branching.",
+    "Auto-save draft key is namespaced by uid but not by post kind vs recommendation — key already includes 'publication'. If recommendation editor is later added, ensure editor-lib passes a distinct kind so drafts don't overwrite between tabs."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter20_hotfixes.py"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100% (all iter20 flows verified)"},
+  "test_credentials": "qa.bob@example.com / Test1234! (curator, uid 2rluwB9YdOf8495sk9eMxFlvZqc2); qa.alice@example.com / Test1234!",
+  "seed_data_creation": "One transient TEST_iter20_uicol collection created via UI on collection-new.html (id 02b42534385c4c22af390a63e7f1d71e) — DELETED via /api/collections/{id} in cleanup (verified {ok:true}). One TEST_iter20_col collection created via pytest — deleted in fixture teardown. Bob's first publication was toggled archived=true then restored to archived=false in pytest teardown. One localStorage draft key created + discarded via UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter20 fully green. New regression test file /app/backend/tests/test_iter20_hotfixes.py covers archived visibility + collections dominant_area + popular scoring + recent curators filter. Trending endpoint has hard cap limit<=10 (Pydantic validator) — future tests must respect that. Home 'Coleções da Curadoria' section is currently empty because no curator collection meets the (curator owner + created <=30 days ago) criteria — to visualise a non-empty state, seed a curator-owned collection with items in the last 30 days.",
+  "rca of the issue": "N/A — no regressions found."
+}

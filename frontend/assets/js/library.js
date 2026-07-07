@@ -111,10 +111,28 @@ function wireAreaPicker() {
   const btn = document.getElementById("library-area-btn");
   const menu = document.getElementById("library-area-menu");
   if (!btn || !menu) return;
+  const reposition = () => {
+    // Use viewport-fixed coords so the menu is always visually anchored to
+    // the button, immune to flex/wrap gymnastics on the parent row.
+    const r = btn.getBoundingClientRect();
+    menu.style.position = "fixed";
+    // Right-align to the button
+    menu.style.right = "auto";
+    menu.style.left = Math.max(8, Math.round(r.right - menu.offsetWidth)) + "px";
+    // Open ABOVE if there's room; otherwise below.
+    const above = r.top - menu.offsetHeight - 10;
+    if (above > 8) {
+      menu.style.top = above + "px";
+    } else {
+      menu.style.top = (r.bottom + 8) + "px";
+    }
+  };
   const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
   const open = () => {
-    // Menu opens ABOVE the button (drop-up).
-    menu.hidden = false; btn.setAttribute("aria-expanded", "true");
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    // Measure then reposition (menu needs to be in flow to measure).
+    requestAnimationFrame(reposition);
   };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -134,6 +152,8 @@ function wireAreaPicker() {
     if (!menu.contains(e.target) && e.target !== btn) close();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  window.addEventListener("scroll", () => { if (!menu.hidden) close(); }, { passive: true });
+  window.addEventListener("resize", () => { if (!menu.hidden) reposition(); });
 }
 
 window.addEventListener("DOMContentLoaded", () => {

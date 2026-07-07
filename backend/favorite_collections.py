@@ -20,7 +20,7 @@ Endpoints:
 from __future__ import annotations
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -218,11 +218,13 @@ def _refresh_owner_total(uid: str) -> None:
 class CollectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
+    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
 
 
 class CollectionPatch(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
+    dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
 
 
 class ItemIn(BaseModel):
@@ -350,6 +352,7 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
         "uid": user["uid"],
         "name": body.name.strip(),
         "description": (body.description or "").strip(),
+        "dominant_area": body.dominant_area or None,
         "created_at": _now(),
         "order": order,
         "items": [],
@@ -382,22 +385,32 @@ async def reorder_collections(body: ReorderCollectionsIn, user: dict = Depends(r
 
 def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
     """Compute (not cached) the top-N popular collections. Used by the
-    cached endpoint below."""
+    cached endpoint below.
+
+    Scoring: `follower_count * 10 + favorite_score`. Saves (follows) are
+    determinative — they weigh 10x more than raw favorite engagement.
+    Only collections created in the last 30 days count as "destaques do mês".
+    """
     from posts import _serialize_post
     from auth_firebase import USERS_COL, _serialize_user
 
     all_cols = list(fs.collection(COL_COL).limit(500).stream())
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
     scored: List[dict] = []
     for snap in all_cols:
         d = snap.to_dict() or {}
         if not d.get("uses_subcol") and not (d.get("items") or []):
             continue
-        score = _refresh_score_if_stale(d, snap.id)
-        if score <= 0 and not d.get("items") and not d.get("uses_subcol"):
+        if (d.get("created_at") or "") < cutoff:
+            continue  # TTL: destaques só do último mês
+        fav = _refresh_score_if_stale(d, snap.id)
+        followers = int(d.get("follower_count") or 0)
+        score = followers * 10 + fav
+        if score <= 0:
             continue
         if area and d.get("dominant_area") != area:
             continue
-        scored.append({"_doc": d, "_id": snap.id, "score": score})
+        scored.append({"_doc": d, "_id": snap.id, "score": score, "follower_count": followers, "favorite_score": fav})
 
     scored.sort(key=lambda x: x["score"], reverse=True)
     top = scored[:limit]
@@ -428,6 +441,8 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
             "preview_posts": preview_posts,
             "owner": owner,
             "score": entry["score"],
+            "follower_count": entry["follower_count"],
+            "favorite_score": entry["favorite_score"],
         })
     return results
 
@@ -468,25 +483,51 @@ async def popular_collections(
 
 @collections_router.get("/collections/recent")
 async def recent_collections(limit: int = Query(12, ge=1, le=30)):
-    """Public — newest non-empty collections. Powers the 'Novas essa semana'
-    carousel on the Home page."""
+    """Public — "Coleções da Curadoria" carousel on Home. Only shows
+    collections **owned by curators** and **created in the last 30 days**,
+    sorted by follower_count (saves) so the most-loved rise to the top.
+    """
     from posts import _serialize_post
     from auth_firebase import USERS_COL, _serialize_user
 
-    # We can't cheap-filter by created_at descending in Firestore without an
-    # index for a filtered query — read up to 200 recent docs and filter.
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+
     q = fs.collection(COL_COL).order_by(
         "created_at", direction=firestore.Query.DESCENDING
     ).limit(200)
-    results = []
+    # Curator uid cache to avoid re-reading the user doc for every collection
+    curator_cache: dict[str, bool] = {}
+    def _is_curator(uid: str) -> bool:
+        if uid in curator_cache:
+            return curator_cache[uid]
+        u = fs.collection(USERS_COL).document(uid).get()
+        val = bool(u.exists and (u.to_dict() or {}).get("is_curator"))
+        curator_cache[uid] = val
+        return val
+
+    candidates = []
     for snap in q.stream():
         d = snap.to_dict() or {}
-        # Skip empty
+        if (d.get("created_at") or "") < cutoff:
+            continue
         if not d.get("uses_subcol") and not (d.get("items") or []):
+            continue
+        uid = d.get("uid") or ""
+        if not uid or not _is_curator(uid):
             continue
         items = _load_items(d, snap.id)
         if not items:
             continue
+        candidates.append((snap.id, d, items))
+
+    # Sort by follower_count DESC (saves determine popularity among curators)
+    candidates.sort(
+        key=lambda t: int(t[1].get("follower_count") or 0),
+        reverse=True,
+    )
+
+    results = []
+    for cid, d, items in candidates[:limit]:
         preview_posts = []
         for it in items[:4]:
             pid = it.get("post_id")
@@ -506,8 +547,6 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
             "preview_posts": preview_posts,
             "owner": owner,
         })
-        if len(results) >= limit:
-            break
     return {"results": results}
 
 
@@ -525,6 +564,8 @@ async def edit_collection(col_id: str, body: CollectionPatch, user: dict = Depen
         updates["name"] = body.name.strip()
     if body.description is not None:
         updates["description"] = body.description.strip()
+    if body.dominant_area is not None:
+        updates["dominant_area"] = body.dominant_area
     if updates:
         ref.set(updates, merge=True)
         doc.update(updates)
