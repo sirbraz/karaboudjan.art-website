@@ -144,13 +144,22 @@
   border-radius: 50%;
   justify-content: center;
   overflow: hidden;
+  background: linear-gradient(135deg, #059669 0%, #14532d 100%);
+  border-color: rgba(34,197,94,0.4);
+  box-shadow: 0 4px 14px -6px rgba(20,83,45,0.55);
 }
 .bw-badge.is-collapsed .bw-badge__dot,
 .bw-badge.is-collapsed .bw-badge__title,
 .bw-badge.is-collapsed .bw-badge__stats { display: none; }
 .bw-badge.is-collapsed::before {
-  content: "📊";
-  font-size: 16px;
+  content: "🌱";
+  font-size: 17px;
   line-height: 1;
+  filter: drop-shadow(0 0 6px rgba(34,197,94,0.35));
+  animation: bwLeaf 3.4s ease-in-out infinite;
+}
+@keyframes bwLeaf {
+  0%, 100% { transform: rotate(-4deg) scale(1); }
+  50%      { transform: rotate(4deg)  scale(1.05); }
 }
 .bw-badge.is-collapsed:hover { transform: scale(1.06); }

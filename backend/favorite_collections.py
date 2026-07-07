@@ -589,6 +589,99 @@ async def delete_collection(col_id: str, user: dict = Depends(require_firebase_u
     return {"ok": True}
 
 
+# ---------------------------------------------------------------------------
+# Smart item suggestions — used while a curator is building a collection.
+# Simple lexical similarity (token overlap) over post titles + area filter.
+# No embedding model needed — good enough to unblock curators and cheap.
+# ---------------------------------------------------------------------------
+
+def _tokenize(s: str) -> set[str]:
+    import re
+    if not s:
+        return set()
+    parts = re.findall(r"[a-záàâãéêíóôõúçñü]+", s.lower())
+    STOP = {
+        "a","o","e","de","da","do","das","dos","um","uma","que","com",
+        "para","por","em","no","na","nos","nas","the","and","of","to",
+        "in","on","at","for","is","as","por","com","del","le","la","el",
+    }
+    return {t for t in parts if len(t) >= 3 and t not in STOP}
+
+
+@collections_router.get("/collections/{col_id}/suggestions")
+async def suggest_items(col_id: str, limit: int = Query(5, ge=1, le=10), user: dict = Depends(require_firebase_user)):
+    """Return up to `limit` publication posts that a curator might want to add
+    to their in-progress collection. Ranking:
+
+      score = 3 * token_overlap(collection_name+desc+item_titles, post_title)
+            + 1 * matches_area
+            - already_in_collection
+
+    Only publication posts (kind='publication'), never archived, never
+    already in the collection are returned. Restricted to the collection
+    owner to avoid leaking a bespoke recommender via public URLs.
+    """
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    if doc.get("uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    items = _load_items(doc, col_id)
+    already = {it.get("post_id") for it in items if it.get("post_id")}
+
+    seed_text_parts = [doc.get("name") or "", doc.get("description") or ""]
+    for it in items[:12]:
+        pid = it.get("post_id")
+        if not pid:
+            continue
+        ps = fs.collection(POSTS_COL).document(pid).get()
+        if ps.exists:
+            seed_text_parts.append((ps.to_dict() or {}).get("title") or "")
+
+    seed_tokens = _tokenize(" ".join(seed_text_parts))
+    if not seed_tokens:
+        # No signal → return recent posts in the dominant area as a fallback
+        seed_tokens = set()
+
+    area = doc.get("dominant_area")
+
+    # Pull a healthy window of recent posts and score client-side. Two
+    # hundred is enough for a couple of thousand total posts; scales fine.
+    q = (
+        fs.collection(POSTS_COL)
+        .where(filter=firestore.FieldFilter("kind", "==", "publication"))
+        .order_by("created_at", direction=firestore.Query.DESCENDING)
+        .limit(200)
+    )
+    scored = []
+    for ps in q.stream():
+        pd = ps.to_dict() or {}
+        if pd.get("archived"):
+            continue
+        pid = pd.get("id") or ps.id
+        if pid in already:
+            continue
+        title_tokens = _tokenize(pd.get("title") or "")
+        overlap = len(seed_tokens & title_tokens)
+        area_match = 1 if (area and pd.get("area") == area) else 0
+        # Only surface posts with SOME signal to keep suggestions relevant
+        score = overlap * 3 + area_match
+        if score <= 0:
+            continue
+        scored.append((score, pd))
+
+    scored.sort(key=lambda t: (t[0], t[1].get("created_at") or ""), reverse=True)
+    from posts import _serialize_post
+    return {
+        "results": [_serialize_post(pd) for _, pd in scored[:limit]],
+        "seed_area": area,
+        "seed_token_count": len(seed_tokens),
+    }
+
+
 @collections_router.post("/collections/{col_id}/items")
 async def add_item(col_id: str, body: ItemIn, user: dict = Depends(require_firebase_user)):
     ref = fs.collection(COL_COL).document(col_id)

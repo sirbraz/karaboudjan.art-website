@@ -129,6 +129,7 @@ class ProfileUpdateIn(BaseModel):
     image: Optional[str] = Field(default=None, max_length=2048)
     cover: Optional[str] = Field(default=None, max_length=2048)
     list_visibility: Optional[dict] = None   # {"read": bool, "reading": bool, "dropped": bool, "want": bool}
+    followers_private: Optional[bool] = None
 
     @field_validator("list_visibility")
     @classmethod
@@ -201,6 +202,7 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
         "list_visibility": doc.get("list_visibility") or _default_visibility(),
         "follower_count": doc.get("follower_count", 0),
         "following_count": doc.get("following_count", 0),
+        "followers_private": bool(doc.get("followers_private") or False),
         "posts_streak_weeks": int(doc.get("posts_streak_weeks") or 0),
         "posts_streak_best":  int(doc.get("posts_streak_best")  or 0),
         "favorite_score_total": int(doc.get("favorite_score_total") or 0),
@@ -346,6 +348,8 @@ async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_firebase
         updates["image"] = body.image.strip()
     if body.cover is not None:
         updates["cover"] = body.cover.strip()
+    if body.followers_private is not None:
+        updates["followers_private"] = bool(body.followers_private)
     if body.list_visibility is not None:
         current = fs.collection(USERS_COL).document(uid).get()
         current_doc = current.to_dict() if current.exists else {}

@@ -53,6 +53,24 @@ def _resolve_uid_by_username(username: str) -> Optional[str]:
 follows_router = APIRouter()
 
 
+async def _optional_firebase_user(request):
+    """FastAPI dependency that returns the caller if a valid Bearer token
+    is present, else None. Never raises."""
+    from fastapi import Request as _Req
+    if not isinstance(request, _Req):
+        return None
+    auth = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return None
+    token = auth.split(" ", 1)[1]
+    try:
+        from firebase_admin import auth as fb_auth
+        decoded = fb_auth.verify_id_token(token)
+        return {"uid": decoded["uid"], "email": decoded.get("email")}
+    except Exception:
+        return None
+
+
 @follows_router.post("/follow/{username}")
 async def follow_user(username: str, user: dict = Depends(require_firebase_user)):
     followee_uid = _resolve_uid_by_username(username)
@@ -113,37 +131,98 @@ async def follow_status(username: str, user: dict = Depends(require_firebase_use
 
 
 @follows_router.get("/users/{username}/followers")
-async def followers(username: str, limit: int = Query(50, ge=1, le=100)):
+async def followers(
+    username: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=5000),
+    user: Optional[dict] = Depends(_optional_firebase_user),
+):
     uid = _resolve_uid_by_username(username)
     if not uid:
         raise HTTPException(status_code=404, detail="user_not_found")
-    q = fs.collection(FOLLOWS_COL).where(
-        filter=firestore.FieldFilter("followee_uid", "==", uid)
-    ).limit(limit)
-    out = []
-    for snap in q.stream():
-        d = snap.to_dict()
-        user_snap = fs.collection(USERS_COL).document(d["follower_uid"]).get()
-        if user_snap.exists:
-            out.append(_serialize_user(user_snap.id, user_snap.to_dict()))
-    return {"results": out}
+    _guard_followers_privacy(uid, user)
+    return _paginate_follows("followee_uid", uid, "follower_uid", limit, offset, user)
 
 
 @follows_router.get("/users/{username}/following")
-async def following(username: str, limit: int = Query(50, ge=1, le=100)):
+async def following(
+    username: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=5000),
+    user: Optional[dict] = Depends(_optional_firebase_user),
+):
     uid = _resolve_uid_by_username(username)
     if not uid:
         raise HTTPException(status_code=404, detail="user_not_found")
+    _guard_followers_privacy(uid, user)
+    return _paginate_follows("follower_uid", uid, "followee_uid", limit, offset, user)
+
+
+def _guard_followers_privacy(target_uid: str, caller: Optional[dict]) -> None:
+    """Enforce user.followers_private toggle — only the owner can see their
+    lists when set to private."""
+    snap = fs.collection(USERS_COL).document(target_uid).get()
+    if not snap.exists:
+        return
+    d = snap.to_dict() or {}
+    if d.get("followers_private") and (not caller or caller.get("uid") != target_uid):
+        raise HTTPException(status_code=403, detail="private_list")
+
+
+def _paginate_follows(match_field: str, match_uid: str, project_field: str,
+                     limit: int, offset: int, caller: Optional[dict]) -> dict:
+    from blocks import list_blocked_uids
+    blocked = set()
+    if caller:
+        blocked = list_blocked_uids(caller["uid"])
+    # Fetch a larger window so we can skip blocked users without gaps.
     q = fs.collection(FOLLOWS_COL).where(
-        filter=firestore.FieldFilter("follower_uid", "==", uid)
-    ).limit(limit)
+        filter=firestore.FieldFilter(match_field, "==", match_uid)
+    ).order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit + offset + len(blocked) + 10)
+    seen = 0
     out = []
     for snap in q.stream():
+        if seen < offset:
+            seen += 1
+            continue
         d = snap.to_dict()
-        user_snap = fs.collection(USERS_COL).document(d["followee_uid"]).get()
+        other_uid = d.get(project_field)
+        if not other_uid or other_uid in blocked:
+            continue
+        user_snap = fs.collection(USERS_COL).document(other_uid).get()
         if user_snap.exists:
             out.append(_serialize_user(user_snap.id, user_snap.to_dict()))
-    return {"results": out}
+        if len(out) >= limit:
+            break
+        seen += 1
+    # Roughly report if more exists (best-effort; frontend caps at 20/page)
+    has_more = len(out) >= limit
+    return {"results": out, "limit": limit, "offset": offset, "has_more": has_more}
+
+
+@follows_router.delete("/users/{username}/followers/{follower_username}")
+async def remove_follower(username: str, follower_username: str,
+                          user: dict = Depends(require_firebase_user)):
+    """Owner-only — kick a follower off my followers list."""
+    my_uid = _resolve_uid_by_username(username)
+    if not my_uid or my_uid != user["uid"]:
+        raise HTTPException(status_code=403, detail="forbidden")
+    other_uid = _resolve_uid_by_username(follower_username)
+    if not other_uid:
+        raise HTTPException(status_code=404, detail="user_not_found")
+    fid = _follow_id(other_uid, my_uid)
+    ref = fs.collection(FOLLOWS_COL).document(fid)
+    if not ref.get().exists:
+        return {"ok": True, "removed": False}
+    ref.delete()
+    # Decrement counters
+    fs.collection(USERS_COL).document(my_uid).set(
+        {"follower_count": firestore.Increment(-1)}, merge=True
+    )
+    fs.collection(USERS_COL).document(other_uid).set(
+        {"following_count": firestore.Increment(-1)}, merge=True
+    )
+    return {"ok": True, "removed": True}
 
 
 __all__ = ["follows_router"]

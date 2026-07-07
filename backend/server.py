@@ -495,6 +495,7 @@ from comments import comments_router as _comments_router  # noqa: E402
 from favorite_collections import collections_router as _collections_router  # noqa: E402
 from curators import curators_router as _curators_router  # noqa: E402
 from curator_og import curator_og_router as _curator_og_router  # noqa: E402
+from blocks import blocks_router as _blocks_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -508,6 +509,7 @@ api_router.include_router(_comments_router)
 api_router.include_router(_collections_router)
 api_router.include_router(_curators_router)
 api_router.include_router(_curator_og_router)
+api_router.include_router(_blocks_router)
 
 # Include the router in the main app
 app.include_router(api_router)

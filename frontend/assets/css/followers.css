@@ -1,0 +1,123 @@
+/* Followers/Following page + Blocked page — shared styles */
+
+.followers-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+.followers-back {
+  display: inline-block;
+  color: #6b7280;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.followers-back:hover { color: #24252A; }
+
+.followers-title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.6rem;
+  margin: 0 0 20px;
+  color: #24252A;
+}
+
+.followers-tabs {
+  display: flex;
+  gap: 6px;
+  background: #f3f4f6;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 22px;
+  width: fit-content;
+}
+.followers-tab {
+  padding: 8px 18px;
+  border: none;
+  background: transparent;
+  color: #4b5563;
+  font-family: "Poppins", sans-serif;
+  font-weight: 600;
+  font-size: 0.88rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.followers-tab.is-active {
+  background: #24252A;
+  color: #fff;
+  box-shadow: 0 4px 10px -6px rgba(0,0,0,0.4);
+}
+.followers-tab:not(.is-active):hover { color: #24252A; }
+
+.followers-list {
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+.followers-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  transition: box-shadow 0.15s ease;
+}
+.followers-row:hover { box-shadow: 0 10px 26px -18px rgba(0,0,0,0.2); }
+
+.followers-row__link {
+  display: flex; align-items: center; gap: 14px;
+  flex: 1; min-width: 0;
+  text-decoration: none; color: inherit;
+}
+.followers-row__avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  object-fit: cover; flex-shrink: 0;
+  border: 2px solid #fff; box-shadow: 0 4px 12px -6px rgba(0,0,0,0.2);
+}
+.followers-row__avatar--initial {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #8B2325, #4a0c0e);
+  color: #fff; font-family: "Libre Baskerville", Georgia, serif;
+  font-weight: 700; font-size: 1.1rem;
+}
+.followers-row__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.followers-row__name {
+  font-weight: 600; color: #24252A; font-size: 0.98rem;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.followers-row__handle { font-size: 0.8rem; color: #6b7280; }
+.followers-row__bio {
+  font-size: 0.82rem; color: #4b5563; margin-top: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.followers-row__actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.followers-private, .followers-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: #6b7280;
+  background: #f9fafb;
+  border-radius: 12px;
+  border: 1px dashed #d1d5db;
+  font-size: 0.92rem;
+}
+
+/* ---------- Blocked users page ---------- */
+.blocked-search {
+  width: 100%; max-width: 400px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.blocked-search:focus { outline: none; border-color: #0088A9; box-shadow: 0 0 0 3px rgba(0,136,169,0.14); }
+
+@media (max-width: 640px) {
+  .followers-row { flex-wrap: wrap; }
+  .followers-row__actions { width: 100%; justify-content: flex-end; }
+}

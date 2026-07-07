@@ -12,7 +12,84 @@
   align-items: center;
   justify-content: center;
   padding: 72px 20px 60px;
-  background: linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
+  background:
+    radial-gradient(circle at 15% 20%, rgba(0,136,169,0.10) 0, transparent 55%),
+    radial-gradient(circle at 85% 80%, rgba(139,35,37,0.08) 0, transparent 55%),
+    linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
+}
+
+/* Wrapper introduced by login/register pages to enable the two-column
+   brand+form layout on wider viewports. Falls back cleanly when only
+   the .auth-card is present. */
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  width: 100%;
+  max-width: 960px;
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .auth-layout {
+    grid-template-columns: 1.05fr 1fr;
+    gap: 72px;
+  }
+}
+.auth-brand {
+  color: #24252A;
+  padding: 0 4px;
+}
+.auth-brand__eyebrow {
+  display: inline-block;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0088A9;
+  background: rgba(0,136,169,0.10);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+.auth-brand__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2.1rem;
+  line-height: 1.15;
+  margin: 0 0 14px;
+  color: #24252A;
+  letter-spacing: -0.02em;
+}
+.auth-brand__lead {
+  font-size: 1rem;
+  color: #4b5563;
+  line-height: 1.55;
+  margin: 0 0 22px;
+  max-width: 44ch;
+}
+.auth-brand__points {
+  list-style: none;
+  padding: 0; margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.auth-brand__points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #4b5563;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.auth-brand__points li::before {
+  content: "✓";
+  color: #0088A9;
+  font-weight: 700;
+  font-size: 0.95rem;
+  min-width: 18px;
+}
+@media (max-width: 899px) {
+  .auth-brand { display: none; }
 }
 
 @media (max-width: 640px) {
@@ -27,14 +104,18 @@
 
 .auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 460px;
+  justify-self: end;
   background: #fff;
-  border-radius: 14px;
-  padding: 36px 32px;
+  border-radius: 16px;
+  padding: 40px 36px;
   box-shadow:
     0 30px 60px -40px rgba(0, 30, 45, 0.35),
     0 1px 0 rgba(255, 255, 255, 0.9) inset;
   border: 1px solid rgba(0, 0, 0, 0.05);
+}
+@media (max-width: 899px) {
+  .auth-card { justify-self: center; max-width: 480px; }
 }
 
 .auth-card h1 {

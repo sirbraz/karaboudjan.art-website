@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Seguidores — Karaboudjan.art</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/post-editor.css" />
+    <link rel="stylesheet" href="../assets/css/followers.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Estante</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="curators.html">Curadores</a></li>
+          <li><a href="about.html">Sobre</a></li>
+        </ul>
+      </nav>
+      <div class="search-container search-container--header">
+        <input type="text" id="search-input"
+               placeholder="Buscar livros, filmes, séries, pessoas..."
+               oninput="searchBooks(this.value)"
+               onkeydown="handleSearchKey(event)" />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="followers-shell">
+      <a class="followers-back" href="#" id="followers-back">← Voltar ao perfil</a>
+      <h1 class="followers-title" id="followers-title" data-testid="followers-title">Seguidores</h1>
+      <div class="followers-tabs" role="tablist" data-testid="followers-tabs">
+        <button class="followers-tab is-active" data-mode="followers" role="tab" aria-selected="true" data-testid="followers-tab-followers">Seguidores</button>
+        <button class="followers-tab" data-mode="following" role="tab" aria-selected="false" data-testid="followers-tab-following">Seguindo</button>
+      </div>
+
+      <div class="followers-list" id="followers-list" data-testid="followers-list"></div>
+      <div class="followers-empty" id="followers-empty" hidden data-testid="followers-empty">
+        Nenhum usuário aqui ainda.
+      </div>
+      <div class="followers-private" id="followers-private" hidden data-testid="followers-private">
+        🔒 Este usuário optou por manter suas listas em modo privado.
+      </div>
+
+      <nav class="profile-pager" data-testid="followers-pager" aria-label="Paginação">
+        <button class="profile-pager__btn" id="followers-prev" data-testid="followers-prev" disabled aria-label="Página anterior">←</button>
+        <span class="profile-pager__info" id="followers-info" data-testid="followers-info">1 / 1</span>
+        <button class="profile-pager__btn" id="followers-next" data-testid="followers-next" disabled aria-label="Próxima página">→</button>
+      </nav>
+    </main>
+
+    <footer class="site-footer">
+      <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
+    </footer>
+
+    <script type="module" src="../assets/js/header-toggle.js"></script>
+    <script type="module" src="../assets/js/stats-badge.js"></script>
+    <script type="module" src="../assets/js/search-lib.js"></script>
+    <script type="module" src="../assets/js/followers.js"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script type="module" src="../assets/js/notifications.js"></script>
+  </body>
+</html>
