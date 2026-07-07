@@ -66,6 +66,15 @@ class PublicationIn(BaseModel):
     area: Literal["books", "films", "series"]
     title: str = Field(min_length=3, max_length=140)
     body:  str = Field(min_length=10, max_length=8000)
+    cover_image: Optional[str] = Field(default=None, max_length=500)
+
+
+class PublicationEditIn(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=3, max_length=140)
+    body:  Optional[str] = Field(default=None, min_length=10, max_length=8000)
+    blurb: Optional[str] = Field(default=None, min_length=4, max_length=500)
+    cover_image: Optional[str] = Field(default=None, max_length=500)
+    archived: Optional[bool] = None
 
 
 class RecommendationIn(BaseModel):
@@ -85,6 +94,8 @@ def _serialize_post(doc: dict) -> dict:
         "body": doc.get("body", ""),
         "blurb": doc.get("blurb", ""),
         "book_id": doc.get("book_id"),
+        "cover_image": doc.get("cover_image") or "",
+        "cover_seed": doc.get("cover_seed") or "",
         "author_uid": doc.get("author_uid"),
         "author_username": doc.get("author_username"),
         "author_name": doc.get("author_name"),
@@ -92,6 +103,8 @@ def _serialize_post(doc: dict) -> dict:
         "author_verified": doc.get("author_verified", False),
         "author_is_curator": doc.get("author_is_curator", False),
         "created_at": doc.get("created_at"),
+        "edited_at":  doc.get("edited_at") or None,
+        "archived":   bool(doc.get("archived") or False),
         "favorite_count": int(doc.get("favorite_count") or 0),
         "share_count": int(doc.get("share_count") or 0),
         "comment_count": int(doc.get("comment_count") or 0),
@@ -116,6 +129,9 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
         "id": pid, "kind": "publication",
         "area": body.area, "title": body.title.strip(),
         "body": body.body.strip(),
+        "cover_image": (body.cover_image or "").strip() or "",
+        # Random-ish seed so cover-less posts get a stable coloured placeholder
+        "cover_seed": pid[:8],
         "created_at": _now(),
     }
     _attach_author(user["uid"], profile, doc)
@@ -123,6 +139,45 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
     _fanout_new_post(user["uid"], doc)
     _bump_streak(user["uid"])
     return _serialize_post(doc)
+
+
+@posts_router.patch("/posts/{post_id}")
+async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(require_firebase_user)):
+    """Owner-only edit. Sets `edited_at` when any content field changes.
+    `archived` can be toggled independently and does NOT bump `edited_at`."""
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    if doc.get("author_uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    updates: dict = {}
+    content_changed = False
+    if body.title is not None:
+        updates["title"] = body.title.strip()
+        content_changed = True
+    if body.body is not None:
+        updates["body"] = body.body.strip()
+        content_changed = True
+    if body.blurb is not None:
+        updates["blurb"] = body.blurb.strip()
+        content_changed = True
+    if body.cover_image is not None:
+        updates["cover_image"] = body.cover_image.strip()
+        content_changed = True
+    if body.archived is not None:
+        updates["archived"] = bool(body.archived)
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="nothing_to_update")
+    if content_changed:
+        updates["edited_at"] = _now()
+
+    ref.set(updates, merge=True)
+    merged = {**doc, **updates}
+    return _serialize_post(merged)
 
 
 @posts_router.post("/posts/recommendations")
@@ -282,6 +337,8 @@ async def delete_post(post_id: str, user: dict = Depends(require_firebase_user))
 async def list_public_posts(
     kind: Optional[str] = Query(None),
     area: Optional[str] = Query(None),
+    author_username: Optional[str] = Query(None),
+    include_archived: bool = Query(False),
     limit: int = Query(30, ge=1, le=100),
 ):
     """Public feed of all curator posts (for Home/Gallery landing).
@@ -289,11 +346,14 @@ async def list_public_posts(
     Marks the top-3 posts (by favorite_count + share_count*2 + comment_count)
     among the returned window as `is_trending=True` — powers the "🔥 Em alta"
     badge on the Home cards.
+
+    Filter by `author_username=<u>` to list posts by a single curator (drives
+    the "Artigos" tab on the profile page).
     """
     q = (
         fs.collection(POSTS_COL)
         .order_by("created_at", direction=firestore.Query.DESCENDING)
-        .limit(limit * 2)  # over-fetch so kind/area filters still meet limit
+        .limit(limit * 3)  # over-fetch so kind/area/author filters still meet limit
     )
     out = []
     for snap in q.stream():
@@ -301,6 +361,10 @@ async def list_public_posts(
         if kind and d.get("kind") != kind:
             continue
         if area and d.get("area") != area:
+            continue
+        if author_username and (d.get("author_username") or "").lower() != author_username.lower():
+            continue
+        if not include_archived and d.get("archived"):
             continue
         out.append(_serialize_post(d))
         if len(out) >= limit:

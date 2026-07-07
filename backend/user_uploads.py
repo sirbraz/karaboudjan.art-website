@@ -124,4 +124,76 @@ async def get_user_photo(filename: str):
     )
 
 
+# ---------------------------------------------------------------------------
+# Post cover images — 1200×630-ish landscape covers for curator publications.
+# ---------------------------------------------------------------------------
+POST_COVER_DIR = Path(os.environ.get("POST_COVERS_DIR", "/app/backend/.post_covers"))
+POST_COVER_DIR.mkdir(parents=True, exist_ok=True)
+COVER_MAX_W = 1600
+COVER_MAX_H = 900
+COVER_QUALITY = 82
+
+
+def _process_cover(raw: bytes) -> bytes:
+    img = Image.open(io.BytesIO(raw))
+    img.load()
+    try:
+        from PIL import ImageOps
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    w, h = img.size
+    scale = min(COVER_MAX_W / w, COVER_MAX_H / h, 1.0)
+    if scale < 1.0:
+        img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=COVER_QUALITY, optimize=True, progressive=True)
+    return out.getvalue()
+
+
+@uploads_router.post("/posts/covers/upload")
+async def upload_post_cover(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_firebase_user),
+):
+    """Upload a cover image for a curator publication. Returns the URL, which
+    the caller then sets on the post via PATCH /posts/{id}."""
+    ctype = (file.content_type or "").lower()
+    if not ctype.startswith("image/"):
+        raise HTTPException(status_code=415, detail="not_an_image")
+    raw = await file.read()
+    if len(raw) == 0:
+        raise HTTPException(status_code=400, detail="empty_file")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="file_too_large")
+    try:
+        processed = _process_cover(raw)
+    except Exception as e:
+        logger.warning("Cover processing failed: %s", e)
+        raise HTTPException(status_code=400, detail="invalid_image")
+
+    import uuid as _uuid
+    filename = f"{user['uid']}-{_uuid.uuid4().hex[:10]}.jpg"
+    dest = POST_COVER_DIR / filename
+    dest.write_bytes(processed)
+    url = f"/api/posts/covers/{filename}"
+    return {"ok": True, "cover_image": url}
+
+
+@uploads_router.get("/posts/covers/{filename}")
+async def get_post_cover(filename: str):
+    if "/" in filename or ".." in filename or not filename.endswith(".jpg"):
+        raise HTTPException(status_code=400, detail="bad_filename")
+    path = POST_COVER_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="not_found")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 __all__ = ["uploads_router"]

@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 19 (Fase 1 bugs + Fase 2 rich editor + ownership) verified end-to-end. Backend: 11/11 new pytest cases pass covering PATCH /posts/{id} ownership (owner=edits+edited_at, non-owner=403, missing=404, archive toggle does NOT bump edited_at + list filters), author_username filter, include_archived filter, and POST /posts/covers/upload (auth-required, image validation, roundtrip to GET /posts/covers/{file}). Frontend: Home 'Artigos mais recentes' section renders with correct title/subtitle, 3-col 4:3 cards with area pill + author + 🔥 Em alta badge. Gallery no longer has 'Em breve' — Films/Series link to library.html?area=X. Estante drop-up opens ABOVE button (menuTop=107 < btnTop=239), all 3 opts present, URL updates without full reload, empty-state 'Nenhum item em séries ainda.' works. Global search now works on details.html (searchBooks defined, #suggestions renders 'Usuários' group for 'qa'). My Office: rich editor mount (12 toolbar btns + contenteditable), cover uploader with placeholder+Remover, 5-per-page pager '1 / 2', per-card Editar/Arquivar/Apagar. Edit modal opens, PATCH updates title, card re-renders with new title. Archive: button flips to 'Desarquivar', archived-indicator + banner on post detail. Owner sees post-owner-actions=[Editar,Arquivar,Apagar]; anonymous viewer has post-owner-actions hidden=true. 'Última edição: 7 de julho de 2026' shown after edit. Cover placeholder renders gradient with title. qa_bob profile shows profile-articles (hidden=false, pager '1 / 2'); qa_alice profile has profile-articles hidden=true (non-curator).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_details": {
+    "backend_pytest": "11/11 passed in /app/backend/tests/test_iter19_editor_ownership.py",
+    "home_recent_posts": "title='Artigos mais recentes', subtitle contains 'As últimas publicações e recomendações dos curadores.', 9 cards rendered (visual)",
+    "gallery": "Filmes -> library.html?area=films, Séries -> library.html?area=series, 'em breve' text not present",
+    "library_dropup": "btnTop=239 menuTop=107 (menu ABOVE); options books/films/series all present; clicking books changes URL to ?area=books without full reload",
+    "library_series_empty": "'Nenhum item em séries ainda.' shown",
+    "search_details_page": "window.searchBooks defined, #suggestions renders 'Usuários A Alice QA @qa_alice B Bob QA @qa_bob' after typing 'qa'",
+    "office": "12 toolbar buttons, contenteditable=true present, cover-input+placeholder+Remover btn, pager '1 / 2', 5 edit / 5 archive / 6 delete data-testids present",
+    "edit_modal": "opens on Editar click, title input updates, save triggers PATCH, card shows '[EDITED-ITER19]' after save",
+    "post_owner_view_edited": "owner-actions visible with [Editar,Arquivar,Apagar]; edited-badge='Última edição: 7 de julho de 2026'",
+    "archive_flow": "office button flips to 'Desarquivar', office-archived-<id> indicator present; post banner='📦 Esta publicação está arquivada. Só quem tem o link direto pode vê-la.'",
+    "anonymous_post_view": "post-owner-actions hidden=true; edited badge still shown; cover placeholder gradient with title 'iter13 idem f978b6 [EDITED-ITER19]' visible",
+    "profile_qa_bob": "profile-articles hidden=false, pager text '← 1 / 2 →'",
+    "profile_qa_alice": "profile-articles hidden=true (non-curator hides the section as expected)"
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter19_editor_ownership.py",
+    "/app/test_reports/pytest/iter19.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Firestore book/film/series search uses case-sensitive prefix on `name` — typing 'harry' (lowercase) returns nothing; only 'Harry' matches. Consider a normalised `name_lower` field so user search UX is case-insensitive across all three collections (users route already works case-insensitively).",
+    "profile-articles is ordered before reading-list tabs in DOM per requirement, but the qa_bob curator profile does not render any reading-lists-tabs at all (readingListsTop=null). The 'positioned before' rule cannot be validated visually against a non-curator profile because non-curator profiles hide profile-articles entirely. Consider a mixed profile fixture (curator with reading lists) to visualise the ordering.",
+    "office publications page emits 6 elements with data-testid prefix 'office-delete-' but only 5 with 'office-edit-'/'office-archive-'. Likely a modal confirm button reusing the pattern — recommend renaming the confirm-modal button testid (e.g., 'office-delete-confirm') so per-card counts match cleanly.",
+    "posts.py serializes `edited_at` only when non-null but always returns `archived` as a boolean — good. PATCH endpoint correctly separates content-change (bumps edited_at) from archive toggle. No RCA needed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (all Phase 1+2 flows verified)"},
+  "test_credentials": "qa.bob@example.com / Test1234! (curator, is_curator=true, areas={books,films,series}); qa.alice@example.com / Test1234! (non-curator)",
+  "seed_data_creation": "One transient TEST_iter19 seed publication created via POST /api/posts/publications and deleted at teardown by pytest fixture. Also toggled archive on existing post 0ac9bc7fcb2a4040b5b953fa8e4fa1ba during UI test and restored (title left as 'iter13 idem f978b6 [EDITED-ITER19]' — main agent may want to revert if desired).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter19 fully green. Test file /app/backend/tests/test_iter19_editor_ownership.py can be reused as regression for PATCH ownership, archive filter, and cover upload endpoints. Bob's post 0ac9bc7fcb2a4040b5b953fa8e4fa1ba has residual '[EDITED-ITER19]' suffix in title from UI test (harmless). Next phases per problem statement: Fase 3 coleções, Fase 4 follows/blocks, Fase 5 moderação, Fase 6 LGPD — none touched in iter19.",
+  "rca of the issue": "N/A — no regressions found."
+}

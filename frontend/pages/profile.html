@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../assets/css/style.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/post-editor.css" />
   </head>
   <body>
     <header>
@@ -55,6 +56,20 @@
       <div class="profile-empty" id="profile-empty" hidden>
         Este usuário ainda não tornou nenhuma lista pública.
       </div>
+
+      <!-- Artigos (published articles by this curator, shown first when applicable) -->
+      <section class="profile-articles" id="profile-articles" data-testid="profile-articles" hidden>
+        <div class="network-feed__header">
+          <h2>Artigos</h2>
+          <p>Publicações mais recentes deste curador.</p>
+        </div>
+        <div class="profile-articles__list" id="profile-articles-list" data-testid="profile-articles-list"></div>
+        <nav class="profile-pager" data-testid="profile-articles-pager" aria-label="Paginação">
+          <button class="profile-pager__btn" id="profile-articles-prev" data-testid="profile-articles-prev" disabled aria-label="Página anterior">←</button>
+          <span class="profile-pager__info" id="profile-articles-info" data-testid="profile-articles-info">1 / 1</span>
+          <button class="profile-pager__btn" id="profile-articles-next" data-testid="profile-articles-next" disabled aria-label="Próxima página">→</button>
+        </nav>
+      </section>
 
       <!-- Reading lists -->
       <div class="profile-lists-tabs" id="lists-tabs" data-testid="profile-lists-tabs" hidden></div>

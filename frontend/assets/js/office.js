@@ -3,7 +3,8 @@
  * Full publication + recommendation editor. Both persist to `curator_posts`
  * in Firestore via /api/posts/{publications,recommendations}.
  */
-import { auth, apiFetch, mountAuthNav } from "./auth-lib.js";
+import { auth, apiFetch, mountAuthNav, API } from "./auth-lib.js";
+import { mountRichEditor, sanitizeHtml } from "./editor-lib.js";
 
 mountAuthNav();
 
@@ -13,7 +14,38 @@ const denied    = document.getElementById("denied");
 const areasInfo = document.getElementById("areas-info");
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const OFFICE_PAGE_SIZE = 5;
 let allowedAreas = [];
+// Per-kind pagination + full list cache (loaded once, paginated client-side)
+const paneState = {
+  publication:    { items: [], page: 1, editor: null, coverUrl: "" },
+  recommendation: { items: [], page: 1 },
+};
+// Colour palette used for cover placeholders (paired for gradients).
+const PLACEHOLDER_PALETTE = [
+  ["#24252A", "#8B2325"],
+  ["#0f172a", "#0088A9"],
+  ["#7c2d12", "#f59e0b"],
+  ["#064e3b", "#10b981"],
+  ["#4c1d95", "#8b5cf6"],
+  ["#831843", "#ec4899"],
+  ["#065f46", "#22d3ee"],
+  ["#3f0663", "#c026d3"],
+];
+export function coverPaletteFor(seed) {
+  const s = (seed || "").toString();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return PLACEHOLDER_PALETTE[h % PLACEHOLDER_PALETTE.length];
+}
+export function coverStyleFor(post) {
+  if (post.cover_image) {
+    const src = post.cover_image.startsWith("/api/") ? `${API.replace(/\/api$/, '')}${post.cover_image}` : post.cover_image;
+    return `background-image: url('${src.replace(/'/g, "\\'")}');`;
+  }
+  const [a, b] = coverPaletteFor(post.cover_seed || post.id || post.title || "");
+  return `--ph-a:${a};--ph-b:${b};`;
+}
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => (
@@ -23,6 +55,15 @@ function esc(s) {
 function fmtDate(iso) {
   try { return new Date(iso).toLocaleString("pt-BR", { day: "numeric", month: "short", year: "numeric" }); }
   catch { return ""; }
+}
+function fmtDateShort(iso) {
+  try { return new Date(iso).toLocaleDateString("pt-BR"); }
+  catch { return ""; }
+}
+function stripHtml(html) {
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html || "";
+  return tmp.textContent || "";
 }
 
 function areaOptionsHTML() {
@@ -54,8 +95,28 @@ function renderPane(kind) {
         </div>
         ${isPub ? `
           <div class="office-form__row">
-            <label>Corpo (Markdown simples)</label>
-            <textarea class="input" name="body" rows="10" maxlength="8000" placeholder="Escreva o texto completo aqui..." required data-testid="office-body-${kind}"></textarea>
+            <label>Capa do artigo (opcional)</label>
+            <div class="cover-uploader" data-role="cover-uploader" data-testid="office-cover-${kind}">
+              <div class="cover-uploader__preview cover-uploader__preview--empty" data-role="preview" style="--ph-a:#24252A;--ph-b:#8B2325;">
+                Sem capa — placeholder colorido será mostrado
+              </div>
+              <div class="cover-uploader__body">
+                <p>PNG ou JPG até 8 MB. Se não enviar, um placeholder colorido é gerado a partir do título.</p>
+                <div class="cover-uploader__actions">
+                  <label class="cover-uploader__btn" data-testid="office-cover-choose-${kind}">
+                    Escolher imagem
+                    <input type="file" accept="image/*" data-role="cover-file" data-testid="office-cover-input-${kind}" />
+                  </label>
+                  <button type="button" class="cover-uploader__btn cover-uploader__btn--secondary" data-role="cover-clear" data-testid="office-cover-clear-${kind}" hidden>Remover</button>
+                </div>
+                <input type="hidden" name="cover_image" data-role="cover-hidden" />
+                <span class="auth-error" data-role="cover-err" data-testid="office-cover-err-${kind}"></span>
+              </div>
+            </div>
+          </div>
+          <div class="office-form__row">
+            <label>Corpo</label>
+            <div data-role="rich-mount" data-testid="office-editor-mount-${kind}"></div>
           </div>
         ` : `
           <div class="office-form__row">
@@ -93,21 +154,45 @@ function renderPane(kind) {
     <div class="office-list" data-list="${kind}" data-testid="office-list-${kind}">
       <div class="office-empty">Carregando…</div>
     </div>
+    <nav class="office-pager" data-testid="office-pager-${kind}" aria-label="Paginação">
+      <button class="office-pager__btn" data-role="prev" data-testid="office-prev-${kind}" disabled aria-label="Página anterior">←</button>
+      <span class="office-pager__info" data-role="info" data-testid="office-pager-info-${kind}">1 / 1</span>
+      <button class="office-pager__btn" data-role="next" data-testid="office-next-${kind}" disabled aria-label="Próxima página">→</button>
+    </nav>
   `;
 
   const form = pane.querySelector("form");
   if (form) {
-    wireBookPicker(form);
+    if (isPub) {
+      wireCoverUploader(form, "publication");
+      const mount = form.querySelector('[data-role="rich-mount"]');
+      paneState.publication.editor = mountRichEditor(mount, {
+        placeholder: "Escreva sua publicação — use a barra acima para formatar.",
+        testid: "office-editor-body",
+      });
+    } else {
+      wireBookPicker(form);
+    }
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = form.querySelector(`[data-testid="office-err-${kind}"]`);
       errEl.textContent = "";
       const fd = new FormData(form);
       const payload = { area: fd.get("area"), title: (fd.get("title") || "").trim() };
-      if (isPub) { payload.body = (fd.get("body") || "").trim(); }
-      else       { payload.blurb = (fd.get("blurb") || "").trim();
-                   const bid = (fd.get("book_id") || "").trim();
-                   if (bid) payload.book_id = bid; }
+      if (isPub) {
+        const html = paneState.publication.editor.getHtml();
+        if (paneState.publication.editor.isEmpty() || html.length < 20) {
+          errEl.textContent = "O corpo do artigo está muito curto.";
+          return;
+        }
+        payload.body = html;
+        const cov = (fd.get("cover_image") || "").trim();
+        if (cov) payload.cover_image = cov;
+      } else {
+        payload.blurb = (fd.get("blurb") || "").trim();
+        const bid = (fd.get("book_id") || "").trim();
+        if (bid) payload.book_id = bid;
+      }
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true; btn.textContent = "Salvando…";
       try {
@@ -115,6 +200,10 @@ function renderPane(kind) {
         const r = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
         if (!r.ok) { errEl.textContent = `Erro: ${(await r.text()) || r.status}`; return; }
         form.reset();
+        if (isPub) {
+          paneState.publication.editor.setHtml("");
+          resetCoverUploader(form);
+        }
         await loadList(kind);
       } catch (e) {
         errEl.textContent = `Erro: ${e.message}`;
@@ -123,41 +212,227 @@ function renderPane(kind) {
       }
     });
   }
+
+  // Pager wiring
+  pane.querySelector('[data-role="prev"]').addEventListener("click", () => {
+    paneState[kind].page = Math.max(1, paneState[kind].page - 1);
+    renderList(kind);
+  });
+  pane.querySelector('[data-role="next"]').addEventListener("click", () => {
+    paneState[kind].page += 1;
+    renderList(kind);
+  });
+
   loadList(kind);
 }
 
+function wireCoverUploader(form, kind) {
+  const wrapper = form.querySelector('[data-role="cover-uploader"]');
+  if (!wrapper) return;
+  const preview = wrapper.querySelector('[data-role="preview"]');
+  const file    = wrapper.querySelector('[data-role="cover-file"]');
+  const clear   = wrapper.querySelector('[data-role="cover-clear"]');
+  const hidden  = wrapper.querySelector('[data-role="cover-hidden"]');
+  const err     = wrapper.querySelector('[data-role="cover-err"]');
+
+  file.addEventListener("change", async () => {
+    err.textContent = "";
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { err.textContent = "Arquivo precisa ser uma imagem."; return; }
+    if (f.size > 8 * 1024 * 1024)     { err.textContent = "Máximo 8 MB."; return; }
+    const fd = new FormData();
+    fd.append("file", f);
+    try {
+      const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
+      if (!r.ok) { err.textContent = `Erro upload: ${await r.text() || r.status}`; return; }
+      const { cover_image } = await r.json();
+      hidden.value = cover_image;
+      const src = cover_image.startsWith("/api/") ? `${API.replace(/\/api$/, '')}${cover_image}` : cover_image;
+      preview.style.backgroundImage = `url('${src}')`;
+      preview.classList.remove("cover-uploader__preview--empty");
+      preview.textContent = "";
+      clear.hidden = false;
+      paneState.publication.coverUrl = cover_image;
+    } catch (e) {
+      err.textContent = `Erro: ${e.message}`;
+    }
+  });
+
+  clear.addEventListener("click", () => resetCoverUploader(form));
+}
+
+function resetCoverUploader(form) {
+  const wrapper = form.querySelector('[data-role="cover-uploader"]');
+  if (!wrapper) return;
+  const preview = wrapper.querySelector('[data-role="preview"]');
+  const file    = wrapper.querySelector('[data-role="cover-file"]');
+  const clear   = wrapper.querySelector('[data-role="cover-clear"]');
+  const hidden  = wrapper.querySelector('[data-role="cover-hidden"]');
+  preview.style.backgroundImage = "";
+  preview.classList.add("cover-uploader__preview--empty");
+  preview.textContent = "Sem capa — placeholder colorido será mostrado";
+  file.value = "";
+  hidden.value = "";
+  clear.hidden = true;
+  paneState.publication.coverUrl = "";
+}
+
 async function loadList(kind) {
-  const box = document.querySelector(`.office-list[data-list="${kind}"]`);
+  const pane = document.querySelector(`.office-pane[data-pane="${kind === 'publication' ? 'publications' : 'recommendations'}"]`);
+  const box = pane.querySelector(`.office-list[data-list="${kind}"]`);
   if (!box) return;
   try {
-    const r = await apiFetch(`/posts/me?kind=${encodeURIComponent(kind)}&limit=50`);
+    const r = await apiFetch(`/posts/me?kind=${encodeURIComponent(kind)}&limit=100`);
     if (!r.ok) throw new Error("load_failed");
     const { results } = await r.json();
-    if (!results.length) {
-      box.innerHTML = `<div class="office-empty">Nada por aqui ainda.</div>`;
-      return;
-    }
-    box.innerHTML = results.map((p) => `
-      <article class="office-item" data-id="${p.id}">
-        <div class="office-item__meta">
-          <span class="office-item__area">${AREA_LABEL[p.area] || p.area}</span>
-          <time>${fmtDate(p.created_at)}</time>
-          <button class="office-item__delete" data-id="${p.id}" data-testid="office-delete-${p.id}" aria-label="Apagar">×</button>
-        </div>
-        <h4>${esc(p.title)}</h4>
-        <p>${esc(p.blurb || p.body || "").slice(0, 260)}${(p.blurb || p.body || "").length > 260 ? "…" : ""}</p>
-      </article>
-    `).join("");
-    box.querySelectorAll(".office-item__delete").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        if (!confirm("Apagar este item?")) return;
-        const r = await apiFetch(`/posts/${btn.dataset.id}`, { method: "DELETE" });
-        if (r.ok) loadList(kind);
-      });
-    });
+    paneState[kind].items = results || [];
+    paneState[kind].page = 1;
+    renderList(kind);
   } catch {
     box.innerHTML = `<div class="office-empty">Não foi possível carregar.</div>`;
   }
+}
+
+function renderList(kind) {
+  const pane = document.querySelector(`.office-pane[data-pane="${kind === 'publication' ? 'publications' : 'recommendations'}"]`);
+  const box = pane.querySelector(`.office-list[data-list="${kind}"]`);
+  const prev = pane.querySelector('[data-role="prev"]');
+  const next = pane.querySelector('[data-role="next"]');
+  const info = pane.querySelector('[data-role="info"]');
+  const items = paneState[kind].items;
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / OFFICE_PAGE_SIZE));
+  if (paneState[kind].page > totalPages) paneState[kind].page = totalPages;
+  if (paneState[kind].page < 1) paneState[kind].page = 1;
+  const start = (paneState[kind].page - 1) * OFFICE_PAGE_SIZE;
+  const slice = items.slice(start, start + OFFICE_PAGE_SIZE);
+
+  if (!slice.length) {
+    box.innerHTML = `<div class="office-empty" data-testid="office-empty-${kind}">Nada por aqui ainda.</div>`;
+  } else {
+    box.innerHTML = slice.map((p) => renderOfficeCard(p, kind)).join("");
+    wireOfficeCardActions(box, kind);
+  }
+  info.textContent = `${paneState[kind].page} / ${totalPages}`;
+  prev.disabled = paneState[kind].page <= 1;
+  next.disabled = paneState[kind].page >= totalPages;
+}
+
+function renderOfficeCard(p, kind) {
+  const isPub = kind === "publication";
+  const snippet = isPub
+    ? stripHtml(p.body || "").slice(0, 220) + ((stripHtml(p.body || "").length > 220) ? "…" : "")
+    : (p.blurb || "").slice(0, 220);
+  const permalink = `post.html?id=${encodeURIComponent(p.id)}`;
+  const archived = p.archived
+    ? `<span class="office-item__archived-label" data-testid="office-archived-${p.id}">Arquivado</span>`
+    : "";
+  return `
+    <article class="office-item ${p.archived ? 'is-archived' : ''}" data-id="${p.id}" data-testid="office-item-${p.id}">
+      <a class="office-item__cover" href="${permalink}" style="${coverStyleFor(p)}" data-testid="office-item-cover-${p.id}"></a>
+      <div class="office-item__body">
+        <div class="office-item__meta">
+          <span class="office-item__area">${AREA_LABEL[p.area] || p.area}</span>
+          <time>${fmtDate(p.created_at)}</time>
+          ${archived}
+        </div>
+        <a class="office-item__link" href="${permalink}" data-testid="office-item-link-${p.id}">
+          <h4 class="office-item__title">${esc(p.title || "(sem título)")}</h4>
+        </a>
+        <p class="office-item__snippet">${esc(snippet)}</p>
+        <div class="office-item__actions">
+          ${isPub ? `<button class="office-item__btn" data-action="edit"    data-id="${p.id}" data-testid="office-edit-${p.id}">Editar</button>` : ""}
+          ${isPub ? `<button class="office-item__btn" data-action="archive" data-id="${p.id}" data-testid="office-archive-${p.id}">${p.archived ? "Desarquivar" : "Arquivar"}</button>` : ""}
+          <button class="office-item__btn office-item__btn--danger" data-action="delete" data-id="${p.id}" data-testid="office-delete-${p.id}">Apagar</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function wireOfficeCardActions(box, kind) {
+  box.querySelectorAll("button[data-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const item = paneState[kind].items.find((x) => x.id === id);
+      if (!item) return;
+      if (action === "delete") {
+        if (!confirm("Apagar este item permanentemente?")) return;
+        const r = await apiFetch(`/posts/${id}`, { method: "DELETE" });
+        if (r.ok) { paneState[kind].items = paneState[kind].items.filter((x) => x.id !== id); renderList(kind); }
+      } else if (action === "archive") {
+        const r = await apiFetch(`/posts/${id}`, { method: "PATCH", body: JSON.stringify({ archived: !item.archived }) });
+        if (r.ok) { const updated = await r.json(); Object.assign(item, updated); renderList(kind); }
+      } else if (action === "edit") {
+        openEditModal(item, kind);
+      }
+    });
+  });
+}
+
+function openEditModal(item, kind) {
+  document.querySelectorAll(".edit-modal").forEach((m) => m.remove());
+  const modal = document.createElement("div");
+  modal.className = "edit-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.dataset.testid = "edit-modal";
+  modal.innerHTML = `
+    <div class="edit-modal__backdrop" data-close></div>
+    <div class="edit-modal__panel">
+      <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
+      <h3>Editar publicação</h3>
+      <div class="office-form__row">
+        <label>Título</label>
+        <input type="text" class="input" id="edit-title" value="${esc(item.title || "")}" data-testid="edit-title" />
+      </div>
+      <div class="office-form__row">
+        <label>Corpo</label>
+        <div id="edit-body-mount" data-testid="edit-body-mount"></div>
+      </div>
+      <div class="office-form__row">
+        <label>Capa (URL — deixe vazio para usar placeholder)</label>
+        <input type="text" class="input" id="edit-cover" value="${esc(item.cover_image || "")}" data-testid="edit-cover" placeholder="/api/posts/covers/... ou https://..." />
+      </div>
+      <span class="auth-error" id="edit-err"></span>
+      <div class="edit-modal__actions">
+        <button type="button" class="office-item__btn" data-close data-testid="edit-cancel">Cancelar</button>
+        <button type="button" class="settings-action-btn" id="edit-save" data-testid="edit-save">Salvar alterações</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const mount = modal.querySelector("#edit-body-mount");
+  const editor = mountRichEditor(mount, {
+    initialHtml: item.body || "",
+    placeholder: "Escreva sua publicação…",
+    testid: "edit-body-surface",
+  });
+  const close = () => modal.remove();
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+  modal.querySelector("#edit-save").addEventListener("click", async () => {
+    const err = modal.querySelector("#edit-err");
+    err.textContent = "";
+    const title = modal.querySelector("#edit-title").value.trim();
+    const body = editor.getHtml();
+    const cover = modal.querySelector("#edit-cover").value.trim();
+    const payload = {};
+    if (title !== item.title)   payload.title = title;
+    if (sanitizeHtml(body) !== sanitizeHtml(item.body || "")) payload.body  = body;
+    if (cover !== (item.cover_image || "")) payload.cover_image = cover;
+    if (!Object.keys(payload).length) { close(); return; }
+    const r = await apiFetch(`/posts/${item.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+    if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
+    const updated = await r.json();
+    Object.assign(item, updated);
+    close();
+    renderList(kind);
+  });
 }
 
 async function init() {

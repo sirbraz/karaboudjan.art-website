@@ -4,8 +4,20 @@
  */
 import { API, VERIFIED_SVG, CURATOR_SVG, auth, apiFetch } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const PLACEHOLDER_PALETTE = [
+  ["#24252A", "#8B2325"], ["#0f172a", "#0088A9"], ["#7c2d12", "#f59e0b"],
+  ["#064e3b", "#10b981"], ["#4c1d95", "#8b5cf6"], ["#831843", "#ec4899"],
+  ["#065f46", "#22d3ee"], ["#3f0663", "#c026d3"],
+];
+function paletteFor(seed) {
+  const s = (seed || "").toString();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return PLACEHOLDER_PALETTE[h % PLACEHOLDER_PALETTE.length];
+}
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => (
@@ -48,20 +60,61 @@ async function render() {
     document.getElementById("post-area").textContent = AREA_LABEL[p.area] || p.area;
     document.getElementById("post-kind").textContent = p.kind === "recommendation" ? "Recomendação" : "Publicação";
     document.getElementById("post-time").textContent = fmtDate(p.created_at);
+    if (p.edited_at) {
+      const editedEl = document.getElementById("post-edited");
+      if (editedEl) {
+        editedEl.hidden = false;
+        editedEl.textContent = `Última edição: ${fmtDate(p.edited_at)}`;
+      }
+    }
     document.getElementById("post-title").textContent = p.title || "";
+
+    // Cover (image or placeholder) — publications only
+    const coverEl = document.getElementById("post-cover");
+    if (coverEl) {
+      if (p.kind === "publication") {
+        coverEl.hidden = false;
+        if (p.cover_image) {
+          const src = p.cover_image.startsWith("/api/") ? p.cover_image : proxied(p.cover_image, { w: 1200, q: 82 });
+          coverEl.style.backgroundImage = `url('${src}')`;
+          coverEl.classList.remove("cover-placeholder");
+          coverEl.innerHTML = "";
+        } else {
+          const [a, b] = paletteFor(p.cover_seed || p.id || p.title || "");
+          coverEl.classList.add("cover-placeholder");
+          coverEl.style.setProperty("--ph-a", a);
+          coverEl.style.setProperty("--ph-b", b);
+          coverEl.innerHTML = `<span class="cover-placeholder__label">${esc(p.title || "")}</span>`;
+        }
+      } else {
+        coverEl.hidden = true;
+      }
+    }
 
     // Body / blurb
     if (p.kind === "recommendation") {
       const blurb = document.getElementById("post-blurb");
       blurb.hidden = false;
       blurb.textContent = p.blurb || "";
+      document.getElementById("post-body").innerHTML = "";
+    } else {
+      // Publication body is HTML from the rich editor — sanitize hard.
+      document.getElementById("post-body").innerHTML = sanitizeHtml(p.body || "");
     }
-    document.getElementById("post-body").innerHTML = esc(p.body || "").replace(/\n/g, "<br/>");
 
     // Stats
     document.getElementById("post-fav-count").textContent = p.favorite_count || 0;
     document.getElementById("post-cmt-count").textContent = p.comment_count || 0;
     document.getElementById("post-shr-count").textContent = p.share_count || 0;
+
+    // Owner actions (Edit / Archive / Delete) — visible only to the author
+    renderOwnerActions(p);
+
+    // Archived banner
+    if (p.archived) {
+      const banner = document.getElementById("post-archived-banner");
+      if (banner) banner.hidden = false;
+    }
 
     // Share
     document.title = `${p.title} — Karaboudjan.art`;
@@ -91,6 +144,93 @@ async function render() {
   } catch {
     showNotFound();
   }
+}
+
+function renderOwnerActions(p) {
+  const actions = document.getElementById("post-owner-actions");
+  if (!actions) return;
+  const me = auth.currentUser;
+  if (!me || me.uid !== p.author_uid || p.kind !== "publication") {
+    actions.hidden = true;
+    return;
+  }
+  actions.hidden = false;
+  actions.innerHTML = `
+    <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" data-testid="post-owner-edit">Editar</button>
+    <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive">${p.archived ? "Desarquivar" : "Arquivar"}</button>
+    <button type="button" class="post-view__owner-btn post-view__owner-btn--danger" data-testid="post-owner-delete">Apagar</button>
+  `;
+  const [editBtn, archiveBtn, deleteBtn] = actions.querySelectorAll("button");
+  editBtn.addEventListener("click", () => openEditModal(p));
+  archiveBtn.addEventListener("click", async () => {
+    const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ archived: !p.archived }) });
+    if (r.ok) window.location.reload();
+  });
+  deleteBtn.addEventListener("click", async () => {
+    if (!confirm("Apagar esta publicação permanentemente?")) return;
+    const r = await apiFetch(`/posts/${p.id}`, { method: "DELETE" });
+    if (r.ok) window.location.href = "/pages/office.html";
+  });
+}
+
+function openEditModal(p) {
+  document.querySelectorAll(".edit-modal").forEach((m) => m.remove());
+  const modal = document.createElement("div");
+  modal.className = "edit-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.dataset.testid = "post-edit-modal";
+  modal.innerHTML = `
+    <div class="edit-modal__backdrop" data-close></div>
+    <div class="edit-modal__panel">
+      <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
+      <h3>Editar publicação</h3>
+      <div class="office-form__row">
+        <label>Título</label>
+        <input type="text" class="input" id="post-edit-title" value="${esc(p.title || "")}" data-testid="post-edit-title" />
+      </div>
+      <div class="office-form__row">
+        <label>Corpo</label>
+        <div id="post-edit-mount" data-testid="post-edit-mount"></div>
+      </div>
+      <div class="office-form__row">
+        <label>Capa (URL — vazio = placeholder colorido)</label>
+        <input type="text" class="input" id="post-edit-cover" value="${esc(p.cover_image || "")}" data-testid="post-edit-cover" />
+      </div>
+      <span class="auth-error" id="post-edit-err"></span>
+      <div class="edit-modal__actions">
+        <button type="button" class="post-view__owner-btn" data-close data-testid="post-edit-cancel">Cancelar</button>
+        <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" id="post-edit-save" data-testid="post-edit-save">Salvar alterações</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const editor = mountRichEditor(modal.querySelector("#post-edit-mount"), {
+    initialHtml: p.body || "",
+    placeholder: "Escreva sua publicação…",
+    testid: "post-edit-body-surface",
+  });
+  const close = () => modal.remove();
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+  modal.querySelector("#post-edit-save").addEventListener("click", async () => {
+    const err = modal.querySelector("#post-edit-err");
+    err.textContent = "";
+    const title = modal.querySelector("#post-edit-title").value.trim();
+    const body  = editor.getHtml();
+    const cover = modal.querySelector("#post-edit-cover").value.trim();
+    const payload = {};
+    if (title !== p.title) payload.title = title;
+    if (sanitizeHtml(body) !== sanitizeHtml(p.body || "")) payload.body = body;
+    if (cover !== (p.cover_image || "")) payload.cover_image = cover;
+    if (!Object.keys(payload).length) { close(); return; }
+    const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+    if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
+    close();
+    window.location.reload();
+  });
 }
 
 // ---------------------------------------------------------------------------

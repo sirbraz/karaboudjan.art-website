@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../assets/css/contact.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/post-editor.css" />
   </head>
   <body>
     <header>
@@ -37,6 +38,10 @@
     <main class="post-shell" id="post-shell">
       <div id="loading" class="post-loading">Carregando…</div>
       <article class="post-view" id="post-view" data-testid="post-view" hidden>
+        <div class="post-view__archived-banner" id="post-archived-banner" hidden data-testid="post-archived-banner">
+          📦 Esta publicação está <strong>arquivada</strong>. Só quem tem o link direto pode vê-la.
+        </div>
+        <div class="post-view__cover" id="post-cover" data-testid="post-cover" hidden></div>
         <div class="post-view__head">
           <a class="post-view__author" id="post-author" href="#" data-testid="post-author">
             <span class="post-view__avatar" id="post-avatar" data-testid="post-avatar">?</span>
@@ -45,6 +50,7 @@
           <span class="post-view__area" id="post-area" data-testid="post-area"></span>
           <span class="post-view__kind" id="post-kind" data-testid="post-kind"></span>
           <time class="post-view__time" id="post-time" data-testid="post-time"></time>
+          <span class="post-view__edited" id="post-edited" data-testid="post-edited" hidden></span>
         </div>
         <h1 class="post-view__title" id="post-title" data-testid="post-title"></h1>
         <p class="post-view__blurb" id="post-blurb" data-testid="post-blurb" hidden></p>
@@ -54,6 +60,7 @@
           <span class="stat" data-testid="post-cmt-count" aria-label="comentários"><span class="stat__icon" aria-hidden="true">💬</span> <span id="post-cmt-count">0</span></span>
           <span class="stat" data-testid="post-shr-count" aria-label="compartilhamentos"><span class="stat__icon" aria-hidden="true">↗</span> <span id="post-shr-count">0</span></span>
         </div>
+        <div class="post-view__owner-actions" id="post-owner-actions" data-testid="post-owner-actions" hidden></div>
         <footer class="post-view__footer">
           <button class="follow-btn follow-btn--card" id="post-follow-btn" data-testid="post-follow-btn" hidden>…</button>
           <button class="favorite-btn" id="post-fav-btn" data-testid="post-fav-btn" hidden aria-label="Favoritar">

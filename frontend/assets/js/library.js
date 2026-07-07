@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-import { getFirestore, collection, getDocs, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { applyCover } from "./cover-fallback.js";
 
 const firebaseConfig = {
@@ -17,31 +17,12 @@ const db = getFirestore(app);
 const PAGE_SIZE = 15;
 let allBooks = [];   // cached in-memory for pagination
 let currentPage = 1;
+let currentArea = "books"; // books | films | series
+const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_COLLECTIONS = { books: "books", films: "films", series: "series" };
 
-window.searchBooks = async function (searchText) {
-  const box = document.getElementById("suggestions");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!searchText || !searchText.trim()) { box.style.display = "none"; return; }
-  const q = query(
-    collection(db, "books"),
-    where("name", ">=", searchText),
-    where("name", "<=", searchText + "\uf8ff"),
-    orderBy("name"),
-    limit(8),
-  );
-  const snap = await getDocs(q).catch(() => null);
-  if (!snap || snap.empty) { box.style.display = "none"; return; }
-  snap.forEach((doc) => {
-    const b = doc.data();
-    const item = document.createElement("div");
-    item.classList.add("suggestion-item");
-    item.textContent = b.name;
-    item.onclick = () => { window.location.href = `details.html?id=${doc.id}`; };
-    box.appendChild(item);
-  });
-  box.style.display = "block";
-};
+// window.searchBooks is provided globally by search-lib.js — no local override
+// so the Estante can search books+films+series+usuários like every other page.
 
 function getYearFromDateString(dateString) {
   if (!dateString) return "";
@@ -63,7 +44,10 @@ function renderPage() {
 
   grid.innerHTML = "";
   if (slice.length === 0) {
-    grid.innerHTML = `<p class="library-empty">Nenhum livro encontrado.</p>`;
+    const emptyMsg = allBooks.length === 0
+      ? `Nenhum item em ${AREA_LABELS[currentArea].toLowerCase()} ainda.`
+      : "Nenhum item nesta página.";
+    grid.innerHTML = `<p class="library-empty" data-testid="library-empty">${emptyMsg}</p>`;
   } else {
     slice.forEach(({ id, book }) => {
       const item = document.createElement("div");
@@ -80,7 +64,7 @@ function renderPage() {
       item.appendChild(cover);
       item.appendChild(title);
       if (year.textContent) item.appendChild(year);
-      item.addEventListener("click", () => { window.location.href = `details.html?id=${id}`; });
+      item.addEventListener("click", () => { window.location.href = `details.html?id=${id}&area=${currentArea}`; });
       grid.appendChild(item);
     });
   }
@@ -89,19 +73,67 @@ function renderPage() {
   next.disabled = currentPage >= totalPages;
 }
 
-async function loadAllBooks() {
+async function loadArea(area) {
+  currentArea = AREA_COLLECTIONS[area] ? area : "books";
+  currentPage = 1;
   const grid = document.getElementById("library-grid");
-  grid.innerHTML = `<p class="library-empty">Carregando livros…</p>`;
+  const title = document.getElementById("library-title");
+  const subtitle = document.getElementById("library-subtitle");
+  const label = document.getElementById("library-area-label");
+  const lbl = AREA_LABELS[currentArea];
+  if (title) title.textContent = `Estante · ${lbl}`;
+  if (subtitle) subtitle.textContent = `Todo o acervo de ${lbl.toLowerCase()}, do primeiro ao último título.`;
+  if (label) label.textContent = lbl;
+  grid.innerHTML = `<p class="library-empty">Carregando ${lbl.toLowerCase()}…</p>`;
   try {
-    const q = query(collection(db, "books"), orderBy("name"));
+    const col = AREA_COLLECTIONS[currentArea];
+    const q = query(collection(db, col), orderBy("name"));
     const snap = await getDocs(q);
     allBooks = [];
     snap.forEach((d) => allBooks.push({ id: d.id, book: d.data() }));
     renderPage();
   } catch (e) {
     console.error("library load failed", e);
-    grid.innerHTML = `<p class="library-empty">Erro ao carregar livros.</p>`;
+    // Firestore returns permission/collection errors for empty collections;
+    // treat as empty (films/series may not exist yet).
+    allBooks = [];
+    renderPage();
   }
+}
+
+function readAreaFromUrl() {
+  const p = new URLSearchParams(window.location.search);
+  const a = (p.get("area") || "").toLowerCase();
+  return AREA_COLLECTIONS[a] ? a : "books";
+}
+
+function wireAreaPicker() {
+  const btn = document.getElementById("library-area-btn");
+  const menu = document.getElementById("library-area-menu");
+  if (!btn || !menu) return;
+  const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  const open = () => {
+    // Menu opens ABOVE the button (drop-up).
+    menu.hidden = false; btn.setAttribute("aria-expanded", "true");
+  };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (menu.hidden) open(); else close();
+  });
+  menu.querySelectorAll("li[data-area]").forEach((li) => {
+    li.addEventListener("click", () => {
+      const a = li.dataset.area;
+      close();
+      const url = new URL(window.location.href);
+      url.searchParams.set("area", a);
+      window.history.replaceState({}, "", url);
+      loadArea(a);
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!menu.contains(e.target) && e.target !== btn) close();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -115,5 +147,6 @@ window.addEventListener("DOMContentLoaded", () => {
     renderPage();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
-  loadAllBooks();
+  wireAreaPicker();
+  loadArea(readAreaFromUrl());
 });

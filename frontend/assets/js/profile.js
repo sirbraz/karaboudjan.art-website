@@ -247,6 +247,11 @@ async function render() {
       loadFollowedCollections();
     }
 
+    // Curator's articles — appear FIRST on curator profiles.
+    if (p.is_curator) {
+      loadCuratorArticles(p.username);
+    }
+
     const listsRes = await fetch(`${API}/users/${encodeURIComponent(username)}/lists${viewer ? `?viewer=${encodeURIComponent(viewer)}` : ""}`);
     if (listsRes.ok) {
       const data = await listsRes.json();
@@ -264,6 +269,108 @@ async function render() {
 }
 
 render();
+
+// ---------------------------------------------------------------------------
+// Curator articles — "Artigos" section shown FIRST on curator profiles.
+// Paginates 5 items per page in-place (arrows update the list only).
+// ---------------------------------------------------------------------------
+const ARTICLES_PAGE_SIZE = 5;
+const _articlesState = { items: [], page: 1 };
+const _ARTICLES_PALETTE = [
+  ["#24252A", "#8B2325"], ["#0f172a", "#0088A9"], ["#7c2d12", "#f59e0b"],
+  ["#064e3b", "#10b981"], ["#4c1d95", "#8b5cf6"], ["#831843", "#ec4899"],
+  ["#065f46", "#22d3ee"], ["#3f0663", "#c026d3"],
+];
+function _articlesPalette(seed) {
+  const s = (seed || "").toString();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return _ARTICLES_PALETTE[h % _ARTICLES_PALETTE.length];
+}
+function _articleCoverStyle(p) {
+  if (p.cover_image) {
+    return `background-image:url('${p.cover_image.replace(/'/g, "\\'")}');`;
+  }
+  const [a, b] = _articlesPalette(p.cover_seed || p.id || p.title || "");
+  return `--ph-a:${a};--ph-b:${b};`;
+}
+function _articlesEsc(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]));
+}
+function _articlesFmtDate(iso) {
+  try { return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }); } catch { return ""; }
+}
+function _articlesStripHtml(html) {
+  const t = document.createElement("div");
+  t.innerHTML = html || "";
+  return t.textContent || "";
+}
+
+async function loadCuratorArticles(uname) {
+  const section = document.getElementById("profile-articles");
+  const list    = document.getElementById("profile-articles-list");
+  if (!section || !list) return;
+  try {
+    const r = await fetch(`${API}/posts?author_username=${encodeURIComponent(uname)}&kind=publication&limit=100`);
+    if (!r.ok) return;
+    const { results } = await r.json();
+    _articlesState.items = results || [];
+    _articlesState.page = 1;
+    if (!_articlesState.items.length) return; // section stays hidden
+    section.hidden = false;
+    // Move it BEFORE the reading-lists tabs so it appears first on curator profiles
+    const tabs = document.getElementById("lists-tabs");
+    if (tabs && section.parentNode) {
+      section.parentNode.insertBefore(section, tabs);
+    }
+    _renderArticlesPage();
+  } catch (e) {
+    console.warn("curator articles load failed", e);
+  }
+  document.getElementById("profile-articles-prev").addEventListener("click", () => {
+    _articlesState.page = Math.max(1, _articlesState.page - 1);
+    _renderArticlesPage();
+  });
+  document.getElementById("profile-articles-next").addEventListener("click", () => {
+    _articlesState.page += 1;
+    _renderArticlesPage();
+  });
+}
+
+function _renderArticlesPage() {
+  const list = document.getElementById("profile-articles-list");
+  const info = document.getElementById("profile-articles-info");
+  const prev = document.getElementById("profile-articles-prev");
+  const next = document.getElementById("profile-articles-next");
+  const items = _articlesState.items;
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / ARTICLES_PAGE_SIZE));
+  if (_articlesState.page > totalPages) _articlesState.page = totalPages;
+  const start = (_articlesState.page - 1) * ARTICLES_PAGE_SIZE;
+  const slice = items.slice(start, start + ARTICLES_PAGE_SIZE);
+  list.innerHTML = slice.map((p) => {
+    const snippet = _articlesStripHtml(p.body || "").slice(0, 200);
+    return `
+      <article class="office-item" data-testid="profile-article-${p.id}">
+        <a class="office-item__cover" href="post.html?id=${encodeURIComponent(p.id)}" style="${_articleCoverStyle(p)}"></a>
+        <div class="office-item__body">
+          <div class="office-item__meta">
+            <span class="office-item__area">${{ books:"Livros", films:"Filmes", series:"Séries" }[p.area] || p.area}</span>
+            <time>${_articlesFmtDate(p.created_at)}</time>
+            ${p.edited_at ? `<span class="post-view__edited">· editado</span>` : ""}
+          </div>
+          <a class="office-item__link" href="post.html?id=${encodeURIComponent(p.id)}">
+            <h4 class="office-item__title">${_articlesEsc(p.title || "(sem título)")}</h4>
+          </a>
+          <p class="office-item__snippet">${_articlesEsc(snippet)}${snippet.length >= 200 ? "…" : ""}</p>
+        </div>
+      </article>
+    `;
+  }).join("");
+  info.textContent = `${_articlesState.page} / ${totalPages}`;
+  prev.disabled = _articlesState.page <= 1;
+  next.disabled = _articlesState.page >= totalPages;
+}
 
 // ---------------------------------------------------------------------------
 // "Coleções que sigo" — rendered on the viewer's own profile only.

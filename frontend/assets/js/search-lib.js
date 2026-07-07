@@ -21,10 +21,10 @@ const db = getFirestore(app);
 
 let token = 0;
 
-function detailsHref(id) {
-  return window.location.pathname.startsWith("/pages/")
-    ? `details.html?id=${encodeURIComponent(id)}`
-    : `pages/details.html?id=${encodeURIComponent(id)}`;
+function detailsHref(id, area) {
+  const inPages = window.location.pathname.startsWith("/pages/");
+  const qs = `id=${encodeURIComponent(id)}${area ? `&area=${area}` : ""}`;
+  return inPages ? `details.html?${qs}` : `pages/details.html?${qs}`;
 }
 function profileHref(uname) {
   return window.location.pathname.startsWith("/pages/")
@@ -39,41 +39,48 @@ async function globalSearch(text) {
   if (!text || !text.trim()) { box.style.display = "none"; return; }
 
   const myToken = ++token;
-  const booksP = getDocs(query(
-    collection(db, "books"),
+  const areaP = (col) => getDocs(query(
+    collection(db, col),
     where("name", ">=", text),
     where("name", "<=", text + "\uf8ff"),
     orderBy("name"),
     limit(5),
   )).then((s) => s.docs).catch(() => []);
+  const booksP  = areaP("books");
+  const filmsP  = areaP("films");
+  const seriesP = areaP("series");
 
   const usersP = fetch(`${API}/users/search?q=${encodeURIComponent(text)}&limit=5`)
     .then((r) => (r.ok ? r.json() : { results: [] }))
     .then((d) => d.results || [])
     .catch(() => []);
 
-  const [bookDocs, users] = await Promise.all([booksP, usersP]);
+  const [bookDocs, filmDocs, seriesDocs, users] = await Promise.all([booksP, filmsP, seriesP, usersP]);
   if (myToken !== token) return;
 
-  if (bookDocs.length === 0 && users.length === 0) {
+  if (bookDocs.length === 0 && filmDocs.length === 0 && seriesDocs.length === 0 && users.length === 0) {
     box.style.display = "none";
     return;
   }
 
-  if (bookDocs.length) {
+  const renderArea = (docs, label, area) => {
+    if (!docs.length) return;
     const h = document.createElement("div");
     h.className = "suggestion-heading";
-    h.textContent = "Livros";
+    h.textContent = label;
     box.appendChild(h);
-    bookDocs.forEach((doc) => {
+    docs.forEach((doc) => {
       const b = doc.data();
       const item = document.createElement("div");
       item.classList.add("suggestion-item");
       item.textContent = b.name;
-      item.onclick = () => { window.location.href = detailsHref(doc.id); };
+      item.onclick = () => { window.location.href = detailsHref(doc.id, area); };
       box.appendChild(item);
     });
-  }
+  };
+  renderArea(bookDocs,   "Livros",  "books");
+  renderArea(filmDocs,   "Filmes",  "films");
+  renderArea(seriesDocs, "Séries",  "series");
 
   if (users.length) {
     const h = document.createElement("div");
@@ -99,8 +106,9 @@ async function globalSearch(text) {
   box.style.display = "block";
 }
 
-// Preserve any page-specific override (e.g. Library's books-only version)
-if (!window.searchBooks) window.searchBooks = globalSearch;
+// Force the global search everywhere — replaces per-page overrides so
+// details.html / library.html / etc. all share the same unified search.
+window.searchBooks = globalSearch;
 
 if (!window.handleSearchKey) {
   window.handleSearchKey = function (e) {
