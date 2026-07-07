@@ -6,11 +6,13 @@
  */
 import { API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { voteInline } from "./vote-icon.js";
 mountAuthNav();
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
 const RANK_LABEL = { 1: "1º lugar", 2: "2º lugar", 3: "3º lugar" };
 const RANK_MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
+const AUTHOR_PEN = "✒";
 const PAGE_SIZE = 9;
 let allRest = [];
 let currentPage = 1;
@@ -26,9 +28,8 @@ function esc(s) { const d = document.createElement("div"); d.textContent = Strin
 function stripHtml(html) { const t = document.createElement("div"); t.innerHTML = html || ""; return (t.textContent || "").replace(/\s+/g, " ").trim(); }
 function fmtDate(iso) { try { return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }); } catch { return ""; } }
 
-/* Deterministic gradient fallback when a post has no cover_image, keyed by
-   its cover_seed / id / title. Same palette as `.cover-placeholder` used in
-   post cards. */
+/* Deterministic gradient fallback when a post has no cover image, keyed by
+   its cover_seed / id / title. */
 const SEED_PALETTE = [
   "linear-gradient(135deg,#0088A9 0%,#24252A 100%)",
   "linear-gradient(135deg,#8B2325 0%,#3B0F10 100%)",
@@ -46,17 +47,20 @@ function seedGradient(seed) {
 }
 
 /**
- * Podium background: real cover_image (via proxy) darkened by the rank-color
- * gradient at 55% opacity. Falls back to seed gradient when there is no cover.
+ * Podium background: (a) preferred = real cover_image; (b) fallback = book
+ * cover if `book_cover` is provided by the backend; (c) fallback = author
+ * avatar; (d) final = seed gradient. All are darkened by the rank-color
+ * gradient at ~40% opacity so the image stays visible.
  */
 function podiumBg(p, rank) {
   const overlay = rank === 1
-    ? "linear-gradient(155deg, rgba(217,164,32,0.72) 0%, rgba(120,80,10,0.85) 100%)"
+    ? "linear-gradient(155deg, rgba(217,164,32,0.42) 0%, rgba(60,40,5,0.78) 100%)"
     : rank === 2
-      ? "linear-gradient(155deg, rgba(160,168,180,0.72) 0%, rgba(60,64,72,0.85) 100%)"
-      : "linear-gradient(155deg, rgba(200,120,50,0.72) 0%, rgba(90,45,10,0.90) 100%)";
-  if (p.cover_image) {
-    const url = p.cover_image.startsWith("/api/") ? p.cover_image : proxied(p.cover_image, { w: 720, q: 78 });
+      ? "linear-gradient(155deg, rgba(160,168,180,0.42) 0%, rgba(30,32,36,0.78) 100%)"
+      : "linear-gradient(155deg, rgba(200,120,50,0.42) 0%, rgba(45,22,5,0.82) 100%)";
+  const cover = p.cover_image || p.book_cover || p.author_image || "";
+  if (cover) {
+    const url = cover.startsWith("/api/") ? cover : proxied(cover, { w: 720, q: 80 });
     return `${overlay}, url("${url}") center/cover no-repeat`;
   }
   return `${overlay}, ${seedGradient(p.cover_seed || p.id || p.title)}`;
@@ -72,15 +76,20 @@ function renderTop3(items) {
     return `
       <a class="podium-card podium-card--${rank}" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="podium-card-${rank}" style="background:${bg}">
         <span class="podium-card__medal" aria-hidden="true">${RANK_MEDAL[rank]}</span>
-        <span class="podium-card__rank" data-rank="${rank}"><span class="podium-card__rank-num">#${rank}</span> <span class="podium-card__rank-label">${RANK_LABEL[rank]}</span></span>
+        <span class="podium-card__rank" data-rank="${rank}">${RANK_LABEL[rank]}</span>
         <span class="podium-card__area-pill">${AREA_LABEL[p.area] || p.area}</span>
         <div class="podium-card__spacer"></div>
         <h3 class="podium-card__title">${esc(p.title)}</h3>
         <div class="podium-card__meta">
-          <span class="podium-card__author">${av} <span>${esc(p.author_name || p.author_username)}${badge}</span></span>
+          <span class="podium-card__author">
+            ${av}
+            <span class="podium-card__author-name">
+              ${esc(p.author_name || p.author_username)}${badge}
+            </span>
+          </span>
         </div>
         <div class="podium-card__stats">
-          <span title="Votos">▲ <strong>${p.vote_score || 0}</strong></span>
+          ${voteInline(p.vote_score || 0, { title: "Votos", testid: `podium-vote-${p.id}` })}
           <span title="Favoritos">❤ ${p.favorite_count || 0}</span>
           <span title="Comentários">💬 ${p.comment_count || 0}</span>
         </div>
@@ -107,12 +116,12 @@ function renderPage() {
         <h4 class="trending-item__title">${esc(p.title)}</h4>
         <p class="trending-item__preview">${esc(preview)}${preview.length >= 140 ? '…' : ''}</p>
         <div class="trending-item__meta">
-          <span>${esc(p.author_name || p.author_username)}</span>
+          <span class="trending-item__author" title="Autor"><span class="trending-item__author-icon" aria-hidden="true">${AUTHOR_PEN}</span>${esc(p.author_name || p.author_username)}</span>
           <span>${AREA_LABEL[p.area] || p.area}</span>
           <time>${fmtDate(p.created_at)}</time>
         </div>
         <div class="trending-item__stats">
-          <span>▲ <strong>${p.vote_score || 0}</strong></span>
+          ${voteInline(p.vote_score || 0, { testid: `trending-vote-${p.id}` })}
           <span>❤ ${p.favorite_count || 0}</span>
           <span>💬 ${p.comment_count || 0}</span>
         </div>

@@ -254,6 +254,7 @@ def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
         "uses_subcol": bool(doc.get("uses_subcol")),
         "follower_count": int(doc.get("follower_count") or 0),
         "dominant_area": doc.get("dominant_area"),
+        "pinned_as_featured": bool(doc.get("pinned_as_featured") or False),
     }
 
 
@@ -587,6 +588,67 @@ async def delete_collection(col_id: str, user: dict = Depends(require_firebase_u
             snap_i.reference.delete()
     ref.delete()
     return {"ok": True}
+
+
+@collections_router.post("/collections/{col_id}/pin")
+async def pin_collection_as_featured(col_id: str, user: dict = Depends(require_firebase_user)):
+    """Owner-only: mark this collection as the "featured" one for the curator's
+    Curators-page card, and un-pin all their other collections (only one pinned
+    at a time). Also invalidates the curators cache so the change appears
+    instantly."""
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    uid = user["uid"]
+    if doc.get("uid") != uid:
+        raise HTTPException(status_code=403, detail="forbidden")
+
+    # Un-pin any other collection of the same owner. Small set (a curator
+    # rarely has more than a handful of collections).
+    for other_snap in (
+        fs.collection(COL_COL)
+        .where(filter=firestore.FieldFilter("uid", "==", uid))
+        .limit(200)
+        .stream()
+    ):
+        if other_snap.id != col_id:
+            od = other_snap.to_dict() or {}
+            if od.get("pinned_as_featured"):
+                other_snap.reference.set({"pinned_as_featured": False}, merge=True)
+
+    ref.set({"pinned_as_featured": True}, merge=True)
+    doc["pinned_as_featured"] = True
+
+    # Invalidate curators cache so the change appears on next fetch
+    try:
+        fs.collection("system").document("curators_cache").delete()
+    except Exception:
+        pass
+
+    return _serialize(doc, _load_items(doc, col_id))
+
+
+@collections_router.delete("/collections/{col_id}/pin")
+async def unpin_collection_as_featured(col_id: str, user: dict = Depends(require_firebase_user)):
+    """Owner-only: remove the "featured" pin from this collection. When no
+    collection is pinned, the Curators card falls back to the collection
+    with the highest favorite_score."""
+    ref = fs.collection(COL_COL).document(col_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    if doc.get("uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="forbidden")
+    ref.set({"pinned_as_featured": False}, merge=True)
+    doc["pinned_as_featured"] = False
+    try:
+        fs.collection("system").document("curators_cache").delete()
+    except Exception:
+        pass
+    return _serialize(doc, _load_items(doc, col_id))
 
 
 # ---------------------------------------------------------------------------

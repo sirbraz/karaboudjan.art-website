@@ -433,7 +433,7 @@ async def list_public_posts(
 
 @posts_router.get("/feed")
 async def personalized_feed(
-    limit: int = Query(30, ge=1, le=50),
+    limit: int = Query(30, ge=1, le=120),
     user: dict = Depends(require_firebase_user),
 ):
     """Home page personalized feed — posts by users the caller follows."""

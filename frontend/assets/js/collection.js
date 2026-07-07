@@ -126,7 +126,43 @@ async function render() {
     // Follow-collection button (auth-aware)
     wireFollowButton(id);
     loadFollowersStrip(id);
+    wirePinButton(id, collection, owner);
   } catch { showNotFound(); }
+}
+
+async function wirePinButton(colId, collection, owner) {
+  const btn = document.getElementById("col-pin-btn");
+  if (!btn) return;
+  await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+  const me = auth.currentUser;
+  if (!me || !owner || me.uid !== owner.uid) { btn.hidden = true; return; }
+  // Only curators benefit from a "featured" pin (it's what shows in the
+  // Curators page card). Show the button anyway for owners so they can pin
+  // ahead of being promoted to curator.
+  btn.hidden = false;
+  const setState = (pinned) => {
+    btn.setAttribute("aria-pressed", pinned ? "true" : "false");
+    btn.classList.toggle("is-pinned", pinned);
+    const label = btn.querySelector("[data-pin-label]");
+    if (label) label.textContent = pinned ? "Fixada como destaque" : "Fixar como destaque";
+  };
+  setState(!!collection.pinned_as_featured);
+  btn.addEventListener("click", async () => {
+    const wasPinned = btn.classList.contains("is-pinned");
+    btn.disabled = true;
+    setState(!wasPinned);
+    try {
+      const r = await apiFetch(`/collections/${encodeURIComponent(colId)}/pin`, {
+        method: wasPinned ? "DELETE" : "POST",
+      });
+      if (!r.ok) throw new Error(await r.text());
+    } catch (e) {
+      setState(wasPinned);
+      console.warn("pin toggle failed", e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
 
 async function loadFollowersStrip(colId) {

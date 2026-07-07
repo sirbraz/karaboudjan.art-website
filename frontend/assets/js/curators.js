@@ -7,6 +7,7 @@
  */
 import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { voteIcon, voteInline } from "./vote-icon.js";
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]));
@@ -51,12 +52,12 @@ function renderCard(entry) {
     ? `
       <a class="curator-card__tvp" href="post.html?id=${encodeURIComponent(tvp.id)}" data-testid="curator-tvp-${c.username}">
         <span class="curator-card__tvp-label">
-          <span class="curator-card__tvp-icon" aria-hidden="true">▲</span>
+          <span class="curator-card__tvp-icon" aria-hidden="true">${(tvp.vote_score || 0) < 0 ? "▼" : "▲"}</span>
           Post mais votado · 7 dias
         </span>
         <strong class="curator-card__tvp-title">${esc(tvp.title || "Sem título")}</strong>
         <span class="curator-card__tvp-stats">
-          <span><strong>${tvp.vote_score || 0}</strong> votos</span>
+          ${voteInline(tvp.vote_score || 0, { testid: `curator-tvp-vote-${c.username}` })}
           <span>❤ ${tvp.favorite_count || 0}</span>
           <span>💬 ${tvp.comment_count || 0}</span>
         </span>
@@ -91,7 +92,9 @@ function renderCard(entry) {
       <div class="curator-card__stats">
         ${entry.streak_weeks > 0 ? `<a class="curator-card__streak" href="curator.html?u=${encodeURIComponent(c.username || '')}" data-testid="curator-streak-${c.username}" title="Ver histórico de streak">🔥 <strong>${entry.streak_weeks}</strong> ${entry.streak_weeks === 1 ? "semana" : "semanas"}</a>` : ""}
         <span data-testid="curator-recent-posts-${c.username}"><strong>${entry.recent_posts_30d || 0}</strong> pubs · 30d</span>
-        <span data-testid="curator-fav-score-${c.username}"><strong>${entry.favorite_score_total || 0}</strong> favs</span>
+        <span data-testid="curator-vote-total-${c.username}" title="Votos acumulados em todos os posts">
+          ${voteIcon(entry.vote_score_total || 0)} <strong>${entry.vote_score_total || 0}</strong> votos
+        </span>
       </div>
       ${topBlock}
     </article>`;

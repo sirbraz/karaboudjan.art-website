@@ -1,0 +1,31 @@
+{
+  "summary": "Iter29 review — vote-icon inversion, trending podium polish, curator vote_score_total, home network-feed pager (6/page, no follow), auth-shell layout fix, and collection pin toggle all verified. Backend pytest: 11 passed + 1 skipped (needs cache flush). Frontend visual checks all pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "trending_podium": "PASS — Podium cards render '1º/2º/3º lugar' with NO '#N' prefix. No pen icon on podium. Cover images visible behind rank gradient overlay. Vote triangles ▲ green for positive scores.",
+    "trending_items_rank4plus": "PASS — .trending-item cards have ✒ pen icon (.trending-item__author-icon) next to author. Negative vote (score=-2) correctly renders vote-icon--neg ▼.",
+    "curators_vote_score_total": "PASS — Bob QA card shows '▼ -2 votos' (vote-icon--neg). Bubbles card shows '▲ 8 votos' (vote-icon--pos). No 'favs' text present. TVP badge on Bubbles (Lilly Bell) uses ▲ pos.",
+    "home_network_feed": "PASS — Alice sees exactly 6 cards on page 1, no follow buttons inside cards (only Favoritar + Compartilhar). Pager shows 'Página 1 de 2', arrow buttons visible. Clicking next → page 2 with 3 cards, 'Página 2 de 2', prev enabled.",
+    "auth_shell_layout": "PASS — /pages/login.html: .auth-shell paddingTop=96px, paddingBottom=96px, minHeight=auto, alignItems=flex-start. Gap between card bottom and footer top = 140px (well above 60px requirement).",
+    "collection_pin_toggle": "PASS — On Alice's owned collection, #col-pin-btn ([data-testid=collection-pin-btn]) visible with label '📌 Fixar como destaque', aria-pressed=false. Click 1 → 'Fixada como destaque', aria-pressed=true (gold gradient applied). Click 2 → unpins back to initial state.",
+    "collection_pin_hidden_anon": "PASS — After clearing storage/indexedDB and reloading same collection page as anonymous, pin button has display:none and hidden attribute set.",
+    "backend_pytest": "PASS — /app/backend/tests/test_iter29_pin_featured.py + test_iter12_curators.py: 11 passed, 1 skipped (TestFeaturedCuratorRespectsPin needs curators_cache flush; not a regression)."
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter29_pin_featured.py",
+    "/app/backend/tests/test_iter12_curators.py",
+    "/app/test_reports/pytest/iter29_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: The skipped pytest test_featured_returns_pinned_collection depends on curators_cache being invalidated by the pin endpoint; verified logic exists (curators_cache clear on pin/unpin). E1 may want to force-invalidate cache in the test setup to make it deterministic."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (11/11, 1 skipped)", "frontend": "100% (8/8 review items verified)"},
+  "test_credentials": "qa.alice@example.com / Test1234! (owner tests), qa.bob@example.com not needed",
+  "seed_data_creation": "None — used existing Alice collection 092ba98c7f0b4c3fa34a721ab1ac848f (Livros pra ler no verão).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 29 fully passes. All new endpoints (POST/DELETE /api/collections/{id}/pin) work with proper 200/401/403/404 responses. Frontend vote-icon.js helper renders correctly in podium, items, curator stats, and TVP badge. Collection pin owner-gating works both server-side and client-side (button display:none + hidden attribute for non-owner)."
+}

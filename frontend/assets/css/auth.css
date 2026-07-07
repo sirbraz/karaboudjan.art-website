@@ -7,20 +7,20 @@
 [hidden] { display: none !important; }
 
 .auth-shell {
-  min-height: calc(100vh - 200px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 20px 96px;
+  padding: 60px 20px 96px;
   background:
     radial-gradient(circle at 15% 20%, rgba(0,136,169,0.10) 0, transparent 55%),
     radial-gradient(circle at 85% 80%, rgba(139,35,37,0.08) 0, transparent 55%),
     linear-gradient(180deg, #fbfbfb 0%, #f2f4f6 100%);
 }
-/* Vertically center content only when it's smaller than the viewport — this
-   avoids clipping the top of tall forms (Criar coleção, Register). */
-@media (min-height: 760px) {
-  .auth-shell { align-items: center; padding: 60px 20px 96px; }
+/* On tall viewports where a short form (e.g. Entrar) would look lost, add
+   a top offset so the card sits below the header without vertical centering
+   (which caused overflow into the footer on short forms). */
+@media (min-height: 900px) {
+  .auth-shell { padding-top: 96px; }
 }
 
 /* Wrapper introduced by login/register pages to enable the two-column

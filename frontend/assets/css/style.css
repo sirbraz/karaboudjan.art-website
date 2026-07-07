@@ -451,6 +451,42 @@ body > footer.site-footer p {
     gap: 16px;
 }
 
+.network-feed__pager {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin: 22px 0 4px;
+}
+.network-feed__pager[hidden] { display: none; }
+.network-feed__pager-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 1px solid #E5E7EB;
+    background: #fff;
+    color: #24252A;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.network-feed__pager-btn:hover:not(:disabled) {
+    background: #24252A;
+    color: #fff;
+    border-color: #24252A;
+    transform: translateY(-1px);
+}
+.network-feed__pager-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.network-feed__pager-info {
+    font-family: "Poppins", sans-serif;
+    font-size: 0.86rem;
+    color: #4B5563;
+    font-weight: 600;
+    min-width: 130px;
+    text-align: center;
+}
+
 .network-post {
     padding: 18px 20px;
     background: #fff;
@@ -1717,8 +1753,33 @@ img.exp-col-card__avatar { object-fit: cover; }
     font-weight: 700;
 }
 .col-follow-btn.is-following .col-follow-btn__count {
-    background: rgba(0,136,169,0.12);
+    background: rgba(0,136,169,0.12);}
+
+/* Pin as featured — owner-only toggle on collection page */
+.col-pin-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #fff;
+    color: #24252A;
+    border: 1px solid #E5E7EB;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.86rem;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
+.col-pin-btn:hover:not(:disabled) { background: #FEF3C7; border-color: #FCD34D; transform: translateY(-1px); }
+.col-pin-btn:disabled { opacity: 0.6; cursor: wait; }
+.col-pin-btn.is-pinned {
+    background: linear-gradient(135deg, #FCD34D, #F59E0B);
+    color: #78350F;
+    border-color: #F59E0B;
+}
+.col-pin-btn.is-pinned:hover:not(:disabled) { filter: brightness(1.03); }
+.col-pin-btn__icon { font-size: 0.94rem; line-height: 1; }
 
 /* Social-proof avatars below the follow button */
 .col-followers {
@@ -3018,20 +3079,20 @@ body > #app-footer.app-footer {
 .podium-card__rank {
   display: inline-flex; align-items: center; gap: 8px;
   font-family: "Libre Baskerville", Georgia, serif;
-  font-size: 0.9rem;
-  padding: 4px 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 5px 14px;
   border-radius: 999px;
   background: rgba(255,255,255,0.16);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255,255,255,0.25);
   align-self: flex-start;
   color: #fff;
+  letter-spacing: 0.01em;
 }
-.podium-card__rank-num { font-weight: 700; }
-.podium-card__rank-label { font-size: 0.72rem; opacity: 0.85; letter-spacing: 0.02em; }
-.podium-card--1 .podium-card__rank { background: rgba(252, 211, 77, 0.22); border-color: rgba(252,211,77,0.55); }
-.podium-card--2 .podium-card__rank { background: rgba(229, 231, 235, 0.22); border-color: rgba(229,231,235,0.55); }
-.podium-card--3 .podium-card__rank { background: rgba(253, 186, 116, 0.22); border-color: rgba(253,186,116,0.55); }
+.podium-card--1 .podium-card__rank { background: rgba(252, 211, 77, 0.28); border-color: rgba(252,211,77,0.60); }
+.podium-card--2 .podium-card__rank { background: rgba(229, 231, 235, 0.28); border-color: rgba(229,231,235,0.60); }
+.podium-card--3 .podium-card__rank { background: rgba(253, 186, 116, 0.28); border-color: rgba(253,186,116,0.60); }
 
 .podium-card__area-pill {
   align-self: flex-start; margin-top: 8px;
@@ -3063,11 +3124,11 @@ body > #app-footer.app-footer {
   font-size: 0.82rem; color: #E5E7EB; margin-bottom: 12px;
 }
 .podium-card__author { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.podium-card__author > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium-card__author-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-weight: 500; }
 .podium-card__author img, .podium-card__avatar-fallback {
-  width: 24px; height: 24px; border-radius: 50%; object-fit: cover;
+  width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
   background: #14161c; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600;
-  border: 1.5px solid rgba(255,255,255,0.55);
+  border: 1.5px solid rgba(255,255,255,0.6);
   flex-shrink: 0;
 }
 .podium-card__stats {
@@ -3092,7 +3153,17 @@ body > #app-footer.app-footer {
 .trending-item__rank { color: #6B7280; font-family: "Libre Baskerville", Georgia, serif; font-size: 1rem; font-weight: 700; }
 .trending-item__title { font-family: "Libre Baskerville", Georgia, serif; font-size: 1.02rem; line-height: 1.3; margin: 4px 0 8px; color: #24252A; }
 .trending-item__preview { font-size: 0.84rem; color: #4B5563; line-height: 1.45; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
-.trending-item__meta { display: flex; justify-content: space-between; color: #6B7280; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
+.trending-item__meta { display: flex; justify-content: space-between; align-items: center; color: #6B7280; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; gap: 8px; }
+.trending-item__author { display: inline-flex; align-items: center; gap: 5px; color: #24252A; font-weight: 600; text-transform: none; letter-spacing: normal; font-size: 0.78rem; }
+.trending-item__author-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(0,136,169,0.10);
+  color: #0088A9;
+  font-size: 0.7rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
 .trending-item__stats { display: flex; gap: 14px; font-size: 0.84rem; color: #24252A; padding-top: 10px; border-top: 1px solid #F3F4F6; }
 .trending-item__stats strong { color: #0088A9; font-weight: 700; }
 .trending-grid__empty { grid-column: 1/-1; padding: 40px; text-align: center; color: #6B7280; }
@@ -3105,3 +3176,19 @@ body > #app-footer.app-footer {
 
 @media (max-width: 900px) { .trending-top3 { grid-template-columns: 1fr; } .trending-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .trending-grid { grid-template-columns: 1fr; } }
+
+
+/* ==========================================================================
+   Shared vote icon + stat (used by trending podium, trending item, curator
+   cards, feed cards, etc). Positive = up triangle (▲), negative = inverted
+   triangle (▼). Colour follows sign.
+   ========================================================================== */
+.vote-icon { display: inline-block; line-height: 1; font-style: normal; }
+.vote-icon--pos { color: #10b981; }
+.vote-icon--neg { color: #ef4444; }
+.vote-stat { display: inline-flex; align-items: center; gap: 4px; }
+.vote-stat strong { font-weight: 700; }
+/* Inside dark backgrounds (podium cards) — brighten the icon so it stays legible */
+.podium-card .vote-icon--pos { color: #6ee7b7; }
+.podium-card .vote-icon--neg { color: #fca5a5; }
+.podium-card .vote-stat strong { color: #fff; }

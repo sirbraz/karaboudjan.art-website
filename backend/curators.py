@@ -64,9 +64,11 @@ def _build_featured() -> list[dict]:
             cols_score = 0
 
         # Regardless, we still need one collection to power the top-collection
-        # preview. Query the user's collections only if needed.
+        # preview. Prefer any collection the curator has pinned as "featured".
+        # Otherwise fall back to their highest-score collection.
         top_col = None
         top_col_score = -1
+        pinned_col = None
         for c_snap in (
             fs.collection(COL_COL)
             .where(filter=firestore.FieldFilter("uid", "==", uid))
@@ -80,14 +82,21 @@ def _build_featured() -> list[dict]:
             items = _load_items(cd, c_snap.id)
             if not items:
                 continue
+            if cd.get("pinned_as_featured"):
+                pinned_col = {"doc": cd, "id": c_snap.id, "items": items}
             if s > top_col_score:
                 top_col_score = s
                 top_col = {"doc": cd, "id": c_snap.id, "items": items}
+        # Pinned always wins over score-based selection
+        if pinned_col is not None:
+            top_col = pinned_col
 
         # Count posts in the last 30 days + track top-voted post in last 7 days
+        # + accumulate total vote_score across all non-archived posts
         recent_posts = 0
         top_voted = None
         top_voted_score = -10**9
+        vote_score_total = 0
         for p_snap in (
             fs.collection(POSTS_COL)
             .where(filter=firestore.FieldFilter("author_uid", "==", uid))
@@ -100,6 +109,8 @@ def _build_featured() -> list[dict]:
             dt = _parse_iso(pd.get("created_at") or "")
             if not dt:
                 continue
+            # Total accumulated vote score (can be negative)
+            vote_score_total += int(pd.get("vote_score") or 0)
             if dt >= cutoff:
                 recent_posts += 1
             # Top-voted post from the last 7 days (must have at least 1 upvote)
@@ -137,6 +148,7 @@ def _build_featured() -> list[dict]:
             "score": score,
             "recent_posts_30d": recent_posts,
             "favorite_score_total": cols_score,
+            "vote_score_total": int(vote_score_total),
             "streak_weeks": int(udoc.get("posts_streak_weeks") or 0),
             "streak_best":  int(udoc.get("posts_streak_best")  or 0),
             "top_collection": (
