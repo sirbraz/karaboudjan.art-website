@@ -984,8 +984,34 @@
 .col-item-adder__head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 10px; margin-bottom: 8px;
+  flex-wrap: wrap;
 }
 .col-item-adder__title { font-size: 0.86rem; color: #24252A; font-weight: 600; }
+.col-item-adder__mode {
+  display: inline-flex;
+  gap: 4px;
+  background: #F3F4F6;
+  padding: 3px;
+  border-radius: 999px;
+}
+.col-item-adder__mode-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: #6B7280;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.col-item-adder__mode-btn:hover:not(.is-active) { color: #24252A; background: rgba(0,0,0,0.03); }
+.col-item-adder__mode-btn.is-active {
+  background: #24252A;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
 .col-item-adder__search {
   width: 100%;
   padding: 8px 12px;

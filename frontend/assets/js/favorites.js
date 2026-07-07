@@ -5,7 +5,7 @@
  */
 import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
-import { confirmDialog } from "./ui-modal.js";
+import { confirmDialog, promptDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
 const loading = document.getElementById("fav-loading");
@@ -192,11 +192,23 @@ function renderCollections() {
     det.addEventListener("toggle", () => {
       if (det.open) renderCollectionItems(cid);
     });
-    det.querySelector(".col-card__rename").addEventListener("click", (e) => {
+    det.querySelector(".col-card__rename").addEventListener("click", async (e) => {
       e.preventDefault();
       const c = collections.find((x) => x.id === cid);
-      const name = prompt("Novo nome:", c?.name || "");
-      if (!name) return;
+      const name = await promptDialog({
+        title: "Renomear coleção",
+        message: "Escolha um novo nome para essa coleção.",
+        defaultValue: c?.name || "",
+        placeholder: "Nome da coleção",
+        confirmLabel: "Renomear",
+        validate: (v) => {
+          const s = (v || "").trim();
+          if (s.length < 2) return "Digite pelo menos 2 caracteres.";
+          if (s.length > 80) return "Máximo de 80 caracteres.";
+          return null;
+        },
+      });
+      if (name === null) return;
       renameCollection(cid, name.trim());
     });
     det.querySelector(".col-card__delete").addEventListener("click", async (e) => {
@@ -251,10 +263,14 @@ function renderCollectionItems(cid) {
   box.innerHTML = `
     <div class="col-item-adder" data-testid="col-item-adder-${cid}">
       <div class="col-item-adder__head">
-        <span class="col-item-adder__title">Adicionar dos seus favoritos</span>
+        <span class="col-item-adder__title">Adicionar à coleção</span>
+        <div class="col-item-adder__mode" role="tablist" aria-label="Fonte de conteúdo">
+          <button type="button" class="col-item-adder__mode-btn is-active" data-role="mode-fav" data-testid="col-adder-mode-fav-${cid}" role="tab" aria-selected="true">Meus favoritos</button>
+          <button type="button" class="col-item-adder__mode-btn" data-role="mode-all" data-testid="col-adder-mode-all-${cid}" role="tab" aria-selected="false">Todo o Karaboudjan${c.dominant_area ? ` · ${AREA_LABEL[c.dominant_area] || c.dominant_area}` : ""}</button>
+        </div>
       </div>
       <input type="text" class="col-item-adder__search"
-             placeholder="Buscar entre seus favoritos por título ou autor…"
+             placeholder="Buscar por título ou autor…"
              data-role="adder-search" data-testid="col-adder-search-${cid}" />
       <div class="col-item-adder__list" data-role="adder-list" data-testid="col-adder-list-${cid}"></div>
     </div>
@@ -274,12 +290,51 @@ function renderCollectionItems(cid) {
 function wireItemAdder(box, cid) {
   const searchEl = box.querySelector('[data-role="adder-search"]');
   const listEl   = box.querySelector('[data-role="adder-list"]');
+  const modeFavBtn = box.querySelector('[data-role="mode-fav"]');
+  const modeAllBtn = box.querySelector('[data-role="mode-all"]');
   if (!searchEl || !listEl) return;
-  const renderResults = () => {
+
+  // Mode: "fav" = search among user's favorites; "all" = search all
+  // Karaboudjan posts filtered by the collection's dominant_area.
+  let mode = "fav";
+  let allPostsCache = null;  // cached "Todo o Karaboudjan" pool (fetched on demand)
+
+  const setActiveTab = (active) => {
+    modeFavBtn.classList.toggle("is-active", active === "fav");
+    modeFavBtn.setAttribute("aria-selected", active === "fav" ? "true" : "false");
+    modeAllBtn.classList.toggle("is-active", active === "all");
+    modeAllBtn.setAttribute("aria-selected", active === "all" ? "true" : "false");
+  };
+
+  const fetchAllPool = async () => {
+    if (allPostsCache) return allPostsCache;
+    const c = collections.find((x) => x.id === cid);
+    const params = new URLSearchParams({ limit: "100" });
+    if (c?.dominant_area) params.set("area", c.dominant_area);
+    try {
+      const r = await apiFetch(`/posts?${params.toString()}`);
+      if (r.ok) {
+        allPostsCache = (await r.json()).results || [];
+      } else {
+        allPostsCache = [];
+      }
+    } catch { allPostsCache = []; }
+    return allPostsCache;
+  };
+
+  const renderResults = async () => {
     const c = collections.find((x) => x.id === cid);
     const inColl = new Set((c?.items || []).map((it) => it.post_id));
     const q = (searchEl.value || "").trim().toLowerCase();
-    const pool = allFavorites.filter((p) => !inColl.has(p.id));
+    let pool;
+    if (mode === "fav") {
+      pool = allFavorites.filter((p) => !inColl.has(p.id));
+    } else {
+      // Loading state before fetch resolves
+      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-loading-${cid}">Carregando publicações…</div>`;
+      const all = await fetchAllPool();
+      pool = all.filter((p) => !inColl.has(p.id) && !p.archived);
+    }
     const filtered = q
       ? pool.filter((p) =>
           (p.title || "").toLowerCase().includes(q) ||
@@ -287,11 +342,12 @@ function wireItemAdder(box, cid) {
           (p.author_username || "").toLowerCase().includes(q))
       : pool;
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-empty-${cid}">${
-        pool.length === 0
-          ? "Todos os seus favoritos já estão nessa coleção."
-          : "Nenhum favorito bate com essa busca."
-      }</div>`;
+      const emptyMsg = mode === "fav"
+        ? (pool.length === 0
+            ? "Todos os seus favoritos já estão nessa coleção. Troque para \"Todo o Karaboudjan\" acima para adicionar mais."
+            : "Nenhum favorito bate com essa busca.")
+        : (q ? "Nenhuma publicação bate com essa busca." : "Não há publicações disponíveis nessa categoria ainda.");
+      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-empty-${cid}">${emptyMsg}</div>`;
       return;
     }
     listEl.innerHTML = filtered.slice(0, 25).map((p) => `
@@ -335,8 +391,10 @@ function wireItemAdder(box, cid) {
   let searchTimer;
   searchEl.addEventListener("input", () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderResults, 150);
+    searchTimer = setTimeout(renderResults, 200);
   });
+  modeFavBtn.addEventListener("click", () => { mode = "fav"; setActiveTab("fav"); renderResults(); });
+  modeAllBtn.addEventListener("click", () => { mode = "all"; setActiveTab("all"); renderResults(); });
   renderResults();
 }
 

@@ -458,6 +458,43 @@ body > footer.site-footer p {
     gap: 16px;
     margin: 22px 0 4px;
 }
+
+.network-feed__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 18px;
+    padding: 4px;
+}
+.network-feed__chip {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #E5E7EB;
+    background: #fff;
+    color: #6B7280;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.network-feed__chip:hover:not(.is-active) { color: #24252A; border-color: #24252A; transform: translateY(-1px); }
+.network-feed__chip.is-active {
+    background: #24252A;
+    color: #fff;
+    border-color: #24252A;
+    box-shadow: 0 4px 10px -4px rgba(0,0,0,0.25);
+}
+.network-feed__empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #6B7280;
+    padding: 32px 20px;
+    font-size: 0.92rem;
+    background: #F9FAFB;
+    border-radius: 12px;
+    border: 1px dashed #E5E7EB;
+}
 .network-feed__pager[hidden] { display: none; }
 .network-feed__pager-btn {
     display: inline-flex;

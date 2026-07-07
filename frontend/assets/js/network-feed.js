@@ -9,12 +9,22 @@ import { AREA_LABEL, fmtDate, esc, stripHtml, setFavState } from "./home-common.
 
 const PAGE_SIZE = 6;
 let allPosts = [];
+let filteredPosts = [];
 let currentPage = 1;
+let currentArea = "all";  // "all" | "books" | "films" | "series"
 let wrap = null;
 let pagerInfo = null;
 let prevBtn = null;
 let nextBtn = null;
 let pager = null;
+let chipsWrap = null;
+
+function applyAreaFilter() {
+  filteredPosts = currentArea === "all"
+    ? allPosts
+    : allPosts.filter((p) => p.area === currentArea);
+  currentPage = 1;
+}
 
 function renderCard(p) {
   const av = p.author_image
@@ -63,15 +73,19 @@ function renderCard(p) {
 }
 
 async function renderPage() {
-  const totalPages = Math.max(1, Math.ceil(allPosts.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredPosts.length / PAGE_SIZE));
   if (currentPage > totalPages) currentPage = totalPages;
   const start = (currentPage - 1) * PAGE_SIZE;
-  const items = allPosts.slice(start, start + PAGE_SIZE);
-  wrap.innerHTML = items.map(renderCard).join("");
+  const items = filteredPosts.slice(start, start + PAGE_SIZE);
+  if (!items.length) {
+    wrap.innerHTML = `<div class="network-feed__empty" data-testid="network-feed-empty">Nenhuma publicação nessa categoria ainda.</div>`;
+  } else {
+    wrap.innerHTML = items.map(renderCard).join("");
+  }
   if (pagerInfo) pagerInfo.textContent = `Página ${currentPage} de ${totalPages}`;
   if (prevBtn) prevBtn.disabled = currentPage === 1;
-  if (nextBtn) nextBtn.disabled = currentPage === totalPages;
-  if (pager) pager.hidden = allPosts.length <= PAGE_SIZE;
+  if (nextBtn) nextBtn.disabled = currentPage === totalPages || filteredPosts.length === 0;
+  if (pager) pager.hidden = filteredPosts.length <= PAGE_SIZE;
   await wireCardInteractions();
 }
 
@@ -155,9 +169,44 @@ export async function loadNetworkFeed() {
 
     allPosts = results;
     section.hidden = false;
+    applyAreaFilter();
 
-    // Ensure a pager exists inside the section (below the items grid). We
-    // create it lazily to avoid touching every index.html invocation.
+    // Insert area filter chips at the top of the section (once).
+    const header = section.querySelector(".network-feed__header");
+    chipsWrap = section.querySelector(".network-feed__chips");
+    if (!chipsWrap && header) {
+      chipsWrap = document.createElement("div");
+      chipsWrap.className = "network-feed__chips";
+      chipsWrap.setAttribute("role", "tablist");
+      chipsWrap.setAttribute("aria-label", "Filtrar por área");
+      chipsWrap.setAttribute("data-testid", "network-feed-chips");
+      const AREAS = [
+        { key: "all",    label: "Todas" },
+        { key: "books",  label: "Livros" },
+        { key: "films",  label: "Filmes" },
+        { key: "series", label: "Séries" },
+      ];
+      chipsWrap.innerHTML = AREAS.map((a) => `
+        <button type="button" class="network-feed__chip ${a.key === "all" ? "is-active" : ""}" data-area="${a.key}" data-testid="network-feed-chip-${a.key}" role="tab" aria-selected="${a.key === "all" ? "true" : "false"}">${a.label}</button>
+      `).join("");
+      header.after(chipsWrap);
+      chipsWrap.querySelectorAll(".network-feed__chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const area = btn.dataset.area;
+          if (area === currentArea) return;
+          currentArea = area;
+          chipsWrap.querySelectorAll(".network-feed__chip").forEach((b) => {
+            const active = b.dataset.area === currentArea;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          applyAreaFilter();
+          renderPage();
+        });
+      });
+    }
+
+    // Ensure a pager exists inside the section (below the items grid).
     pager = section.querySelector(".network-feed__pager");
     if (!pager) {
       pager = document.createElement("nav");
@@ -177,7 +226,7 @@ export async function loadNetworkFeed() {
     nextBtn = pager.querySelector('[data-role="next"]');
     pagerInfo = pager.querySelector(".network-feed__pager-info");
     prevBtn.addEventListener("click", () => { if (currentPage > 1) { currentPage--; renderPage(); wrap.scrollIntoView({ block: "start", behavior: "smooth" }); } });
-    nextBtn.addEventListener("click", () => { const totalPages = Math.ceil(allPosts.length / PAGE_SIZE); if (currentPage < totalPages) { currentPage++; renderPage(); wrap.scrollIntoView({ block: "start", behavior: "smooth" }); } });
+    nextBtn.addEventListener("click", () => { const totalPages = Math.ceil(filteredPosts.length / PAGE_SIZE); if (currentPage < totalPages) { currentPage++; renderPage(); wrap.scrollIntoView({ block: "start", behavior: "smooth" }); } });
 
     await renderPage();
   } catch (e) { console.warn("network feed failed", e); }

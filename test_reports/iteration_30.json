@@ -1,0 +1,35 @@
+{
+  "summary": "Iter30 hotfixes + enhancements verified end-to-end. Rename modal (promptDialog) works with validation. Collection item-adder mode toggle (Meus favoritos / Todo o Karaboudjan · <Area>) works, fetches /api/posts?area=<x>&limit=100 and returns 9 books posts. Adding from ALL mode POSTs to /api/collections/<id>/items, item count updates without collapsing details. Home 'Da sua rede' area chips (Todas/Livros/Filmes/Séries) render, filter cards client-side, pager updates. Nav 'Minhas coleções' link present. post.html moderator actions visible for admin Alice on Bob's publication. Backend regression: 11 passed, 1 skipped (test_iter12_curators + test_iter29_pin_featured). One test flakily failed under xdist parallel workers (cache race), passes sequentially — not a functional bug.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/curators/featured", "issue": "test_featured_shape_and_cache flakes under xdist parallel workers because two workers race to prime the cache; passes 100% sequentially. Consider clearing cache in fixture or serialising this test."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter12_curators.py",
+    "/app/backend/tests/test_iter29_pin_featured.py",
+    "/app/test_reports/pytest/iter30_regression.xml"
+  ],
+  "action_items": [
+    "(Optional) Make test_featured_shape_and_cache resilient to xdist parallel scheduling — e.g., mark as serial or reset the featured cache in setUp."
+  ],
+  "critical_code_review_comments": [
+    "favorites.js:465 renameCollection: on API failure the function silently returns; consider surfacing the error to the user via toast.",
+    "network-feed.js:229 next button uses Math.ceil(filteredPosts.length / PAGE_SIZE) inline — DRY with a shared totalPages() helper (also used in renderPage).",
+    "favorites.js wireItemAdder caches allPostsCache indefinitely per render — after adding/removing items, renderCollectionItems() rebuilds the adder anew (cache lost), which triggers a fresh /api/posts?area=... fetch each time. Minor perf issue only."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (sequential) / 91% (xdist parallel)", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin+curator) — verified",
+  "seed_data_creation": "None. Existing seeded collections/posts used. Rename briefly changed collection name and was restored.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter30 fully validated. Alice has 2 collections ('Livros pra ler no verão' books, and 'Livros pra ler no verão QA'). Bob has 8+ book publications available via /api/posts?area=books&limit=100. Home network feed shows 12 posts across 2 pages. Note: xdist parallel run of test_iter12_curators fails 1/12 due to cache race — run sequentially with -o addopts='' if needed.",
+  "rca of the issue": "Not applicable — no bugs found. The xdist test flake RCA: test_featured_shape_and_cache calls /api/curators/featured twice and asserts second call returns cached=true. When two xdist workers both call the endpoint concurrently on the first invocation, both compute-from-scratch responses land before the cache is populated, so worker0's second call may still race. Fix: xdist_group marker to keep this test on a single worker, or serialise via file-scope."
+}
