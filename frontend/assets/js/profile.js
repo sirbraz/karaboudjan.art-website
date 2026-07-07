@@ -334,7 +334,7 @@ async function render() {
     if (p.is_blocked_by_me) {
       loading.hidden = true;
       container.hidden = false;
-      const holder = document.getElementById("profile-lists-content") || container;
+      const holder = document.getElementById("lists-content") || container;
       const banner = document.createElement("div");
       banner.className = "profile-blocked-banner";
       banner.dataset.testid = "profile-blocked-banner";
@@ -344,10 +344,11 @@ async function render() {
         <div class="profile-blocked-banner__hint">O conteúdo desse perfil (publicações, comentários, listas e coleções) não é exibido enquanto o bloqueio estiver ativo. Se quiser ver o que ele(a) anda compartilhando, clique em "Desbloquear" acima primeiro.</div>
       `;
       // Clear the lists tabs area entirely
-      const tabsEl2 = document.getElementById("profile-lists-tabs");
-      const contentEl2 = document.getElementById("profile-lists-content");
+      const tabsEl2 = document.getElementById("lists-tabs");
+      const contentEl2 = document.getElementById("lists-content");
       if (tabsEl2) tabsEl2.hidden = true;
       if (contentEl2) { contentEl2.innerHTML = ""; contentEl2.appendChild(banner); }
+      else if (holder) { holder.appendChild(banner); }
       return;
     }
 

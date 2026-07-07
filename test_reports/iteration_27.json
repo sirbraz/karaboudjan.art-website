@@ -1,0 +1,21 @@
+{
+  "summary": "Iter27 RETEST — both previously-flagged frontend bugs are now FIXED. (1) Blocked banner on profile.js: logged in as qa.alice, POST /api/users/qa_bob/block → 200 {blocked:true}; navigated to /pages/profile.html?u=qa_bob → [data-testid=profile-blocked-banner] is present & visible with text containing both 'Você bloqueou @qa_bob.' and 'O conteúdo desse perfil'; [data-testid=profile-lists-tabs] is hidden (hidden=true, display:none). DELETE cleanup returned 200. (2) Trending pager info: /pages/trending.html loaded, [data-testid=trending-info] textContent = 'Página 1 de 1' (matches /Página \\d+ de \\d+/); pager visible; grid has 4 non-podium cards; NO 'trending load failed' console.warn thrown. Both fixes verified — id='lists-content'/'lists-tabs' now match profile.js getElementById calls, and id='trending-info' added to trending.html span works with trending.js.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "verification_details": {
+    "retest_1_blocked_banner": "PASS — banner present, visible, contains required strings; lists tabs hidden",
+    "retest_2_trending_info": "PASS — info textContent 'Página 1 de 1', no trending load failed warn, 4 grid items",
+    "cleanup": "Alice→Bob block deleted (status 200)"
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% (2/2 retest items pass)"},
+  "test_credentials": "qa.alice@example.com / Test1234!; qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Block created & deleted (no persistent side-effects)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter26's two frontend bugs are fully resolved as of iter27. Backend regression not re-run per E1's instruction — was 32/32 green in iter26.",
+  "rca of the issue": "N/A — both fixes verified working."
+}
