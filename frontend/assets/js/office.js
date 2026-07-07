@@ -579,6 +579,7 @@ async function init() {
 // countdown to hard-delete when applicable.
 // ---------------------------------------------------------------------------
 let currentFiscFilter = "all";
+let currentFiscCurator = "";  // "" = all curators
 let fiscPosts = [];
 let fiscCountdownTimer = null;
 
@@ -591,12 +592,37 @@ async function loadFiscalization() {
     const r = await apiFetch(`/admin/posts/all${stateParam}`);
     if (!r.ok) throw new Error("fail");
     fiscPosts = (await r.json()).results || [];
+    populateCuratorFilter();
     renderFiscList();
     if (fiscCountdownTimer) clearInterval(fiscCountdownTimer);
     fiscCountdownTimer = setInterval(updateFiscCountdowns, 1000);
   } catch {
     listEl.innerHTML = `<div class="fisc-loading">Erro ao carregar.</div>`;
   }
+}
+
+function populateCuratorFilter() {
+  const sel = document.getElementById("fisc-curator-select");
+  if (!sel) return;
+  // Build sorted, unique list of curators from the current fisc payload
+  const map = new Map(); // username -> displayName
+  for (const p of fiscPosts) {
+    const u = (p.author_username || "").trim();
+    if (!u) continue;
+    if (!map.has(u)) map.set(u, p.author_name || u);
+  }
+  const options = [...map.entries()].sort((a, b) =>
+    a[1].localeCompare(b[1], "pt-BR", { sensitivity: "base" })
+  );
+  const prev = currentFiscCurator;
+  sel.innerHTML =
+    `<option value="">Todos</option>` +
+    options.map(([u, name]) =>
+      `<option value="${escapeHtml(u)}">${escapeHtml(name)} (@${escapeHtml(u)})</option>`
+    ).join("");
+  // Preserve current selection if it still exists in the list
+  if (prev && map.has(prev)) sel.value = prev;
+  else if (prev) currentFiscCurator = "";
 }
 
 function fmtGrace(deletedAt) {
@@ -634,11 +660,17 @@ function updateFiscCountdowns() {
 
 function renderFiscList() {
   const listEl = document.getElementById("fisc-list");
-  if (!fiscPosts.length) {
-    listEl.innerHTML = `<div class="fisc-loading">Nenhum post nesta categoria.</div>`;
+  const visible = currentFiscCurator
+    ? fiscPosts.filter((p) => (p.author_username || "") === currentFiscCurator)
+    : fiscPosts;
+  if (!visible.length) {
+    const msg = currentFiscCurator
+      ? `Nenhum post de @${currentFiscCurator} nesta categoria.`
+      : "Nenhum post nesta categoria.";
+    listEl.innerHTML = `<div class="fisc-loading" data-testid="fisc-empty">${escapeHtml(msg)}</div>`;
     return;
   }
-  listEl.innerHTML = fiscPosts.map((p) => {
+  listEl.innerHTML = visible.map((p) => {
     let statusPill, actions;
     if (p.pending_delete_at) {
       const { label, cls } = fmtGrace(p.pending_delete_at);
@@ -687,6 +719,14 @@ document.addEventListener("click", (e) => {
   currentFiscFilter = btn.dataset.filter;
   document.querySelectorAll(".fisc-filter").forEach((b) => b.classList.toggle("is-active", b === btn));
   loadFiscalization();
+});
+
+// Curator dropdown filter — client-side only (no reload)
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest('[data-role="curator-filter"]');
+  if (!sel) return;
+  currentFiscCurator = sel.value || "";
+  renderFiscList();
 });
 
 function escapeHtml(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }

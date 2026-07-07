@@ -43,7 +43,10 @@ async function render() {
   if (!id) { showNotFound(); return; }
 
   try {
-    const r = await fetch(`${API}/posts/${encodeURIComponent(id)}`);
+    // Use apiFetch so the Bearer token is attached — this is critical
+    // when the post is archived, since the backend only serves archived
+    // posts to their author (anonymous callers get 404).
+    const r = await apiFetch(`/posts/${encodeURIComponent(id)}`);
     if (!r.ok) { showNotFound(); return; }
     const p = await r.json();
 
@@ -193,8 +196,40 @@ async function renderOwnerActions(p) {
   const [editBtn, archiveBtn, deleteBtn] = actions.querySelectorAll("button");
   editBtn.addEventListener("click", () => openEditModal(p));
   archiveBtn.addEventListener("click", async () => {
-    const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ archived: !p.archived }) });
-    if (r.ok) window.location.reload();
+    const nowArchiving = !p.archived;
+    const { confirmDialog, alertDialog } = await import("./ui-modal.js");
+    if (nowArchiving) {
+      const ok = await confirmDialog({
+        title: "Arquivar publicação?",
+        message: "Ao arquivar, este post deixa de aparecer no feed público, no seu perfil e nas listagens. Você pode desarquivá-lo a qualquer momento pelo My Office.",
+        confirmLabel: "Arquivar",
+        cancelLabel: "Cancelar",
+      });
+      if (!ok) return;
+    }
+    archiveBtn.disabled = true;
+    const original = archiveBtn.textContent;
+    archiveBtn.textContent = nowArchiving ? "Arquivando…" : "Desarquivando…";
+    const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ archived: nowArchiving }) });
+    if (!r.ok) {
+      archiveBtn.disabled = false;
+      archiveBtn.textContent = original;
+      await alertDialog({ title: "Erro", message: "Não foi possível atualizar a publicação." });
+      return;
+    }
+    if (nowArchiving) {
+      // Redirect back to the previous page (or My Office as fallback) —
+      // staying on the archived post's URL would show a "Publicação não
+      // encontrada" flash to anonymous readers and confuses the author.
+      if (document.referrer && !document.referrer.includes("/pages/post.html")) {
+        window.location.href = document.referrer;
+      } else {
+        window.location.href = "/pages/office.html";
+      }
+    } else {
+      // Unarchiving: post is public again, just reload in place.
+      window.location.reload();
+    }
   });
   deleteBtn.addEventListener("click", async () => {
     const { confirmDialog } = await import("./ui-modal.js");

@@ -220,6 +220,7 @@ class CollectionIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=280)
     dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series|people)$")
     is_private: bool = Field(default=False)
+    cover_image: Optional[str] = Field(default=None, max_length=500)
 
 
 class CollectionPatch(BaseModel):
@@ -227,6 +228,7 @@ class CollectionPatch(BaseModel):
     description: Optional[str] = Field(default=None, max_length=280)
     dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series|people)$")
     is_private: Optional[bool] = None
+    cover_image: Optional[str] = Field(default=None, max_length=500)
 
 
 class ItemIn(BaseModel):
@@ -258,6 +260,7 @@ def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
         "dominant_area": doc.get("dominant_area"),
         "pinned_as_featured": bool(doc.get("pinned_as_featured") or False),
         "is_private": bool(doc.get("is_private") or False),
+        "cover_image": doc.get("cover_image") or None,
     }
 
 
@@ -358,6 +361,7 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
         "description": (body.description or "").strip(),
         "dominant_area": body.dominant_area or None,
         "is_private": bool(body.is_private),
+        "cover_image": (body.cover_image or "").strip() or None,
         "created_at": _now(),
         "order": order,
         "items": [],
@@ -583,6 +587,9 @@ async def edit_collection(col_id: str, body: CollectionPatch, user: dict = Depen
         # featured-curators view (which we also filter, but belt-and-braces).
         if body.is_private and doc.get("pinned_as_featured"):
             updates["pinned_as_featured"] = False
+    if body.cover_image is not None:
+        # Empty string clears the custom cover (fallback to mosaic).
+        updates["cover_image"] = body.cover_image.strip() or None
     if updates:
         ref.set(updates, merge=True)
         doc.update(updates)
@@ -1162,6 +1169,98 @@ async def collections_followed_by_me(
             "followed_at": d.get("created_at"),
         })
     return {"results": results}
+
+
+@collections_router.get("/users/{username}/collections")
+async def collections_by_username(
+    username: str,
+    request: Request = None,
+    limit: int = Query(24, ge=1, le=60),
+):
+    """Public collections owned by <username>. Excludes private ones unless
+    the caller IS the owner (auth optional, Bearer token honoured)."""
+    from auth_firebase import (
+        USERS_COL, USERNAMES_COL, _serialize_user,
+        normalize_username, is_valid_username,
+    )
+
+    if not is_valid_username(username)[0]:
+        raise HTTPException(status_code=400, detail="invalid_username")
+    key = normalize_username(username)
+
+    uid = None
+    reservation = fs.collection(USERNAMES_COL).document(key).get()
+    if reservation.exists:
+        uid = reservation.get("uid")
+    if uid is None:
+        q = (
+            fs.collection(USERS_COL)
+            .where(filter=firestore.FieldFilter("username", "==", key))
+            .limit(1)
+        )
+        for snap in q.stream():
+            uid = snap.id
+            break
+    if not uid:
+        raise HTTPException(status_code=404, detail="user_not_found")
+
+    # Optional caller detection so the owner sees their private collections
+    caller_uid = None
+    if request is not None:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
+            try:
+                from firebase_admin import auth as fb_auth
+                decoded = fb_auth.verify_id_token(token, check_revoked=False)
+                caller_uid = decoded.get("uid")
+            except Exception:
+                caller_uid = None
+
+    is_owner = caller_uid == uid
+
+    q = fs.collection(COL_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    ).limit(200)
+    docs = [(s.id, s.to_dict() or {}) for s in q.stream()]
+    # Filter private unless owner viewing themselves
+    if not is_owner:
+        docs = [(cid, d) for cid, d in docs if not d.get("is_private")]
+
+    # Sort: pinned first, then order asc, then created_at desc
+    def _sort_key(t):
+        _, d = t
+        return (
+            0 if d.get("pinned_as_featured") else 1,
+            int(d.get("order") or 0),
+            # Firestore ISO timestamps sort correctly as strings; negate via
+            # a wrapper so newest comes first.
+        )
+    docs.sort(key=_sort_key)
+    # Secondary DESC sort on created_at is stable-safe when applied second:
+    docs.sort(key=lambda t: (t[1].get("created_at") or ""), reverse=True)
+    docs.sort(key=_sort_key)
+
+    from posts import _serialize_post
+    owner_snap = fs.collection(USERS_COL).document(uid).get()
+    owner = _serialize_user(uid, owner_snap.to_dict()) if owner_snap.exists else None
+
+    results = []
+    for cid, d in docs[:limit]:
+        items = _load_items(d, cid)
+        preview_posts = []
+        for it in items[:4]:
+            pid = it.get("post_id")
+            if not pid:
+                continue
+            ps = fs.collection(POSTS_COL).document(pid).get()
+            if ps.exists:
+                preview_posts.append(_serialize_post(ps.to_dict() or {}))
+        results.append({
+            "collection": _serialize(d, items),
+            "preview_posts": preview_posts,
+        })
+    return {"results": results, "owner": owner, "is_owner": is_owner}
 
 
 __all__ = ["collections_router"]

@@ -42,7 +42,17 @@
 
       <article id="col-view" class="collection-view" data-testid="collection-view" hidden>
         <div class="collection-view__head">
-          <div class="collection-view__cover" id="col-cover" data-testid="collection-cover"></div>
+          <div class="collection-view__cover-wrap">
+            <div class="collection-view__cover" id="col-cover" data-testid="collection-cover"></div>
+            <div class="col-cover-edit" id="col-cover-edit" hidden>
+              <label class="col-cover-edit__btn" data-testid="collection-cover-choose">
+                <span aria-hidden="true">📷</span> Trocar capa
+                <input type="file" accept="image/*" id="col-cover-file" data-testid="collection-cover-file" hidden />
+              </label>
+              <button type="button" class="col-cover-edit__btn col-cover-edit__btn--muted" id="col-cover-clear" data-testid="collection-cover-clear" hidden>Remover capa</button>
+              <span class="col-cover-edit__hint" id="col-cover-hint" aria-live="polite"></span>
+            </div>
+          </div>
           <div class="collection-view__info">
             <span class="collection-view__label">Coleção</span>
             <h1 id="col-name" data-testid="collection-name"></h1>
@@ -53,6 +63,9 @@
               <span data-testid="collection-count"><strong id="col-count">0</strong> posts</span>
             </div>
             <div class="collection-view__actions">
+              <button id="col-edit-btn" class="col-edit-btn" data-testid="collection-edit-btn" hidden>
+                <span aria-hidden="true">✏️</span> Editar coleção
+              </button>
               <button id="col-follow-btn"
                       class="col-follow-btn"
                       data-testid="collection-follow-btn"

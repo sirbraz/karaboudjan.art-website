@@ -85,6 +85,12 @@
           <button class="fisc-filter" data-filter="published" data-testid="fisc-filter-published">Publicadas</button>
           <button class="fisc-filter" data-filter="archived" data-testid="fisc-filter-archived">Arquivadas</button>
           <button class="fisc-filter" data-filter="pending_delete" data-testid="fisc-filter-trash">🗑 Lixeira</button>
+          <label class="fisc-curator-filter" for="fisc-curator-select">
+            <span class="fisc-curator-filter__label">Curador:</span>
+            <select id="fisc-curator-select" class="fisc-curator-filter__select" data-role="curator-filter" data-testid="fisc-curator-select">
+              <option value="">Todos</option>
+            </select>
+          </label>
         </div>
         <div class="fisc-list" id="fisc-list" data-testid="fisc-list">
           <div class="fisc-loading">Carregando…</div>

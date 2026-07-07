@@ -196,4 +196,81 @@ async def get_post_cover(filename: str):
     )
 
 
+# ---------------------------------------------------------------------------
+# Collection cover images — square 800×800 covers for user collections.
+# When no custom cover is set, the frontend renders a 2×2 mosaic of the
+# first 4 item authors (fallback path).
+# ---------------------------------------------------------------------------
+COLLECTION_COVER_DIR = Path(os.environ.get("COLLECTION_COVERS_DIR", "/app/backend/.collection_covers"))
+COLLECTION_COVER_DIR.mkdir(parents=True, exist_ok=True)
+COL_COVER_MAX = 800
+COL_COVER_QUALITY = 85
+
+
+def _process_collection_cover(raw: bytes) -> bytes:
+    img = Image.open(io.BytesIO(raw))
+    img.load()
+    try:
+        from PIL import ImageOps
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    # Center-crop to a square then downscale.
+    w, h = img.size
+    side = min(w, h)
+    left = (w - side) // 2
+    top = (h - side) // 2
+    img = img.crop((left, top, left + side, top + side))
+    if side > COL_COVER_MAX:
+        img = img.resize((COL_COVER_MAX, COL_COVER_MAX), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=COL_COVER_QUALITY, optimize=True, progressive=True)
+    return out.getvalue()
+
+
+@uploads_router.post("/collections/covers/upload")
+async def upload_collection_cover(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_firebase_user),
+):
+    """Upload a custom cover image for a collection. Returns the URL, which
+    the caller then sets on the collection via PATCH /collections/{id}."""
+    ctype = (file.content_type or "").lower()
+    if not ctype.startswith("image/"):
+        raise HTTPException(status_code=415, detail="not_an_image")
+    raw = await file.read()
+    if len(raw) == 0:
+        raise HTTPException(status_code=400, detail="empty_file")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="file_too_large")
+    try:
+        processed = _process_collection_cover(raw)
+    except Exception as e:
+        logger.warning("Collection cover processing failed: %s", e)
+        raise HTTPException(status_code=400, detail="invalid_image")
+
+    import uuid as _uuid
+    filename = f"{user['uid']}-{_uuid.uuid4().hex[:10]}.jpg"
+    dest = COLLECTION_COVER_DIR / filename
+    dest.write_bytes(processed)
+    url = f"/api/collections/covers/{filename}"
+    return {"ok": True, "cover_image": url}
+
+
+@uploads_router.get("/collections/covers/{filename}")
+async def get_collection_cover(filename: str):
+    if "/" in filename or ".." in filename or not filename.endswith(".jpg"):
+        raise HTTPException(status_code=400, detail="bad_filename")
+    path = COLLECTION_COVER_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="not_found")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 __all__ = ["uploads_router"]

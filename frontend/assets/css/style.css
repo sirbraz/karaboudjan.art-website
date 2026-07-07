@@ -1400,6 +1400,169 @@ img.notif-avatar { object-fit: cover; }
 .collection-cover--n3 .collection-cover__cell:first-child { grid-row: span 2; }
 .collection-cover--n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 
+/* Custom uploaded cover — single full-tile image */
+.collection-cover--custom { display: block; }
+.collection-cover__custom {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Owner-only cover upload controls (below cover) */
+.collection-view__cover-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    width: 220px;
+}
+.col-cover-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.col-cover-edit__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: #0088A9;
+    color: #fff;
+    border: 1px solid #0088A9;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.col-cover-edit__btn:hover { background: #006a86; }
+.col-cover-edit__btn--muted {
+    background: #fff;
+    color: #6B7280;
+    border-color: #E5E7EB;
+}
+.col-cover-edit__btn--muted:hover { color: #24252A; border-color: #9CA3AF; background: #F9FAFB; }
+.col-cover-edit__hint {
+    font-size: 0.72rem;
+    color: #6B7280;
+    text-align: center;
+    min-height: 1em;
+}
+
+/* Edit-collection button (in .collection-view__actions) */
+.col-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #fff;
+    color: #24252A;
+    border: 1px solid #E5E7EB;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.col-edit-btn:hover { border-color: #24252A; background: #F9FAFB; }
+
+/* Inline edit modal */
+.col-edit-modal {
+    position: fixed; inset: 0;
+    z-index: 5000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+}
+.col-edit-modal__backdrop {
+    position: absolute; inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+}
+.col-edit-modal__panel {
+    position: relative;
+    z-index: 1;
+    width: min(520px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 25px 60px -20px rgba(0,0,0,0.35);
+    padding: 26px 26px 22px;
+}
+.col-edit-modal__panel h3 {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.35rem;
+    color: #24252A;
+    margin: 0 0 18px;
+}
+.col-edit-modal__close {
+    position: absolute; top: 12px; right: 12px;
+    width: 32px; height: 32px;
+    border: none; background: transparent;
+    font-size: 1.4rem; cursor: pointer; color: #9CA3AF;
+    border-radius: 50%;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.col-edit-modal__close:hover { background: #F3F4F6; color: #24252A; }
+.col-edit-modal__row {
+    display: flex; flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+.col-edit-modal__row label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #6B7280;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.col-edit-modal__row .input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.92rem;
+    color: #24252A;
+    background: #fff;
+}
+.col-edit-modal__row .input:focus {
+    outline: none;
+    border-color: #0088A9;
+    box-shadow: 0 0 0 3px rgba(0,136,169,0.15);
+}
+.col-edit-modal__hint {
+    font-size: 0.72rem;
+    color: #9CA3AF;
+    margin-top: 2px;
+}
+.col-edit-modal__actions {
+    display: flex; justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+}
+.col-edit-modal__btn {
+    padding: 9px 18px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+}
+.col-edit-modal__btn--primary {
+    background: #24252A; color: #fff; border-color: #24252A;
+}
+.col-edit-modal__btn--primary:hover { background: #000; }
+.col-edit-modal__btn--secondary {
+    background: #fff; color: #24252A; border-color: #E5E7EB;
+}
+.col-edit-modal__btn--secondary:hover { border-color: #9CA3AF; }
+
 .collection-cover__cell {
     position: relative;
     overflow: hidden;
@@ -1739,6 +1902,37 @@ img.notif-avatar { object-fit: cover; }
     color: #9ca3af;
     font-family: "Libre Baskerville", Georgia, serif;
     font-size: 0.9rem;
+}
+/* Single custom uploaded cover — full-tile image */
+.exp-col-card__cover--single {
+    display: block;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color: #eef2f4;
+}
+.exp-col-card__lock {
+    display: inline-block;
+    font-size: 0.68rem;
+    padding: 2px 8px;
+    background: #F3F4F6;
+    color: #6B7280;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+.exp-col-card__pin {
+    display: inline-block;
+    margin-right: 4px;
+    font-size: 0.85rem;
+    vertical-align: middle;
+}
+
+/* Profile — public collections section */
+.profile-collections {
+    margin-top: 32px;
 }
 .exp-col-card__body {
     padding: 14px 16px 16px;

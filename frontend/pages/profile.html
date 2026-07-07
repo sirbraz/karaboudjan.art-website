@@ -76,6 +76,15 @@
       <div class="profile-lists-tabs" id="lists-tabs" data-testid="profile-lists-tabs" hidden></div>
       <div id="lists-content" data-testid="profile-lists-content"></div>
 
+      <!-- Coleções públicas do curador — always shown when the user has any -->
+      <section class="profile-collections" id="profile-collections" data-testid="profile-collections" hidden>
+        <div class="network-feed__header">
+          <h2 id="profile-collections-title">Minhas coleções</h2>
+          <p id="profile-collections-subtitle">Coleções públicas deste curador.</p>
+        </div>
+        <div class="explore-collections__grid" id="profile-collections-grid" data-testid="profile-collections-grid"></div>
+      </section>
+
       <!-- Coleções que sigo — only rendered on the viewer's own profile -->
       <section class="profile-followed-collections" id="profile-followed-collections" data-testid="profile-followed-collections" hidden>
         <div class="network-feed__header">

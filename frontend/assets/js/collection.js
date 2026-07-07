@@ -5,6 +5,7 @@
 import { API, apiFetch, auth, onAuthReady, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { stripHtml } from "./home-common.js";
+import { confirmDialog, alertDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 
@@ -18,16 +19,31 @@ function fmtDate(iso) {
   catch { return ""; }
 }
 
-function renderCover(posts) {
+function _absoluteCover(url) {
+  if (!url) return "";
+  if (url.startsWith("/api/")) {
+    return `${API.replace(/\/api$/, '')}${url}`;
+  }
+  return url;
+}
+
+function renderCover(collection, posts) {
   const cover = document.getElementById("col-cover");
+  cover.className = "collection-view__cover";  // reset
+
+  // Custom cover (uploaded image) takes precedence
+  if (collection && collection.cover_image) {
+    cover.classList.add("collection-cover--custom");
+    cover.innerHTML = `<img class="collection-cover__custom" src="${_absoluteCover(collection.cover_image)}" alt="" />`;
+    return;
+  }
+
   const cells = posts.slice(0, 4);
   if (cells.length === 0) {
     cover.classList.add("collection-cover--empty");
     cover.innerHTML = "";
     return;
   }
-  // 1 → single big tile; 2 → side by side; 3 → 1 big + 2 small; 4 → 2×2
-  cover.classList.remove("collection-cover--empty");
   cover.classList.add(`collection-cover--n${cells.length}`);
   cover.innerHTML = cells.map((p) => {
     const initial = (p.author_name || p.author_username || "?").trim().slice(0,1).toUpperCase();
@@ -37,7 +53,6 @@ function renderCover(posts) {
     if (bg) {
       return `<div class="collection-cover__cell"><img src="${bg}" alt="" /></div>`;
     }
-    // Fallback: initial on gradient tinted by area
     const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
     return `<div class="collection-cover__cell collection-cover__cell--initial" style="background:linear-gradient(135deg, ${areaColor}, #24252A)">${initial}</div>`;
   }).join("");
@@ -83,7 +98,7 @@ async function render() {
       document.querySelector(".collection-view__dot")?.remove();
     }
 
-    renderCover(posts);
+    renderCover(collection, posts);
 
     // Owner controls (share/follow/pin/private) — wire BEFORE early-return
     // so an empty collection still shows the owner toggles.
@@ -102,6 +117,8 @@ async function render() {
     loadFollowersStrip(id);
     wirePinButton(id, collection, owner);
     wirePrivateButton(id, collection, owner);
+    wireCoverUploader(id, collection, owner, posts);
+    wireEditButton(id, collection, owner);
 
     // Post grid — reuse the network-post card style
     const grid = document.getElementById("col-posts");
@@ -335,6 +352,211 @@ function setFollowState(btn, label, following) {
 function showNotFound() {
   document.getElementById("col-loading").hidden = true;
   document.getElementById("col-notfound").hidden = false;
+}
+
+// ---------------------------------------------------------------------------
+// Owner-only: custom cover uploader.
+// ---------------------------------------------------------------------------
+async function wireCoverUploader(colId, collection, owner, posts) {
+  const wrap = document.getElementById("col-cover-edit");
+  if (!wrap) return;
+  await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+  const me = auth.currentUser;
+  if (!me || !owner || me.uid !== owner.uid) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+
+  const fileInput = document.getElementById("col-cover-file");
+  const clearBtn  = document.getElementById("col-cover-clear");
+  const hintEl    = document.getElementById("col-cover-hint");
+
+  const updateClearVisibility = () => {
+    clearBtn.hidden = !collection.cover_image;
+  };
+  updateClearVisibility();
+
+  fileInput.addEventListener("change", async () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      hintEl.textContent = "Arquivo precisa ser imagem.";
+      return;
+    }
+    if (f.size > 8 * 1024 * 1024) {
+      hintEl.textContent = "Máximo 8 MB.";
+      return;
+    }
+    hintEl.textContent = "Enviando…";
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const rUp = await apiFetch("/collections/covers/upload", { method: "POST", body: fd });
+      if (!rUp.ok) {
+        hintEl.textContent = `Erro upload (${rUp.status}).`;
+        return;
+      }
+      const { cover_image } = await rUp.json();
+      const rPatch = await apiFetch(`/collections/${encodeURIComponent(colId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ cover_image }),
+      });
+      if (!rPatch.ok) {
+        hintEl.textContent = "Não foi possível salvar a capa.";
+        return;
+      }
+      collection.cover_image = cover_image;
+      renderCover(collection, posts);
+      hintEl.textContent = "Capa atualizada.";
+      updateClearVisibility();
+    } catch (e) {
+      hintEl.textContent = `Erro: ${e.message}`;
+    } finally {
+      fileInput.value = "";
+      setTimeout(() => { hintEl.textContent = ""; }, 3000);
+    }
+  });
+
+  clearBtn.addEventListener("click", async () => {
+    const ok = await confirmDialog({
+      title: "Remover capa personalizada?",
+      message: "A coleção voltará a exibir um mosaico das capas dos itens.",
+      confirmLabel: "Remover",
+      cancelLabel: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
+    hintEl.textContent = "Removendo…";
+    try {
+      const r = await apiFetch(`/collections/${encodeURIComponent(colId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ cover_image: "" }),
+      });
+      if (!r.ok) { hintEl.textContent = "Erro ao remover."; return; }
+      collection.cover_image = null;
+      renderCover(collection, posts);
+      hintEl.textContent = "Capa removida.";
+      updateClearVisibility();
+    } finally {
+      setTimeout(() => { hintEl.textContent = ""; }, 3000);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Owner-only: inline editor for name / description / area.
+// ---------------------------------------------------------------------------
+async function wireEditButton(colId, collection, owner) {
+  const btn = document.getElementById("col-edit-btn");
+  if (!btn) return;
+  await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+  const me = auth.currentUser;
+  if (!me || !owner || me.uid !== owner.uid) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.addEventListener("click", () => openEditCollectionModal(colId, collection));
+}
+
+function openEditCollectionModal(colId, collection) {
+  document.querySelectorAll(".col-edit-modal").forEach((m) => m.remove());
+  const modal = document.createElement("div");
+  modal.className = "col-edit-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.dataset.testid = "collection-edit-modal";
+
+  const currentArea = collection.dominant_area || "";
+  const AREAS = ["books", "films", "series", "people"];
+  const areaOptionsHtml = [`<option value="">Sem área</option>`].concat(
+    AREAS.map((a) => `<option value="${a}" ${currentArea === a ? "selected" : ""}>${AREA_LABEL[a]}</option>`)
+  ).join("");
+
+  modal.innerHTML = `
+    <div class="col-edit-modal__backdrop" data-close></div>
+    <div class="col-edit-modal__panel">
+      <button type="button" class="col-edit-modal__close" data-close aria-label="Fechar">×</button>
+      <h3>Editar coleção</h3>
+      <div class="col-edit-modal__row">
+        <label for="col-edit-name">Nome</label>
+        <input type="text" id="col-edit-name" class="input" maxlength="80" value="${esc(collection.name || "")}" data-testid="collection-edit-name" />
+      </div>
+      <div class="col-edit-modal__row">
+        <label for="col-edit-desc">Descrição</label>
+        <textarea id="col-edit-desc" class="input" maxlength="280" rows="3" data-testid="collection-edit-desc">${esc(collection.description || "")}</textarea>
+      </div>
+      <div class="col-edit-modal__row">
+        <label for="col-edit-area">Área</label>
+        <select id="col-edit-area" class="input" data-testid="collection-edit-area">${areaOptionsHtml}</select>
+        <span class="col-edit-modal__hint">A área define onde a coleção aparece nas listagens.</span>
+      </div>
+      <span class="auth-error" id="col-edit-err" data-testid="collection-edit-err"></span>
+      <div class="col-edit-modal__actions">
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--secondary" data-close data-testid="collection-edit-cancel">Cancelar</button>
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--primary" id="col-edit-save" data-testid="collection-edit-save">Salvar alterações</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const close = () => modal.remove();
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  modal.querySelector("#col-edit-save").addEventListener("click", async () => {
+    const err = modal.querySelector("#col-edit-err");
+    err.textContent = "";
+    const name = modal.querySelector("#col-edit-name").value.trim();
+    const description = modal.querySelector("#col-edit-desc").value.trim();
+    const areaSel = modal.querySelector("#col-edit-area").value || "";
+    if (!name) { err.textContent = "Nome não pode ficar vazio."; return; }
+
+    const payload = {};
+    if (name !== (collection.name || "")) payload.name = name;
+    if (description !== (collection.description || "")) payload.description = description;
+    if (areaSel !== (collection.dominant_area || "")) {
+      // Warn when changing area — existing items may become "off-topic"
+      const proceed = await confirmDialog({
+        title: "Trocar a área da coleção?",
+        message:
+          "Ao mudar a área, os itens atuais podem deixar de fazer sentido nesta coleção. " +
+          "Recomendamos criar uma nova coleção para a nova área e manter esta como está. " +
+          "Continuar mesmo assim?",
+        confirmLabel: "Trocar área",
+        cancelLabel: "Manter área atual",
+        danger: true,
+      });
+      if (!proceed) return;
+      payload.dominant_area = areaSel || null;
+    }
+    if (!Object.keys(payload).length) { close(); return; }
+
+    try {
+      const r = await apiFetch(`/collections/${encodeURIComponent(colId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      if (!r.ok) {
+        err.textContent = `Erro: ${(await r.text()) || r.status}`;
+        return;
+      }
+      const updated = await r.json();
+      // Reflect updates in the DOM without reloading
+      Object.assign(collection, updated);
+      document.title = `${collection.name} — Karaboudjan.art`;
+      const nameEl = document.getElementById("col-name");
+      // Preserve the private badge (if any) while replacing text
+      const badge = nameEl.querySelector('[data-testid="collection-private-badge"]');
+      nameEl.textContent = collection.name || "";
+      if (badge) nameEl.appendChild(badge);
+      document.getElementById("col-desc").textContent = collection.description || "";
+      close();
+      await alertDialog({
+        title: "Coleção atualizada",
+        message: "As alterações foram salvas com sucesso.",
+      });
+    } catch (e) {
+      err.textContent = `Erro: ${e.message}`;
+    }
+  });
 }
 
 render();

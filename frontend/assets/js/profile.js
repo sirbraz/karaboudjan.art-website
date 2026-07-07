@@ -357,6 +357,9 @@ async function render() {
       loadFollowedCollections();
     }
 
+    // Public collections (visible to everyone; owner also sees private).
+    loadPublicCollections(p.username, viewer && viewer === p.uid);
+
     // Curator's articles — appear FIRST on curator profiles.
     if (p.is_curator) {
       loadCuratorArticles(p.username);
@@ -534,9 +537,18 @@ function renderFollowedCard(entry) {
   const link = `collection.html?id=${encodeURIComponent(c.id)}`;
   const tiles = [];
   for (let i = 0; i < 4; i++) tiles.push(tileForFollowed(previews[i]));
-  const coverHTML = previews.length
-    ? `<div class="exp-col-card__cover">${tiles.join("")}</div>`
-    : `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+  // Custom uploaded cover trumps the mosaic
+  let coverHTML;
+  if (c.cover_image) {
+    const src = c.cover_image.startsWith("/api/")
+      ? `${API.replace(/\/api$/, '')}${c.cover_image}`
+      : c.cover_image;
+    coverHTML = `<div class="exp-col-card__cover exp-col-card__cover--single" style="background-image:url('${src}')"></div>`;
+  } else {
+    coverHTML = previews.length
+      ? `<div class="exp-col-card__cover">${tiles.join("")}</div>`
+      : `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+  }
   const ownerAvatar = owner.image
     ? `<img class="exp-col-card__avatar" src="${owner.image.startsWith('/api/') ? owner.image : proxied(owner.image, { w: 64, q: 80 })}" alt="" onerror="this.remove()"/>`
     : `<span class="exp-col-card__avatar">${(owner.name || owner.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
@@ -554,6 +566,75 @@ function renderFollowedCard(entry) {
         <div class="exp-col-card__owner">
           ${ownerAvatar}
           <span>${esc(owner.name || owner.username || "Anônimo")}${badge}</span>
+          <span class="exp-col-card__count">${c.item_count || 0} ${(c.item_count === 1) ? "item" : "itens"}</span>
+        </div>
+      </div>
+    </a>`;
+}
+
+// ---------------------------------------------------------------------------
+// Public collections (owned by the profile owner) — visible to everyone.
+// The owner also sees their private collections here (with a lock badge).
+// ---------------------------------------------------------------------------
+async function loadPublicCollections(uname, isOwner) {
+  const section = document.getElementById("profile-collections");
+  const grid = document.getElementById("profile-collections-grid");
+  const title = document.getElementById("profile-collections-title");
+  const sub = document.getElementById("profile-collections-subtitle");
+  if (!section || !grid) return;
+  try {
+    const r = await apiFetch(`/users/${encodeURIComponent(uname)}/collections?limit=24`);
+    if (!r.ok) return;
+    const { results } = await r.json();
+    if (!Array.isArray(results) || results.length === 0) return;
+    section.hidden = false;
+    if (isOwner) {
+      title.textContent = "Minhas coleções";
+      sub.textContent = "As coleções que você criou. Privadas aparecem só para você.";
+    } else {
+      title.textContent = "Coleções";
+      sub.textContent = "Coleções públicas deste curador.";
+    }
+    grid.innerHTML = results.map((entry) => renderPublicCollectionCard(entry)).join("");
+  } catch (e) {
+    console.warn("public collections load failed", e);
+  }
+}
+
+function renderPublicCollectionCard(entry) {
+  const c = entry.collection || {};
+  const previews = (entry.preview_posts || []).slice(0, 4);
+  const link = `collection.html?id=${encodeURIComponent(c.id)}`;
+  const tiles = [];
+  for (let i = 0; i < 4; i++) tiles.push(tileForFollowed(previews[i]));
+  let coverHTML;
+  if (c.cover_image) {
+    const src = c.cover_image.startsWith("/api/")
+      ? `${API.replace(/\/api$/, '')}${c.cover_image}`
+      : c.cover_image;
+    coverHTML = `<div class="exp-col-card__cover exp-col-card__cover--single" style="background-image:url('${src}')"></div>`;
+  } else {
+    coverHTML = previews.length
+      ? `<div class="exp-col-card__cover">${tiles.join("")}</div>`
+      : `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+  }
+  const privateBadge = c.is_private
+    ? `<span class="exp-col-card__lock" title="Coleção privada — só você vê" aria-label="Coleção privada">🔒 privada</span>`
+    : "";
+  const pinnedBadge = c.pinned_as_featured
+    ? `<span class="exp-col-card__pin" title="Coleção fixada como destaque" aria-label="Fixada">📌</span>`
+    : "";
+  return `
+    <a class="exp-col-card" href="${link}"
+       data-testid="profile-col-${c.id}"
+       data-col-id="${c.id}">
+      ${coverHTML}
+      <div class="exp-col-card__body">
+        <h3 class="exp-col-card__title">
+          ${pinnedBadge}${esc(c.name || "Coleção")}${privateBadge}
+        </h3>
+        ${c.description ? `<p class="exp-col-card__desc">${esc(c.description)}</p>` : ""}
+        <div class="exp-col-card__owner">
           <span class="exp-col-card__count">${c.item_count || 0} ${(c.item_count === 1) ? "item" : "itens"}</span>
         </div>
       </div>

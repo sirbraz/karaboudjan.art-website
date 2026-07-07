@@ -222,6 +222,33 @@
 }
 .fisc-filter:hover:not(.is-active) { color: #24252A; border-color: #9CA3AF; }
 .fisc-filter.is-active { background: #24252A; color: #fff; border-color: #24252A; }
+.fisc-curator-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #E5E7EB;
+  background: #fff;
+}
+.fisc-curator-filter__label {
+  font-size: 0.78rem;
+  color: #6B7280;
+  font-weight: 600;
+}
+.fisc-curator-filter__select {
+  border: none;
+  background: transparent;
+  color: #24252A;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 4px 0;
+  cursor: pointer;
+  max-width: 220px;
+}
+.fisc-curator-filter__select:focus { outline: none; }
 .fisc-list {
   display: flex; flex-direction: column; gap: 10px;
 }
