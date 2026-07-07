@@ -48,7 +48,10 @@ async function render() {
   if (!id) { showNotFound(); return; }
 
   try {
-    const r = await fetch(`${API}/collections/${encodeURIComponent(id)}`);
+    // Wait for Firebase auth to hydrate so private collections can be
+    // viewed by their owner (apiFetch attaches the Bearer token).
+    await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+    const r = await apiFetch(`/collections/${encodeURIComponent(id)}`);
     if (!r.ok) { showNotFound(); return; }
     const { collection, posts, owner } = await r.json();
 
@@ -80,6 +83,24 @@ async function render() {
     }
 
     renderCover(posts);
+
+    // Owner controls (share/follow/pin/private) — wire BEFORE early-return
+    // so an empty collection still shows the owner toggles.
+    document.getElementById("col-share-btn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const url = window.location.href;
+      try { await navigator.clipboard.writeText(url); }
+      catch { window.prompt("Copie o link:", url); }
+      const span = btn.querySelector("span");
+      const original = span.textContent;
+      span.textContent = "Copiado!";
+      btn.classList.add("is-copied");
+      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+    });
+    wireFollowButton(id);
+    loadFollowersStrip(id);
+    wirePinButton(id, collection, owner);
+    wirePrivateButton(id, collection, owner);
 
     // Post grid — reuse the network-post card style
     const grid = document.getElementById("col-posts");
@@ -118,25 +139,6 @@ async function render() {
           </div>
         </article>`;
     }).join("");
-
-    // Share button
-    document.getElementById("col-share-btn").addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      const url = window.location.href;
-      try { await navigator.clipboard.writeText(url); }
-      catch { window.prompt("Copie o link:", url); }
-      const span = btn.querySelector("span");
-      const original = span.textContent;
-      span.textContent = "Copiado!";
-      btn.classList.add("is-copied");
-      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
-    });
-
-    // Follow-collection button (auth-aware)
-    wireFollowButton(id);
-    loadFollowersStrip(id);
-    wirePinButton(id, collection, owner);
-    wirePrivateButton(id, collection, owner);
   } catch { showNotFound(); }
 }
 

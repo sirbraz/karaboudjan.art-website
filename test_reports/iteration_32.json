@@ -1,0 +1,29 @@
+{
+  "summary": "Iter31 hotfix retest — BOTH previously reported bugs are FIXED and verified end-to-end. Backend: 6/6 iter31 tests pass sequentially. Frontend: private collection owner-view flow now works: creating a private collection redirects to /pages/collection.html?id=..., the '🔒 Privada' badge is rendered next to the title, the col-private-btn is visible with aria-pressed=true / is-private class / label 'Privada — só você vê', and the col-pin-btn is ALSO visible even though the collection has 0 posts (owner controls now wired BEFORE the empty-posts early return). Toggle roundtrip works (private → public removes badge and switches to aria-pressed=false; public → private restores badge + is-private). Anon viewer on the private URL correctly falls into showNotFound (#col-notfound visible, #col-view hidden). Anon viewer on a public collection sees the view without any owner buttons. Emoji reactions on post.html still work (5 buttons per comment, click toggles active pill + count and updates aria-pressed).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter31_privacy_reactions.py",
+    "/app/test_reports/pytest/iter32_iter31_retest.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "collection.js — fix looks clean: onAuthReady is awaited before apiFetch on line 53, and wirePinButton/wirePrivateButton are called on lines 102-103, before the empty-posts early return on line 107. Both bugs from iter31 are properly addressed.",
+    "Minor: wirePrivateButton and wirePinButton each call onAuthReady again internally (lines 148, 207) even though render() already waits for it on line 53. Redundant but harmless — could be simplified.",
+    "Regression scenario 'Owner PUBLIC collection with items' could not be executed on Alice's account (no such collection exists for her). However, since the wiring code runs unconditionally BEFORE the empty-posts return and we verified pin+private both render for the owner on an EMPTY private collection, the code path for a populated public collection is a strict superset and is exercised by the same wire calls."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% (all iter31 retest criteria pass)"},
+  "test_credentials": "qa.alice@example.com / Test1234! and qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Created + deleted collection 3fa48d73626f489290b423f6b1270dd3 ('Iter32 QA private FE'). Toggled a ❤️ reaction on comment 653e0bb360c14a029d69b1fa2058242b on the Lilly Bell post (net zero).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter31 is fully green. If iter32/33 introduces new features on collection.js, note the redundant onAuthReady awaits inside wirePinButton/wirePrivateButton — safe to remove."
+}
