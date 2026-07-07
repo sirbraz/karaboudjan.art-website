@@ -720,3 +720,33 @@ FRONTEND_URL=https://karaboudjan.art
 4. Rate-limit no anonymous vote (evitar spam via IP spoofing)
 5. **Fase 5 (Moderação)**: reports + página admin + sistema 3-strikes + ban temp/perma
 
+
+
+---
+
+## Iteração 28 — UI polish P0 + Redesign Curators + Top Voted Post badge (2026-02-07)
+
+**🔴 Bugs P0 corrigidos:**
+- **Trending top-3 cards redesenhados** (`trending.js` + `style.css`): cards do pódio agora usam a `cover_image` do post como background com overlay de gradiente 55% em cor de rank (Ouro #FCD34D→#78500A para #1, Prata #A0A8B4→#3C4048 para #2, Bronze #C87832→#5A2D0A para #3). Fallback para gradiente determinístico via `cover_seed` quando não há imagem. Cards ganharam: emoji medal (🥇🥈🥉), pill de rank ("#1 1º lugar"), pill de área, stats com ▲/❤/💬. Aspect-ratio 4/5, borda colorida por rank.
+- **Texto "Os próximos em alta" → "O que mais está em alta"** em `trending.html`.
+- **CSS collision fix**: `.trending-card` era usado tanto em trending.js (página trending) quanto em trending-hero.js (Home/Gallery). O `.trending-card::after` overlay escuro estava vazando para os cards da página trending. Renomeadas as classes da PÁGINA trending para `.trending-item` / `.trending-item__title` / `.trending-item__preview` / `.trending-item__meta` / `.trending-item__stats` / `.trending-item__rank` — CSS light-theme (fundo branco, texto #24252A) restaurado.
+- **Barra branca acima do footer** (`style.css`): removido `margin-top: 20px/40px` de `body > footer` e `body > footer.app-footer` — o main preto/gradient agora encosta direto no footer preto. Fix global (afeta TODAS as páginas).
+- **Auth-shell padding-bottom** aumentado de 60px → 96px (72px em mobile) para garantir espaçamento entre `.auth-card` e o footer em qualquer viewport. Afeta login, register, forgot, verify, settings, collection-new.
+
+**🟠 Enhancement — Curators redesign + Top Voted Post badge (P1):**
+- **Backend** (`curators.py`): `_build_featured` agora computa e retorna `top_voted_post` — o post do curador com maior `vote_score` publicado nos últimos 7 dias (deve ter ≥1 upvote e não estar arquivado). Retorna `null` quando não há candidato. Serializa via `_serialize_post` para consistency com outros endpoints. Curators sem sinal nenhum (nem score, nem coleção, nem top-voted) continuam filtrados.
+- **Frontend** (`curators.js`): cada card renderiza um novo bloco `curator-card__tvp` (Post Mais Votado) — pill com ícone ▲ e label "Post mais votado · 7 dias", título do post (truncado 2 linhas), stats de votos/fav/comments. Link para `post.html?id=<pid>`. `data-testid="curator-tvp-<username>"`.
+- **CSS** (`style.css`): cards com `border-radius: 18px`, ribbon editorial no topo (`::before` linear-gradient azul→escuro→laranja), avatar 56×56 com borda branca+shadow, header/identity mais respiráveis, bloco `curator-card__tvp` com gradiente sutil azul/laranja + hover state. Grid: `repeat(auto-fill, minmax(310px, 1fr))` para acomodar 3 colunas a 1180px shell. `.curators-shell` recebeu `width: 100%; box-sizing: border-box` — antes o main estava em 688px (era só o content-width, não o max-width).
+
+**Testes iter28:**
+- Backend: 3/3 pytest (`test_iter28_top_voted_post.py`) — validam presença do campo, tipo dict/None correto, e valores esperados para `bubbles`.
+- Regressão em `test_iter12_curators.py` estendida para validar shape do `top_voted_post`.
+- Frontend: 8/8 review items validados pelo testing agent (podium cores, medals, área pill, título/autor/stats; trending-item white bg; curators grid multi-col; tvp badge; footer flush).
+
+**🟠 Próximas iterações (Backlog priorizado)**:
+1. Emoji reactions (❤️ 👏 😮 🤔 🎯) em comentários
+2. Débitos técnicos: Firestore transaction em votes.py, cache TTL em blocks.has_blocked, cron pra cleanup_expired_exports + hard_delete_expired_accounts, rate-limit anon vote
+3. **Fase 5 (Moderação)**: reports (perfis + comentários) + página admin + sistema 3-strikes + ban temp/perma + fluxo "[CONTA BANIDA]"
+4. Weekly digest via email para coleções/curadores seguidos (P2)
+5. Distributed rate-limiting (Redis) quando escalar > 1 worker
+
