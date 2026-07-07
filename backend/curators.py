@@ -40,6 +40,7 @@ def _now_iso() -> str:
 def _build_featured() -> list[dict]:
     """Compute the featured-curators list (uncached). O(curators)."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=ACTIVITY_WINDOW_DAYS)
+    voted_cutoff = datetime.now(timezone.utc) - timedelta(days=7)
 
     # 1. Load every curator (small population, one scan)
     curators: list[tuple[str, dict]] = []
@@ -83,8 +84,10 @@ def _build_featured() -> list[dict]:
                 top_col_score = s
                 top_col = {"doc": cd, "id": c_snap.id, "items": items}
 
-        # Count posts in the last 30 days
+        # Count posts in the last 30 days + track top-voted post in last 7 days
         recent_posts = 0
+        top_voted = None
+        top_voted_score = -10**9
         for p_snap in (
             fs.collection(POSTS_COL)
             .where(filter=firestore.FieldFilter("author_uid", "==", uid))
@@ -92,13 +95,23 @@ def _build_featured() -> list[dict]:
             .stream()
         ):
             pd = p_snap.to_dict() or {}
+            if pd.get("archived"):
+                continue
             dt = _parse_iso(pd.get("created_at") or "")
-            if dt and dt >= cutoff:
+            if not dt:
+                continue
+            if dt >= cutoff:
                 recent_posts += 1
+            # Top-voted post from the last 7 days (must have at least 1 upvote)
+            if dt >= voted_cutoff:
+                vs = int(pd.get("vote_score") or 0)
+                if vs > top_voted_score and (int(pd.get("vote_up_count") or 0) > 0):
+                    top_voted_score = vs
+                    top_voted = pd
 
         # Score: give recent posts more weight than accumulated favs
         score = cols_score + recent_posts * 5
-        if score <= 0 and not top_col:
+        if score <= 0 and not top_col and not top_voted:
             continue  # skip curators with no signal at all
 
         # Preview posts from the top collection (for the card)
@@ -113,6 +126,12 @@ def _build_featured() -> list[dict]:
                 if ps.exists:
                     preview_posts.append(_serialize_post(ps.to_dict() or {}))
 
+        # Serialize top-voted post snapshot
+        top_voted_serialized = None
+        if top_voted:
+            from posts import _serialize_post
+            top_voted_serialized = _serialize_post(top_voted)
+
         results.append({
             "curator": _serialize_user(uid, udoc),
             "score": score,
@@ -124,6 +143,7 @@ def _build_featured() -> list[dict]:
                 _serialize_col(top_col["doc"], top_col["items"]) if top_col else None
             ),
             "top_collection_preview": preview_posts,
+            "top_voted_post": top_voted_serialized,
         })
 
     results.sort(key=lambda r: r["score"], reverse=True)

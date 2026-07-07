@@ -31,6 +31,7 @@ function renderCard(entry) {
   const c = entry.curator || {};
   const top = entry.top_collection;
   const preview = entry.top_collection_preview || [];
+  const tvp = entry.top_voted_post || null;
   const areas = (c.curator_areas || []).map((a) => `<span class="curator-card__area curator-card__area--${a}">${areaLabel(a)}</span>`).join("");
   const badge = c.is_curator
     ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
@@ -42,6 +43,25 @@ function renderCard(entry) {
 
   const tiles = [];
   for (let i = 0; i < 4; i++) tiles.push(tileFor(preview[i]));
+
+  // Top voted post — highlighted "editorial" strip: 7-day winner.
+  // Rendered as a clickable link to the post detail. Only shown if the
+  // curator has a post with >=1 upvote in the last 7 days.
+  const topVotedBlock = tvp
+    ? `
+      <a class="curator-card__tvp" href="post.html?id=${encodeURIComponent(tvp.id)}" data-testid="curator-tvp-${c.username}">
+        <span class="curator-card__tvp-label">
+          <span class="curator-card__tvp-icon" aria-hidden="true">▲</span>
+          Post mais votado · 7 dias
+        </span>
+        <strong class="curator-card__tvp-title">${esc(tvp.title || "Sem título")}</strong>
+        <span class="curator-card__tvp-stats">
+          <span><strong>${tvp.vote_score || 0}</strong> votos</span>
+          <span>❤ ${tvp.favorite_count || 0}</span>
+          <span>💬 ${tvp.comment_count || 0}</span>
+        </span>
+      </a>`
+    : "";
 
   const topBlock = top
     ? `
@@ -59,7 +79,7 @@ function renderCard(entry) {
     <article class="curator-card curator-card--clickable" data-testid="curator-card-${c.username}" data-uid="${c.uid || ''}" data-profile-url="profile.html?u=${encodeURIComponent(c.username || '')}">
       <div class="curator-card__header">
         ${av}
-        <div>
+        <div class="curator-card__identity">
           <a class="curator-card__name" href="profile.html?u=${encodeURIComponent(c.username || '')}" data-testid="curator-profile-link-${c.username}">
             ${esc(c.name || c.username || "Anônimo")}${badge}
           </a>
@@ -67,10 +87,11 @@ function renderCard(entry) {
         </div>
       </div>
       <div class="curator-card__areas">${areas || `<span class="curator-card__area">Sem áreas definidas</span>`}</div>
+      ${topVotedBlock}
       <div class="curator-card__stats">
         ${entry.streak_weeks > 0 ? `<a class="curator-card__streak" href="curator.html?u=${encodeURIComponent(c.username || '')}" data-testid="curator-streak-${c.username}" title="Ver histórico de streak">🔥 <strong>${entry.streak_weeks}</strong> ${entry.streak_weeks === 1 ? "semana" : "semanas"}</a>` : ""}
-        <span data-testid="curator-recent-posts-${c.username}"><strong>${entry.recent_posts_30d || 0}</strong> publicações · 30d</span>
-        <span data-testid="curator-fav-score-${c.username}"><strong>${entry.favorite_score_total || 0}</strong> favoritos totais</span>
+        <span data-testid="curator-recent-posts-${c.username}"><strong>${entry.recent_posts_30d || 0}</strong> pubs · 30d</span>
+        <span data-testid="curator-fav-score-${c.username}"><strong>${entry.favorite_score_total || 0}</strong> favs</span>
       </div>
       ${topBlock}
     </article>`;

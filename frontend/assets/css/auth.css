@@ -11,7 +11,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 20px 60px;
+  padding: 40px 20px 96px;
   background:
     radial-gradient(circle at 15% 20%, rgba(0,136,169,0.10) 0, transparent 55%),
     radial-gradient(circle at 85% 80%, rgba(139,35,37,0.08) 0, transparent 55%),
@@ -20,7 +20,7 @@
 /* Vertically center content only when it's smaller than the viewport — this
    avoids clipping the top of tall forms (Criar coleção, Register). */
 @media (min-height: 760px) {
-  .auth-shell { align-items: center; padding-top: 60px; }
+  .auth-shell { align-items: center; padding: 60px 20px 96px; }
 }
 
 /* Wrapper introduced by login/register pages to enable the two-column
@@ -99,7 +99,7 @@
 
 @media (max-width: 640px) {
   .auth-shell {
-    padding: 40px 16px 32px;
+    padding: 40px 16px 72px;
     align-items: flex-start;
   }
   .auth-card {

@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 28 review — backend field top_voted_post + visual polish on Trending/Curators + footer white-bar removal all verified end-to-end. 3/3 pytest tests pass; all 8 review items validated.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_details": {
+    "backend_top_voted_post": "PASS — /api/curators/featured returns top_voted_post on every entry; bubbles.top_voted_post == 'Lilly Bell' with vote_score 3; qa_bob null (as expected, no upvoted post in 7d).",
+    "trending_heading": "PASS — 'O que mais está em alta' present, old text 'Os próximos em alta' absent.",
+    "trending_podium": "PASS — 3 podium cards render with cover-image + rank gradient overlay: Gold rgba(217,164,32) #1, Silver rgba(160,168,180) #2, Bronze rgba(200,120,50) #3. Medal emojis 🥇🥈🥉, rank pills '#1 1º lugar' / '#2 2º lugar' / '#3 3º lugar', area pill (podium-card__area-pill), title, author with verified badge, and stats (▲/❤/💬) all rendered. First podium links to post.html?id=<pid>.",
+    "trending_item_white_bg": "PASS — .trending-item cards under top-3 have background rgb(255,255,255) and dark text color rgb(36,37,42). CSS collision resolved.",
+    "curators_cards": "PASS — 2 cards render, top_voted_post block visible on bubbles' card: label 'Post mais votado · 7 dias' + title 'Lilly Bell' + '3 votos ❤ 0 💬 0'. Anchor href = post.html?id=d6f94d3e7e4946cdb43cf792a4334bd4.",
+    "curators_grid": "PASS — parent .curators-grid has display:grid, gridTemplateColumns = '362.656px 362.672px 362.656px' (3 cols at 1920px). Both cards on same row (top=322, lefts=394/779).",
+    "footer_white_bar": "PASS on all tested pages — footerMarginTop='0px' on trending/curators/login/register/library/settings/collection-new. gapPx=0 to previous sibling. Footer bg rgb(20,22,28) starts flush with content.",
+    "auth_shell_spacing": "PASS — .auth-shell padding-bottom = 96px on login/register."
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter28_top_voted_post.py",
+    "/app/test_reports/pytest/iter28_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: 'editorial ribbon' referenced in the review request wasn't found as a separate DOM child on .curator-card (children are header/areas/stats). If it's a CSS ::before pseudo-element that's fine; otherwise E1 may want to confirm it's rendering as intended.",
+    "Consider: podium card area pill class is '.podium-card__area-pill' (not '.podium-card__area') — fine, just noting for future selector consistency."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter28_top_voted_post.py"],
+  "success_rate": {"backend": "100% (3/3)", "frontend": "100% (8/8 review items verified)"},
+  "test_credentials": "qa.alice@example.com / Test1234!, qa.bob@example.com / Test1234! (not needed — public endpoints & pages sufficed)",
+  "seed_data_creation": "None — used existing seeded curator 'bubbles' with post 'Lilly Bell'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 28 fully passes. Backend regression: /app/backend/tests/test_iter28_top_voted_post.py (3 tests, 0.8s). No follow-up actions needed."
+}

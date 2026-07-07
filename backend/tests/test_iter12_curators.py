@@ -56,8 +56,15 @@ class TestCuratorsFeatured:
         assert "qa_alice" not in usernames, "qa_alice appears but is not a curator"
         # Shape validation for Bob's entry
         bob = next(r for r in d1["results"] if r["curator"]["username"] == "qa_bob")
-        for key in ("curator", "score", "recent_posts_30d", "favorite_score_total", "top_collection", "top_collection_preview"):
+        for key in ("curator", "score", "recent_posts_30d", "favorite_score_total", "top_collection", "top_collection_preview", "top_voted_post"):
             assert key in bob, f"missing field {key}"
+        # top_voted_post should be either None or a dict with proper post fields
+        for entry in d1["results"]:
+            tvp = entry.get("top_voted_post")
+            if tvp is not None:
+                assert "id" in tvp and "title" in tvp and "vote_score" in tvp, (
+                    f"top_voted_post malformed for {entry['curator'].get('username')}: {tvp}"
+                )
         assert isinstance(bob["top_collection_preview"], list)
 
         # Second call should be cached
