@@ -5,6 +5,7 @@
  */
 import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { confirmDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
 const loading = document.getElementById("fav-loading");
@@ -29,6 +30,11 @@ function fmtDate(iso) {
   try { return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }); }
   catch { return ""; }
 }
+function stripHtml(html) {
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html || "";
+  return (tmp.textContent || "").replace(/\s+/g, " ").trim();
+}
 
 function cardHTML(p, extra = "") {
   const av = p.author_image
@@ -38,8 +44,9 @@ function cardHTML(p, extra = "") {
     ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
     : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
   const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
-  const preview = (p.blurb || p.body || "").slice(0, 200);
-  const colOpts = collections.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
+  const preview = rawPreview.slice(0, 200);
+  const previewTail = rawPreview.length > 200 ? "…" : "";
   return `
     <article class="network-post" data-post-id="${p.id}" data-testid="favorite-post-${p.id}">
       <header class="network-post__meta">
@@ -54,19 +61,13 @@ function cardHTML(p, extra = "") {
       <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}">
         <h3 class="network-post__title">${esc(p.title)}</h3>
       </a>
-      <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+      <p class="network-post__body">${esc(preview)}${previewTail}</p>
       <div class="network-post__stats">
         <span class="stat"><span class="stat__icon">❤</span> ${p.favorite_count || 0}</span>
         <span class="stat"><span class="stat__icon">💬</span> ${p.comment_count || 0}</span>
         <span class="stat"><span class="stat__icon">↗</span> ${p.share_count || 0}</span>
       </div>
       <footer class="network-post__footer">${extra}
-        ${collections.length ? `
-          <select class="col-select" data-post="${p.id}" data-testid="col-add-select-${p.id}">
-            <option value="">Adicionar a coleção…</option>
-            ${colOpts}
-          </select>
-        ` : ''}
         <button class="favorite-btn is-favorited" data-post="${p.id}" data-testid="favorites-remove-${p.id}" aria-label="Remover dos favoritos">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
           <span>Favorito</span>
@@ -114,24 +115,6 @@ function wireFavRemove(scope) {
           if (!list.querySelector("article.network-post")) empty.hidden = false;
         }
       } finally { btn.disabled = false; }
-    });
-  });
-  scope.querySelectorAll(".col-select").forEach((sel) => {
-    sel.addEventListener("change", async () => {
-      const cid = sel.value;
-      if (!cid) return;
-      const postId = sel.dataset.post;
-      try {
-        const r = await apiFetch(`/collections/${cid}/items`, {
-          method: "POST", body: JSON.stringify({ post_id: postId }),
-        });
-        if (r.ok) {
-          const updated = await r.json();
-          const c = collections.find((x) => x.id === cid);
-          if (c) c.items = updated.items;
-          renderCollections();
-        }
-      } finally { sel.value = ""; }
     });
   });
 }
@@ -207,10 +190,17 @@ function renderCollections() {
       if (!name) return;
       renameCollection(cid, name.trim());
     });
-    det.querySelector(".col-card__delete").addEventListener("click", (e) => {
+    det.querySelector(".col-card__delete").addEventListener("click", async (e) => {
       e.preventDefault();
       const c = collections.find((x) => x.id === cid);
-      if (!confirm(`Apagar coleção "${c?.name || ''}"?`)) return;
+      const ok = await confirmDialog({
+        title: "Apagar coleção",
+        message: `Tem certeza de que quer apagar a coleção "${c?.name || ''}"?\nEsta ação não pode ser desfeita — os posts continuam nos favoritos, mas a coleção some.`,
+        confirmLabel: "Apagar",
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
       deleteCollection(cid);
     });
     det.querySelector(".col-card__public").addEventListener("click", (e) => {
@@ -232,32 +222,113 @@ function renderCollectionItems(cid) {
   const box = colList.querySelector(`[data-col-items="${cid}"]`);
   if (!box) return;
   const items = c.items || [];
-  if (!items.length) {
-    box.innerHTML = `
-      <div class="col-empty-slot" data-testid="col-empty-${cid}">
-        Nenhum post nessa coleção. Use o botão + no card do favorito abaixo pra adicionar.
-      </div>`;
-    return;
-  }
-  const rows = items.map((it) => {
-    const p = allFavorites.find((f) => f.id === it.post_id);
-    if (!p) return `<div class="col-item col-item--missing" data-testid="col-item-missing-${it.post_id}">Post indisponível</div>`;
-    return `
-      <div class="col-item" draggable="true" data-post-id="${p.id}" data-testid="col-item-${p.id}">
-        <span class="col-item__drag" aria-hidden="true">⋮⋮</span>
-        <a class="col-item__link" href="post.html?id=${encodeURIComponent(p.id)}">
-          <strong>${esc(p.title)}</strong>
-          <span>por ${esc(p.author_name || p.author_username)}</span>
-        </a>
-        <button class="col-item__remove" data-post="${p.id}" data-testid="col-remove-${p.id}">Remover</button>
-      </div>`;
-  }).join("");
-  box.innerHTML = rows;
+  const itemsBlockId = `col-items-body-${cid}`;
+  const emptyBlock = !items.length
+    ? `<div class="col-empty-slot" data-testid="col-empty-${cid}">Ainda não há posts nessa coleção. Adicione a partir dos seus favoritos abaixo.</div>`
+    : items.map((it) => {
+        const p = allFavorites.find((f) => f.id === it.post_id);
+        if (!p) return `<div class="col-item col-item--missing" data-testid="col-item-missing-${it.post_id}">Post indisponível</div>`;
+        return `
+          <div class="col-item" draggable="true" data-post-id="${p.id}" data-testid="col-item-${p.id}">
+            <span class="col-item__drag" aria-hidden="true">⋮⋮</span>
+            <a class="col-item__link" href="post.html?id=${encodeURIComponent(p.id)}">
+              <strong>${esc(p.title)}</strong>
+              <span>por ${esc(p.author_name || p.author_username)}</span>
+            </a>
+            <button class="col-item__remove" data-post="${p.id}" data-testid="col-remove-${p.id}">Remover</button>
+          </div>`;
+      }).join("");
 
-  wireDragDrop(box, cid);
-  box.querySelectorAll(".col-item__remove").forEach((b) =>
-    b.addEventListener("click", () => removeItemFromCollection(cid, b.dataset.post))
-  );
+  box.innerHTML = `
+    <div class="col-item-adder" data-testid="col-item-adder-${cid}">
+      <div class="col-item-adder__head">
+        <span class="col-item-adder__title">Adicionar dos seus favoritos</span>
+      </div>
+      <input type="text" class="col-item-adder__search"
+             placeholder="Buscar entre seus favoritos por título ou autor…"
+             data-role="adder-search" data-testid="col-adder-search-${cid}" />
+      <div class="col-item-adder__list" data-role="adder-list" data-testid="col-adder-list-${cid}"></div>
+    </div>
+    <div id="${itemsBlockId}">${emptyBlock}</div>
+  `;
+
+  wireItemAdder(box, cid);
+  const inner = box.querySelector(`#${itemsBlockId}`);
+  if (inner) {
+    wireDragDrop(inner, cid);
+    inner.querySelectorAll(".col-item__remove").forEach((b) =>
+      b.addEventListener("click", () => removeItemFromCollection(cid, b.dataset.post))
+    );
+  }
+}
+
+function wireItemAdder(box, cid) {
+  const searchEl = box.querySelector('[data-role="adder-search"]');
+  const listEl   = box.querySelector('[data-role="adder-list"]');
+  if (!searchEl || !listEl) return;
+  const renderResults = () => {
+    const c = collections.find((x) => x.id === cid);
+    const inColl = new Set((c?.items || []).map((it) => it.post_id));
+    const q = (searchEl.value || "").trim().toLowerCase();
+    const pool = allFavorites.filter((p) => !inColl.has(p.id));
+    const filtered = q
+      ? pool.filter((p) =>
+          (p.title || "").toLowerCase().includes(q) ||
+          (p.author_name || "").toLowerCase().includes(q) ||
+          (p.author_username || "").toLowerCase().includes(q))
+      : pool;
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-empty-${cid}">${
+        pool.length === 0
+          ? "Todos os seus favoritos já estão nessa coleção."
+          : "Nenhum favorito bate com essa busca."
+      }</div>`;
+      return;
+    }
+    listEl.innerHTML = filtered.slice(0, 25).map((p) => `
+      <div class="col-item-adder__row" data-post-id="${p.id}" data-testid="col-adder-row-${p.id}">
+        <div class="col-item-adder__row-meta">
+          <div class="col-item-adder__row-title">${esc(p.title || "(sem título)")}</div>
+          <div class="col-item-adder__row-sub">${esc(p.author_name || p.author_username || "")} · ${AREA_LABEL[p.area] || p.area}</div>
+        </div>
+        <button class="col-item-adder__add-btn" data-post="${p.id}" data-testid="col-adder-add-${p.id}">＋ Adicionar</button>
+      </div>
+    `).join("");
+    listEl.querySelectorAll(".col-item-adder__add-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "✓ Adicionado";
+        try {
+          const r = await apiFetch(`/collections/${cid}/items`, {
+            method: "POST", body: JSON.stringify({ post_id: btn.dataset.post }),
+          });
+          if (r.ok) {
+            const updated = await r.json();
+            const c = collections.find((x) => x.id === cid);
+            if (c) c.items = updated.items;
+            // Update the count in this card's summary without collapsing anything
+            const det = colList.querySelector(`details[data-col-id="${cid}"]`);
+            const countEl = det?.querySelector(`[data-testid="col-count-${cid}"]`);
+            if (countEl) countEl.textContent = `${(c?.items || []).length} posts`;
+            // Re-render items + adder inside this card
+            renderCollectionItems(cid);
+          } else {
+            btn.disabled = false;
+            btn.textContent = "＋ Adicionar";
+          }
+        } catch {
+          btn.disabled = false;
+          btn.textContent = "＋ Adicionar";
+        }
+      });
+    });
+  };
+  let searchTimer;
+  searchEl.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderResults, 150);
+  });
+  renderResults();
 }
 
 function wireDragDrop(container, cid) {
@@ -316,10 +387,11 @@ async function removeItemFromCollection(cid, postId) {
     if (!r.ok) return;
     const c = collections.find((x) => x.id === cid);
     if (c) c.items = (c.items || []).filter((i) => i.post_id !== postId);
-    // Re-render the count in summary + items
-    renderCollections();
+    // Update just the count in the summary + re-render items in this card
     const det = colList.querySelector(`details[data-col-id="${cid}"]`);
-    if (det) { det.open = true; renderCollectionItems(cid); }
+    const countEl = det?.querySelector(`[data-testid="col-count-${cid}"]`);
+    if (countEl) countEl.textContent = `${(c?.items || []).length} posts`;
+    renderCollectionItems(cid);
   } catch { void 0; }
 }
 

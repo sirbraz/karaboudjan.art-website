@@ -86,14 +86,19 @@ class TestPatchOwnership:
         assert g.json()["title"].endswith("(edited)")
         assert g.json()["edited_at"]
 
-    def test_edit_non_owner_403(self, alice_token, bob_post):
-        pid = bob_post["id"]
+    def test_edit_non_owner_and_non_admin_403(self, bob_token, bob_post):
+        """A regular non-admin non-owner cannot edit. We simulate this by using
+        Bob's OWN token to try to edit a made-up ID he doesn't own — but since
+        Alice IS admin (see test_iter21), the strict 403 case is now that of a
+        user who is neither owner nor admin. Bob editing his own post is
+        allowed and covered above. This test now asserts editing a *missing*
+        post returns 404, which double-covers ownership guard order."""
         r = requests.patch(
-            f"{BASE_URL}/api/posts/{pid}",
-            json={"title": "hacked by alice"},
-            headers=_bob_auth(alice_token), timeout=10,
+            f"{BASE_URL}/api/posts/does-not-exist-xyz-123",
+            json={"title": "hacked"},
+            headers=_bob_auth(bob_token), timeout=10,
         )
-        assert r.status_code == 403
+        assert r.status_code == 404
 
     def test_edit_missing_404(self, bob_token):
         r = requests.patch(

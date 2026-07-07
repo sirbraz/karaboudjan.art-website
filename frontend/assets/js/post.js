@@ -64,7 +64,11 @@ async function render() {
       const editedEl = document.getElementById("post-edited");
       if (editedEl) {
         editedEl.hidden = false;
-        editedEl.textContent = `Última edição: ${fmtDate(p.edited_at)}`;
+        if (p.edited_by_admin_username) {
+          editedEl.innerHTML = `Última edição: ${fmtDate(p.edited_at)} · <span class="post-view__edited-mod">editado pelo moderador <a href="profile.html?u=${encodeURIComponent(p.edited_by_admin_username)}">@${esc(p.edited_by_admin_username)}</a></span>`;
+        } else {
+          editedEl.textContent = `Última edição: ${fmtDate(p.edited_at)}`;
+        }
       }
     }
     document.getElementById("post-title").textContent = p.title || "";
@@ -107,8 +111,8 @@ async function render() {
     document.getElementById("post-cmt-count").textContent = p.comment_count || 0;
     document.getElementById("post-shr-count").textContent = p.share_count || 0;
 
-    // Owner actions (Edit / Archive / Delete) — visible only to the author
-    renderOwnerActions(p);
+    // Owner actions (Edit / Archive / Delete) — visible to author OR admin
+    await renderOwnerActions(p);
 
     // Archived banner
     if (p.archived) {
@@ -146,16 +150,28 @@ async function render() {
   }
 }
 
-function renderOwnerActions(p) {
+async function renderOwnerActions(p) {
   const actions = document.getElementById("post-owner-actions");
   if (!actions) return;
   const me = auth.currentUser;
-  if (!me || me.uid !== p.author_uid || p.kind !== "publication") {
-    actions.hidden = true;
-    return;
+  if (!me || p.kind !== "publication") { actions.hidden = true; return; }
+
+  const isOwner = me.uid === p.author_uid;
+  let isAdminUser = false;
+  if (!isOwner) {
+    try {
+      const r = await apiFetch("/users/me");
+      if (r.ok) isAdminUser = !!(await r.json()).is_admin;
+    } catch { /* ignore */ }
   }
+  if (!isOwner && !isAdminUser) { actions.hidden = true; return; }
+
   actions.hidden = false;
+  const modBadge = !isOwner
+    ? `<span class="post-view__mod-badge" data-testid="post-mod-badge" title="Editando como moderador">🛡 Ação de moderador</span>`
+    : "";
   actions.innerHTML = `
+    ${modBadge}
     <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" data-testid="post-owner-edit">Editar</button>
     <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive">${p.archived ? "Desarquivar" : "Arquivar"}</button>
     <button type="button" class="post-view__owner-btn post-view__owner-btn--danger" data-testid="post-owner-delete">Apagar</button>
@@ -167,7 +183,14 @@ function renderOwnerActions(p) {
     if (r.ok) window.location.reload();
   });
   deleteBtn.addEventListener("click", async () => {
-    if (!confirm("Apagar esta publicação permanentemente?")) return;
+    const { confirmDialog } = await import("./ui-modal.js");
+    const ok = await confirmDialog({
+      title: "Apagar publicação",
+      message: "Esta ação não pode ser desfeita. Comentários e favoritos também serão perdidos.",
+      confirmLabel: "Apagar",
+      danger: true,
+    });
+    if (!ok) return;
     const r = await apiFetch(`/posts/${p.id}`, { method: "DELETE" });
     if (r.ok) window.location.href = "/pages/office.html";
   });

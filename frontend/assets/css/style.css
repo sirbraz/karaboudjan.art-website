@@ -817,9 +817,29 @@ img.notif-avatar { object-fit: cover; }
     color: #24252A;
     font-size: 1rem;
     line-height: 1.7;
-    white-space: pre-wrap;
     word-wrap: break-word;
 }
+.post-view__body p,
+.post-view__body div { margin: 0 0 0.9em; }
+.post-view__body p:last-child,
+.post-view__body > div:last-child,
+.post-view__body div > div:last-child { margin-bottom: 0; }
+.post-view__body div:empty { min-height: 0.5em; margin-bottom: 0.5em; }
+.post-view__body h2 { font-size: 1.35rem; margin: 1.4em 0 0.5em; font-family: "Libre Baskerville", Georgia, serif; }
+.post-view__body h3 { font-size: 1.15rem; margin: 1.2em 0 0.4em; font-family: "Libre Baskerville", Georgia, serif; }
+.post-view__body h4 { font-size: 1.02rem; margin: 1em 0 0.3em; }
+.post-view__body ul,
+.post-view__body ol { margin: 0 0 1em 1.4em; padding: 0; }
+.post-view__body li { margin: 0.25em 0; }
+.post-view__body blockquote {
+    margin: 0 0 1em;
+    padding: 4px 14px;
+    border-left: 3px solid #0088A9;
+    color: #4b5563;
+    font-style: italic;
+}
+.post-view__body a { color: #0088A9; text-decoration: underline; }
+.post-view__body img { max-width: 100%; height: auto; border-radius: 8px; margin: 0.6em 0; }
 
 .post-view__footer {
     margin-top: 28px;

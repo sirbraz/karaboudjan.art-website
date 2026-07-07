@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 22 review verified end-to-end. Backend: 11/11 pytest cases pass — 5/5 in test_iter21_admin_and_privacy.py (admin edit/archive of any curator post, followers_private toggle + 403 for third parties, block/unblock/status, cannot_block_self) + 6/6 in NEW test_iter22_review.py (GET /api/me/blocked returns 200 not 500, anonymous GET /api/users/qa_bob/followers 200 when public, PATCH followers_private roundtrip, POST /api/users/qa_alice/block by alice returns 400 with 'cannot_block_self', admin edit sets edited_by_admin_uid + edited_by_admin_username publicly readable). Frontend: (1) /pages/settings.html has toggle #vis-followers-private + section #settings-blocked with link -> blocked.html. (2) /pages/profile.html?u=qa_bob (viewed by alice, non-owner) exposes [data-testid=profile-followers-link] href=followers.html?u=qa_bob&mode=followers, [data-testid=profile-following-link] href=followers.html?u=qa_bob&mode=following, and [data-testid=block-btn]. (3) Clicking block-btn opens [data-testid=ui-modal] with Cancelar/Confirmar; Cancelar closes it. (4) /pages/blocked.html loads with title 'Pessoas bloqueadas — Karaboudjan.art' and no errors. (5) Alice viewing bob's post at /pages/post.html?id=<pid> sees [data-testid=post-owner-edit], post-owner-archive, post-owner-delete (all visible) and [data-testid=post-mod-badge] '🛡 Ação de moderador'. NOTE: the review specced testid `post-mod-pill` but implementation uses `post-mod-badge` — behaviour equivalent; docs mismatch. (6) After PATCH /api/posts/{id} by alice, GET /api/posts/{id} returns edited_by_admin_username=qa_alice + edited_by_admin_uid and post.html renders the banner 'Última edição: 7 de julho de 2026 · editado pelo moderador @qa_alice' (verified via DOM textContent). (7) Favorites: bob (with 3 favorites + 1 seeded collection) sees 3 fav cards under [data-testid=favorites-list], previews are plain text (no raw '<div' or HTML in text). (8) Expanding a collection <details> under [data-testid=col-list] reveals [data-testid=col-item-adder-<colId>] with search input [data-testid=col-adder-search-<colId>] and Adicionar buttons for each not-yet-added favorite. (9) Clicking [data-testid=col-delete-<colId>] opens [data-testid=ui-modal] titled 'Apagar coleção' with body mentioning collection name + buttons ['×','Cancelar','Apagar']; Cancelar closes the modal cleanly. (10) /pages/office.html loads Cropper.js CDN (link+script present, window.Cropper defined); openCropModal is module-scoped not on window (expected for ES module). Not a bug.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "post.html moderator indicator", "issues": ["Review spec asked for data-testid='post-mod-pill' but implementation uses 'post-mod-badge'. Consider aligning to avoid future spec drift; behaviour is equivalent (visible '🛡 Ação de moderador' pill)."]}
+    ]
+  },
+  "verification_details": {
+    "backend_pytest": "11/11 passed — test_iter21_admin_and_privacy.py (5/5) + test_iter22_review.py (6/6)",
+    "settings_toggle": "#vis-followers-private + #settings-blocked section + a[href*=blocked.html] all present on /pages/settings.html for logged-in bob (also alice)",
+    "profile_links": "profile-followers-link href=followers.html?u=qa_bob&mode=followers ; profile-following-link href=followers.html?u=qa_bob&mode=following ; block-btn present when viewer != owner",
+    "block_modal_flow": "block-btn click -> [data-testid=ui-modal] opens; Cancelar closes (modal not visible after)",
+    "blocked_page": "/pages/blocked.html loads with proper title and no error elements",
+    "admin_actions_visible": "post-owner-edit/archive/delete all visible + post-mod-badge visible when alice views bob's post",
+    "edited_banner": "After alice PATCH on qa_bob's post, .post-view__head renders 'Última edição: 7 de julho de 2026 · editado pelo moderador @qa_alice' (verified anon)",
+    "favorites_no_raw_html": "3 preview cards, none contain '<' HTML markers; text is plain (Ricky/Bubbles/Sopranos previews)",
+    "col_item_adder": "col-item-adder-<colId> + col-adder-search-<colId> present after <details> open; 3 favorites listed with Adicionar buttons",
+    "col_delete_modal": "col-delete-<colId> -> ui-modal title='Apagar coleção', mentions collection name, has ['×','Cancelar','Apagar'] buttons; Cancelar removes modal",
+    "office_cropper": "window.Cropper defined, cropper CDN script+css link present; openCropModal is not on window (module-scoped, expected)"
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter21_admin_and_privacy.py",
+    "/app/backend/tests/test_iter22_review.py",
+    "/app/test_reports/pytest/iter22.xml",
+    "/app/test_reports/pytest/iter22_review.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: rename [data-testid=post-mod-badge] -> [data-testid=post-mod-pill] to match iteration 22 spec, OR update spec doc — currently equivalent behaviour but breaks external testers relying on the named testid.",
+    "OPTIONAL: consider exposing office.js openCropModal on window (or dispatch a custom event) so integration tests can call it without triggering a real file upload — currently non-blocking."
+  ],
+  "critical_code_review_comments": [
+    "post-mod-badge vs post-mod-pill testid mismatch: iter22 request describes 'post-mod-pill' but /app/frontend/assets/js/post.js emits 'post-mod-badge'. Not a bug — but keeping testids stable across iterations reduces regression noise.",
+    "GET /api/me/blocked previously required a composite Firestore index; the fix (in-memory sort in /app/backend/blocks.py after removing order_by) works but reads up to N docs. Fine for now, but consider paginating on `created_at` cursor before this list grows large (>200 blocks/user).",
+    "Follow-privacy _guard_followers_privacy correctly returns 403 for anon + third parties and 200 for owner. Verify that the internal follow/status probe (used by 'Follow' button on profile.html) doesn't also 403 when target has followers_private=true — status uses different endpoint (/follow/{u}/status) which reads follows edge directly, so safe.",
+    "favorites.js wireItemAdder correctly strips HTML from preview via textContent (verified — no '<div>' leakage). Consider extracting stripHtml helper to a shared util so post cards / trending cards also get consistent plain-text previews (some other views may still leak markup).",
+    "ui-modal.js — confirmDialog returns a Promise resolving true/false and correctly focuses primary button; ensure it's importable from /assets/js/ui-modal.js (verified in DOM). Add an ESC keydown handler if not already present so users can cancel with keyboard (minor UX polish)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter22_review.py (NEW)",
+    "/app/test_reports/pytest/iter22.xml",
+    "/app/test_reports/pytest/iter22_review.xml"
+  ],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (all 15 review items verified)"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin+curator, uid 8itb7O3u30cu4QRL1XDakgtjc3e2); qa.bob@example.com / Test1234! (curator, uid 2rluwB9YdOf8495sk9eMxFlvZqc2)",
+  "seed_data_creation": "For favorites/collection UI test: created 1 collection (id b1c7f08ea5b240a8b0db71dc4ffc1944 'TEST_iter22_col') + 3 favorites via API as bob — ALL DELETED in cleanup (verified {ok:true} for collection DELETE and favorited:false for each of 3 favorite DELETEs). Bob's post 0ac9bc7fcb2a4040b5b953fa8e4fa1ba was PATCH'd by alice via API to set edited_by_admin fields — this side effect remains (title unchanged, only edited_by_admin_username=qa_alice added). If desired to revert, PATCH again as bob with any change to reset admin fields to null (bob is not admin).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All iter21+iter22 flows green. NEW regression suite /app/backend/tests/test_iter22_review.py covers: /api/me/blocked no-500, anonymous public followers, followers_private roundtrip, cannot_block_self 400, admin edit sets edited_by_admin fields on GET. The frontend uses [data-testid=post-mod-badge] (not 'post-mod-pill' as loosely spec'd in iter22 prompt). Bob's uid=2rluwB9YdOf8495sk9eMxFlvZqc2; alice uid=8itb7O3u30cu4QRL1XDakgtjc3e2. Bob has no persistent favorites/collections outside of what a test seeds. Cropper.js is loaded but the openCropModal function is not exposed on window — verify via console.log inside office.js if end-to-end crop test is added later.",
+  "rca of the issue": "N/A — no regressions. One minor spec-vs-impl testid drift documented (post-mod-badge vs post-mod-pill)."
+}

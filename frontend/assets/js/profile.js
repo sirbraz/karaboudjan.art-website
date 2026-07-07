@@ -127,6 +127,7 @@ async function renderFollowActions(p, viewerUid) {
   const actions = document.querySelector(".profile-actions");
   const followBtn = document.getElementById("follow-btn");
   const editBtn = document.getElementById("edit-profile-btn");
+  const blockBtn = document.getElementById("block-btn");
   if (!actions || !followBtn || !editBtn) return;
 
   // Not signed in → nothing to show
@@ -137,6 +138,7 @@ async function renderFollowActions(p, viewerUid) {
   if (viewerUid === p.uid) {
     editBtn.hidden = false;
     followBtn.hidden = true;
+    if (blockBtn) blockBtn.hidden = true;
     return;
   }
 
@@ -176,6 +178,33 @@ async function renderFollowActions(p, viewerUid) {
       followBtn.disabled = false;
     }
   });
+
+  // Block button
+  if (blockBtn) {
+    blockBtn.hidden = false;
+    blockBtn.addEventListener("click", async () => {
+      const { confirmDialog } = await import("./ui-modal.js");
+      const ok = await confirmDialog({
+        title: `Bloquear @${p.username}?`,
+        message: "Ao bloquear, vocês não interagirão mais. Seguimentos existentes serão removidos e essa pessoa não verá seu perfil.",
+        confirmLabel: "Bloquear",
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
+      blockBtn.disabled = true;
+      try {
+        const r = await apiFetch(`/users/${encodeURIComponent(p.username)}/block`, { method: "POST" });
+        if (r.ok) {
+          const { alertDialog } = await import("./ui-modal.js");
+          await alertDialog({ title: "Usuário bloqueado", message: `@${p.username} foi bloqueado.` });
+          window.location.href = "/";
+        } else {
+          blockBtn.disabled = false;
+        }
+      } catch { blockBtn.disabled = false; }
+    });
+  }
 }
 
 function setFollowState(btn, following) {
@@ -210,6 +239,12 @@ async function render() {
     const p = await r.json();
 
     document.getElementById("profile-name").textContent = p.name || p.username;
+
+    // Wire counter links → followers page
+    const followersLink = document.getElementById("profile-followers-link");
+    const followingLink = document.getElementById("profile-following-link");
+    if (followersLink) followersLink.href = `followers.html?u=${encodeURIComponent(p.username)}&mode=followers`;
+    if (followingLink) followingLink.href = `followers.html?u=${encodeURIComponent(p.username)}&mode=following`;
 
     const handleEl = document.getElementById("profile-handle");
     const badges = [

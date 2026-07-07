@@ -72,6 +72,8 @@ async function init() {
   document.getElementById("vis-reading").checked = !!vis.reading;
   document.getElementById("vis-dropped").checked = !!vis.dropped;
   document.getElementById("vis-want").checked = !!vis.want;
+  const followersPrivate = document.getElementById("vis-followers-private");
+  if (followersPrivate) followersPrivate.checked = !!me.followers_private;
 
   // Only wire the visibility toggles AFTER we have a valid session + profile
   // hydrated. Otherwise a rapid click before the ID token is ready sends a
@@ -81,6 +83,11 @@ async function init() {
     box.disabled = false;
     box.addEventListener("change", () => updateVisibility(k, box.checked));
   });
+
+  if (followersPrivate) {
+    followersPrivate.disabled = false;
+    followersPrivate.addEventListener("change", () => updateFollowersPrivate(followersPrivate.checked));
+  }
 
   loading.hidden = true;
   app.hidden = false;
@@ -120,12 +127,29 @@ async function updateVisibility(key, value) {
   }
 }
 
+async function updateFollowersPrivate(value) {
+  const box = document.getElementById("vis-followers-private");
+  try {
+    const r = await apiFetch("/users/me", {
+      method: "PATCH",
+      body: JSON.stringify({ followers_private: value }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    say(value ? "Sua lista de seguidores está privada." : "Sua lista de seguidores está pública.");
+  } catch (e) {
+    say(`Não foi possível atualizar: ${e.message}`, true);
+    if (box) box.checked = !value;
+  }
+}
+
 ["read","reading","dropped","want"].forEach((k) => {
   // Start disabled — init() will enable and wire the change handler after
   // the profile is loaded and Firebase ID token is ready.
   const box = document.getElementById(`vis-${k}`);
   if (box) box.disabled = true;
 });
+const _fp = document.getElementById("vis-followers-private");
+if (_fp) _fp.disabled = true;
 
 document.getElementById("change-password-btn").addEventListener("click", async (e) => {
   e.preventDefault();

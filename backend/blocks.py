@@ -125,9 +125,11 @@ async def list_my_blocks(
 ):
     """Paginated list of users I've blocked. Supports simple name/username
     contains-search via the `q` param."""
+    # Note: we intentionally don't chain .order_by() to avoid requiring a
+    # Firestore composite index. We over-fetch and sort in memory.
     query = fs.collection(BLOCKS_COL).where(
         filter=firestore.FieldFilter("blocker_uid", "==", user["uid"])
-    ).order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit + offset + 20)
+    ).limit(500)
     q_lower = q.strip().lower()
 
     entries = []
@@ -149,6 +151,8 @@ async def list_my_blocks(
             "blocked_at": d.get("created_at"),
         })
 
+    # Sort in-memory by blocked_at DESC
+    entries.sort(key=lambda e: e.get("blocked_at") or "", reverse=True)
     total_after_filter = len(entries)
     page = entries[offset : offset + limit]
     return {

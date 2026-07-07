@@ -41,12 +41,13 @@
           <h1 id="profile-name" data-testid="profile-name">—</h1>
           <div class="profile-handle" id="profile-handle" data-testid="profile-handle">@—</div>
           <div class="profile-counts" data-testid="profile-counts">
-            <span><strong id="profile-followers" data-testid="profile-followers">0</strong>seguidores</span>
-            <span><strong id="profile-following" data-testid="profile-following">0</strong>seguindo</span>
+            <a class="profile-count-link" id="profile-followers-link" href="#" data-testid="profile-followers-link"><strong id="profile-followers" data-testid="profile-followers">0</strong>seguidores</a>
+            <a class="profile-count-link" id="profile-following-link" href="#" data-testid="profile-following-link"><strong id="profile-following" data-testid="profile-following">0</strong>seguindo</a>
           </div>
           <div class="profile-milestone" id="profile-milestone" data-testid="profile-milestone" hidden></div>
           <div class="profile-actions" data-testid="profile-actions" hidden>
             <button class="follow-btn" id="follow-btn" data-testid="profile-follow-btn" hidden></button>
+            <button class="follow-btn follow-btn--block" id="block-btn" data-testid="profile-block-btn" hidden>Bloquear</button>
             <a class="follow-btn follow-btn--edit" id="edit-profile-btn" href="/pages/settings.html" data-testid="profile-edit-btn" hidden>Editar perfil</a>
           </div>
           <p class="profile-bio" id="profile-bio" data-testid="profile-bio"></p>

@@ -104,6 +104,8 @@ def _serialize_post(doc: dict) -> dict:
         "author_is_curator": doc.get("author_is_curator", False),
         "created_at": doc.get("created_at"),
         "edited_at":  doc.get("edited_at") or None,
+        "edited_by_admin_uid":      doc.get("edited_by_admin_uid") or None,
+        "edited_by_admin_username": doc.get("edited_by_admin_username") or None,
         "archived":   bool(doc.get("archived") or False),
         "favorite_count": int(doc.get("favorite_count") or 0),
         "share_count": int(doc.get("share_count") or 0),
@@ -143,14 +145,25 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
 
 @posts_router.patch("/posts/{post_id}")
 async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(require_firebase_user)):
-    """Owner-only edit. Sets `edited_at` when any content field changes.
-    `archived` can be toggled independently and does NOT bump `edited_at`."""
+    """Owner OR admin can edit. Sets `edited_at` when any content field changes.
+    `archived` can be toggled independently and does NOT bump `edited_at`.
+
+    When an admin edits a post that isn't theirs, we record who moderated the
+    edit in `edited_by_admin_uid` / `edited_by_admin_username` so the public
+    permalink can display "editado pelo moderador @X" transparently.
+    """
     ref = fs.collection(POSTS_COL).document(post_id)
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
-    if doc.get("author_uid") != user["uid"]:
+
+    # Owner OR admin can edit
+    is_owner = doc.get("author_uid") == user["uid"]
+    caller_snap = fs.collection(USERS_COL).document(user["uid"]).get()
+    caller_doc = caller_snap.to_dict() if caller_snap.exists else {}
+    is_admin = bool(caller_doc.get("admin") == "true")
+    if not is_owner and not is_admin:
         raise HTTPException(status_code=403, detail="forbidden")
 
     updates: dict = {}
@@ -174,6 +187,9 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
         raise HTTPException(status_code=400, detail="nothing_to_update")
     if content_changed:
         updates["edited_at"] = _now()
+        if is_admin and not is_owner:
+            updates["edited_by_admin_uid"] = user["uid"]
+            updates["edited_by_admin_username"] = caller_doc.get("username", "")
 
     ref.set(updates, merge=True)
     merged = {**doc, **updates}

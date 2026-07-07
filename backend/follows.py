@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 
 from auth_firebase import (
@@ -53,16 +53,13 @@ def _resolve_uid_by_username(username: str) -> Optional[str]:
 follows_router = APIRouter()
 
 
-async def _optional_firebase_user(request):
+async def _optional_firebase_user(request: Request):
     """FastAPI dependency that returns the caller if a valid Bearer token
     is present, else None. Never raises."""
-    from fastapi import Request as _Req
-    if not isinstance(request, _Req):
+    auth_hdr = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    if not auth_hdr.lower().startswith("bearer "):
         return None
-    auth = request.headers.get("authorization") or request.headers.get("Authorization") or ""
-    if not auth.lower().startswith("bearer "):
-        return None
-    token = auth.split(" ", 1)[1]
+    token = auth_hdr.split(" ", 1)[1]
     try:
         from firebase_admin import auth as fb_auth
         decoded = fb_auth.verify_id_token(token)
@@ -175,28 +172,25 @@ def _paginate_follows(match_field: str, match_uid: str, project_field: str,
     blocked = set()
     if caller:
         blocked = list_blocked_uids(caller["uid"])
-    # Fetch a larger window so we can skip blocked users without gaps.
+    # No order_by to avoid requiring a composite index. We sort in memory.
     q = fs.collection(FOLLOWS_COL).where(
         filter=firestore.FieldFilter(match_field, "==", match_uid)
-    ).order_by("created_at", direction=firestore.Query.DESCENDING).limit(limit + offset + len(blocked) + 10)
-    seen = 0
-    out = []
+    ).limit(1000)
+    rows = []
     for snap in q.stream():
-        if seen < offset:
-            seen += 1
-            continue
-        d = snap.to_dict()
+        d = snap.to_dict() or {}
         other_uid = d.get(project_field)
         if not other_uid or other_uid in blocked:
             continue
+        rows.append((d.get("created_at") or "", other_uid))
+    rows.sort(key=lambda x: x[0], reverse=True)
+
+    out = []
+    for _created, other_uid in rows[offset : offset + limit]:
         user_snap = fs.collection(USERS_COL).document(other_uid).get()
         if user_snap.exists:
             out.append(_serialize_user(user_snap.id, user_snap.to_dict()))
-        if len(out) >= limit:
-            break
-        seen += 1
-    # Roughly report if more exists (best-effort; frontend caps at 20/page)
-    has_more = len(out) >= limit
+    has_more = len(rows) > offset + limit
     return {"results": out, "limit": limit, "offset": offset, "has_more": has_more}
 
 

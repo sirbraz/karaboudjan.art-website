@@ -817,6 +817,17 @@
 .profile-actions { display: flex; gap: 10px; margin: 4px 0 14px; flex-wrap: wrap; }
 .follow-btn--edit { text-decoration: none; display: inline-flex; align-items: center; background: #fff; color: #24252A; border-color: #e5e7eb; }
 .follow-btn--edit:hover { background: #f3f4f6; }
+.follow-btn--block { background: #fff; color: #991B1B; border: 1px solid rgba(153,27,27,0.35); }
+.follow-btn--block:hover:not(:disabled) { background: #FEE2E2; border-color: #ef4444; color: #7f1d1d; }
+
+.profile-count-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  cursor: pointer;
+}
+.profile-count-link:hover { color: #0088A9; }
+.profile-count-link:hover strong { color: #0088A9; }
 
 .profile-milestone {
   display: inline-block;
@@ -830,3 +841,137 @@
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+
+/* ============================================================
+   UI Modal (confirm / alert)
+   ============================================================ */
+.ui-modal {
+  position: fixed; inset: 0; z-index: 260;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  animation: uiModalFade 0.16s ease;
+}
+@keyframes uiModalFade { from { opacity: 0 } to { opacity: 1 } }
+.ui-modal__backdrop {
+  position: absolute; inset: 0;
+  background: rgba(20, 22, 30, 0.55);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+}
+.ui-modal__panel {
+  position: relative;
+  width: 100%; max-width: 440px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 26px 26px 20px;
+  box-shadow: 0 30px 80px -18px rgba(0, 0, 0, 0.5);
+  animation: uiModalPop 0.22s cubic-bezier(0.2, 0.9, 0.4, 1.2);
+}
+@keyframes uiModalPop {
+  from { transform: translateY(12px) scale(0.98); opacity: 0 }
+  to   { transform: translateY(0) scale(1); opacity: 1 }
+}
+.ui-modal__close {
+  position: absolute; top: 10px; right: 12px;
+  background: transparent; border: none; font-size: 1.4rem;
+  color: #6b7280; cursor: pointer; line-height: 1;
+  padding: 4px 10px; border-radius: 8px;
+}
+.ui-modal__close:hover { background: #f3f4f6; color: #111; }
+.ui-modal__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.15rem;
+  margin: 0 0 10px;
+  color: #24252A;
+  padding-right: 24px;
+}
+.ui-modal__message {
+  color: #4b5563;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  margin: 0 0 22px;
+}
+.ui-modal__actions {
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+}
+.ui-modal__btn {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #24252A;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ui-modal__btn:hover { background: #f3f4f6; }
+.ui-modal__btn--primary { background: #24252A; color: #fff; border-color: #24252A; }
+.ui-modal__btn--primary:hover { background: #000; border-color: #000; }
+.ui-modal__btn--danger { background: #B91C1C; color: #fff; border-color: #B91C1C; }
+.ui-modal__btn--danger:hover { background: #7f1d1d; border-color: #7f1d1d; }
+
+/* ============================================================
+   Collection — inline item adder inside <details>
+   ============================================================ */
+.col-item-adder {
+  margin: 8px 0 14px;
+  padding: 12px;
+  background: #F9FAFB;
+  border: 1px dashed #e5e7eb;
+  border-radius: 10px;
+}
+.col-item-adder__head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 8px;
+}
+.col-item-adder__title { font-size: 0.86rem; color: #24252A; font-weight: 600; }
+.col-item-adder__search {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.88rem;
+  color: #24252A;
+}
+.col-item-adder__search:focus { outline: none; border-color: #0088A9; box-shadow: 0 0 0 3px rgba(0,136,169,0.12); }
+.col-item-adder__list {
+  margin-top: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.col-item-adder__row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+.col-item-adder__row-meta { flex: 1; min-width: 0; }
+.col-item-adder__row-title { font-weight: 600; color: #24252A; font-size: 0.86rem; }
+.col-item-adder__row-sub { font-size: 0.76rem; color: #6b7280; margin-top: 2px; }
+.col-item-adder__add-btn {
+  padding: 6px 12px;
+  background: #24252A;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.col-item-adder__add-btn:hover:not(:disabled) { background: #000; }
+.col-item-adder__add-btn:disabled { background: #16a34a; cursor: default; }
+.col-item-adder__empty {
+  color: #9ca3af;
+  font-style: italic;
+  font-size: 0.86rem;
+  padding: 8px 4px;
+}
+

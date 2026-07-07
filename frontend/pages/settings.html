@@ -82,6 +82,17 @@
 
         <div class="toggle-row">
           <div>
+            <div class="toggle-row__label">Lista de seguidores</div>
+            <div class="toggle-row__desc">Ocultar suas listas de "Seguidores" e "Seguindo" — só você poderá vê-las.</div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="vis-followers-private" data-testid="settings-vis-followers-private" />
+            <span class="toggle__slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
             <div class="toggle-row__label">Já li</div>
             <div class="toggle-row__desc">Mostrar publicamente sua lista de livros já lidos.</div>
           </div>
@@ -166,6 +177,16 @@
           </label>
         </div>
         <div class="auth-info" id="push-status" data-testid="settings-push-status" hidden></div>
+      </section>
+
+      <section class="settings-section" data-testid="settings-blocked">
+        <h2>Pessoas bloqueadas</h2>
+        <p class="section-desc">
+          Gerencie os usuários que você bloqueou. Pessoas bloqueadas não podem ver seu perfil, seguir você ou comentar nos seus posts.
+        </p>
+        <a class="settings-action-btn settings-action-btn--secondary" href="blocked.html" data-testid="settings-blocked-link">
+          Ver pessoas bloqueadas
+        </a>
       </section>
 
       <section class="settings-section" data-testid="settings-favorites">
