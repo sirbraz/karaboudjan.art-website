@@ -684,3 +684,39 @@ FRONTEND_URL=https://karaboudjan.art
 - blocks.has_blocked/is_blocked: cache TTL nas negativas pra economizar Firestore reads em profile GETs frequentes.
 - Cron para `cleanup_expired_exports()` e `hard_delete_expired_accounts()`.
 
+
+---
+
+## Iteração 26+27 — Bug fixes + Anonymous voting + Trending page (07 Jul 2026)
+
+**Bugs corrigidos:**
+- 🔴 **Email change usava `prompt()` nativo** → novo `promptDialog()` bonito em ui-modal.js com validação inline, input estilizado, error label.
+- 🔴 **Search leak (blocked users apareciam na busca)**: search-lib.js usava `fetch` sem token → trocado para `apiFetch`. Backend já filtrava se detectasse viewer.
+- 🔴 **Cards apertados/clipados** em `/pages/register.html` e `/pages/collection-new.html`: `.auth-shell` mudou de `align-items: center` para `align-items: flex-start`, com centering apenas em `@media (min-height: 760px)`. Título nunca mais clipa.
+- 🎨 **Vote widget label** "¡Vótame!" → "Vote em mim!"
+- 🎨 **Banner "perfil bloqueado"** melhorado com ícone 🚫 grande, texto centralizado e claro.
+- 🐛 (iter27) profile.js `getElementById('profile-lists-content')` → corrigido para `'lists-content'` (match com HTML).
+- 🐛 (iter27) trending.html span sem `id='trending-info'` → adicionado.
+
+**🗳 Voting anônimo (IP+UA fingerprint):**
+- `votes.py` refatorado: não mais `Depends(require_firebase_user)`. `_voter_key(request)` retorna `(uid, "user")` OU `(hash(IP+UA), "anon")`.
+- Anonymous votes contam pro post (`vote_score`) mas NÃO pro autor (`author_vote_score` só cresce com votos autenticados). Reduz superfície de manipulação.
+- Frontend `mountVoteWidget` — widget aparece pra todos exceto o próprio autor.
+
+**🔥 Trending page dedicada:**
+- Nova `/pages/trending.html` — top 50 posts, 3 em podium destacado + 9 por página em galeria.
+- Backend `list_trending_posts` limit ampliado 10→50.
+- Botão `[data-testid=trending-see-all]` na home linkando pra página.
+
+**Testes iter26+27:**
+- 6/6 pytest novos + 32/32 regression (iter20-25) + 7/9 frontend inicial + 2/2 retest = **100% após retest**.
+
+---
+
+## 🟠 Backlog priorizado (para próximas iterações)
+1. Redesign completo dos cards em `/pages/curators.html` (mais editorial/artístico)
+2. Emoji reactions (❤️ 👏 😮 🤔 🎯) nos comentários
+3. Débitos técnicos: Firestore transaction em votes.py, cache TTL em blocks.has_blocked, cron pra cleanup_expired_exports + hard_delete_expired_accounts
+4. Rate-limit no anonymous vote (evitar spam via IP spoofing)
+5. **Fase 5 (Moderação)**: reports + página admin + sistema 3-strikes + ban temp/perma
+
