@@ -39,7 +39,7 @@ class TestAdminEditPost:
         original = r.json()
         original_title = original["title"]
         original_body = original["body"]
-        assert original["author_uid"] != None
+        assert original["author_uid"] is not None
         # Alice is not the author but is admin — PATCH must succeed (200) not 403
         new_title = original_title  # keep the same, we only care about auth check
         r2 = requests.patch(

@@ -890,3 +890,34 @@ FRONTEND_URL=https://karaboudjan.art
 2. **Fase 5 (Moderação — P2)**: reports (perfis/comentários) + painel admin + 3-strike penalty + ban temp/perma + fluxo "[CONTA BANIDA]"
 3. Weekly digest via email (P2/future)
 
+
+
+---
+
+## Iteração 32 — Bugfixes + Nova área Pessoas + UX Coleções (2026-02-07 noite tarde)
+
+**🔴 Bugfixes críticos:**
+1. **Admin edit forbidden** — `posts.py` `edit_post` verificava `admin == "true"` (string). Julian tem `admin: True` (bool) → 403 forbidden. **Fix**: usar `_is_verified()` (aceita ambos). Também aplicado em `posts.py delete_post`, `wall.py`, `comments.py` (defesa em profundidade).
+2. **HTML tags aparecendo em cards de coleção** — `collection.js` fazia `esc(p.blurb || p.body)` em body raw (HTML). **Fix**: importar `stripHtml` do `home-common.js` e aplicar antes do slice.
+3. **Coleção privada leaking on Home** — `PATCH /collections/{id}` invalidava `curators_cache` mas NÃO `popular_cache`. Coleção continuava aparecendo em "Explorar coleções". **Fix**: adicionar `fs.collection("system").document("popular_cache").set({"invalidated_at": _now()}, merge=True)` no toggle.
+4. **Owner 404 na própria coleção privada** — já resolvido em iter31 hotfix (apiFetch + await onAuthReady). Confirmado em teste manual.
+
+**🟢 Nova categoria "Pessoas" (biografias):**
+- Backend: `posts.py` ALLOWED_AREAS + `PublicationIn.area` + `RecommendationIn.area` + `ListQuery.area` incluem "people". `favorite_collections.py` CollectionIn/Patch/popular query patterns aceitam "people". `curators.py` featured query aceita. `auth_firebase.py` allowed_areas.
+- Frontend: AREA_LABEL global includes `people: "Pessoas"` em 8 módulos JS. `curators.html`, `library.html`, `collection-new.html`, `network-feed.js` chips incluem 5ª opção. CSS `.curator-card__area--people` em laranja (#B45309).
+
+**🟢 UX Coleções melhorada:**
+- **Nova coleção**: botão em favorites.html agora `<a href="collection-new.html">` — leva ao form completo (nome + descrição + área + private toggle) em vez do form inline reduzido.
+- **Ver coleção →**: pill button azul no card de Minhas Coleções (substituiu ícone "↗" que abria em nova aba) — mesma-aba, mais visível.
+- **Badge 🔒**: coleção privada mostra ícone next to name na listagem.
+- **Toast + preserve state**: ao adicionar item à coleção, aparece toast "Item adicionado a '<nome>' ✓" no canto inferior direito. Search input + mode (fav/all) são preservados após re-render.
+
+**Testes iter32:** 100% (7/7 iter32 backend + 17/17 regression + frontend visual review). Sem retests.
+
+## 🟠 Próximas iterações (backlog)
+1. **Upload de capa personalizada em coleção** (opcional) + mosaico automático das 4 primeiras capas quando não houver upload. (Solicitado)
+2. **Editor inline de coleção com alerta de mudança de categoria** (na página da coleção, dono pode editar nome/desc/área — se mudar área, popup avisando perda de itens). (Solicitado)
+3. **Área "Minhas coleções" no perfil público**: profile.html mostra coleções PÚBLICAS do dono. (Solicitado)
+4. **Débitos técnicos**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron jobs, rate-limit anti-spam anon vote.
+5. **Fase 5 (Moderação P2)**: reports + admin panel + 3-strikes.
+
