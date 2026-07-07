@@ -167,6 +167,7 @@ export function mountAuthNav() {
             <div class="user-menu__handle">@${username || ""} ${badges}</div>
           </div>
           <a href="/pages/profile.html${username ? `?u=${encodeURIComponent(username)}` : ""}" class="user-menu__item" data-testid="nav-my-profile">Meu perfil</a>
+          <a href="/pages/favorites.html" class="user-menu__item" data-testid="nav-my-collections">Minhas coleções</a>
           ${curatorLink}
           ${adminLink}
           <a href="/pages/settings.html" class="user-menu__item" data-testid="nav-settings">Configurações</a>

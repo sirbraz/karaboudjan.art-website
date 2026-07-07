@@ -793,3 +793,21 @@ FRONTEND_URL=https://karaboudjan.art
 - Distributed rate-limiting (Redis) quando escalar > 1 worker
 - Refactor: quebrar `server.py`, extrair `stripHtml()` util compartilhado
 
+
+
+
+---
+
+## Iteração 29.1 — Hotfixes (2026-02-07 tarde)
+
+**🔴 Bug reports do usuário:**
+
+1. **"Minhas coleções" não estava acessível** — não havia link no menu do usuário para `/pages/favorites.html`. Fix: `auth-lib.js` `mountAuthNav()` agora inclui `<a href="/pages/favorites.html">Minhas coleções</a>` (`data-testid=nav-my-collections`) entre "Meu perfil" e os links condicionais de curador/admin.
+
+2. **Julian (admin) não conseguia ver ações admin em posts** — race condition em `post.js` `renderOwnerActions()`. Verificava `auth.currentUser` sem esperar o `onAuthStateChanged` resolver. Fix: `await new Promise((r) => auth.onAuthStateChanged((u) => { un(); r(u); }))` no início da função. Backend estava correto (Julian tem `admin: True` bool + `_is_verified` aceita bool/string).
+
+3. **"📌 Fixar como destaque" não visível** — feature está em `/pages/collection.html?id=<colId>` (página da COLEÇÃO), não na página do POST. Owner check funcional (validado com curl+screenshot). Usuário provavelmente confundiu com a página do post.
+
+**Files changed:**
+- `/app/frontend/assets/js/auth-lib.js` — novo item de menu "Minhas coleções".
+- `/app/frontend/assets/js/post.js` — await auth-ready em `renderOwnerActions`.

@@ -164,6 +164,9 @@ async function render() {
 async function renderOwnerActions(p) {
   const actions = document.getElementById("post-owner-actions");
   if (!actions) return;
+  // Wait for Firebase auth to hydrate the session before checking currentUser
+  // (avoids a race where actions stay hidden on a fresh page load for admins).
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
   const me = auth.currentUser;
   if (!me || p.kind !== "publication") { actions.hidden = true; return; }
 
