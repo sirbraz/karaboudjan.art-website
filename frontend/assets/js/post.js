@@ -2,7 +2,7 @@
  * post.js — Full render of a single publication or recommendation
  * via /api/posts/{id}. Includes share-to-clipboard button.
  */
-import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG, auth, apiFetch } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG, auth, apiFetch, onAuthReady } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
 
@@ -42,10 +42,18 @@ async function render() {
   const id = params.get("id");
   if (!id) { showNotFound(); return; }
 
+  // CRITICAL: wait for Firebase Auth to restore the session from IndexedDB
+  // BEFORE the first apiFetch. Without this, an admin opening a direct URL
+  // to an archived post hits the endpoint anonymously (auth.currentUser is
+  // still null at DOM ready) and gets 404 despite being logged in.
+  await new Promise((resolve) => {
+    const unsub = onAuthReady((u) => { unsub(); resolve(u); });
+  });
+
   try {
     // Use apiFetch so the Bearer token is attached — this is critical
     // when the post is archived, since the backend only serves archived
-    // posts to their author (anonymous callers get 404).
+    // posts to their author or to admins auditing an official curator.
     const r = await apiFetch(`/posts/${encodeURIComponent(id)}`);
     if (!r.ok) { showNotFound(); return; }
     const p = await r.json();
@@ -265,9 +273,26 @@ function openEditModal(p) {
         <label>Corpo</label>
         <div id="post-edit-mount" data-testid="post-edit-mount"></div>
       </div>
-      <div class="office-form__row">
-        <label>Capa (URL — vazio = placeholder colorido)</label>
-        <input type="text" class="input" id="post-edit-cover" value="${esc(p.cover_image || "")}" data-testid="post-edit-cover" />
+      <div class="office-form__row post-edit-cover-row">
+        <label>Capa do artigo</label>
+        <div class="post-edit-cover" data-testid="post-edit-cover-widget">
+          <div class="post-edit-cover__preview" id="post-edit-cover-preview" aria-live="polite"></div>
+          <div class="post-edit-cover__actions">
+            <label class="post-edit-cover__btn" data-testid="post-edit-cover-choose">
+              <span aria-hidden="true">📷</span>
+              <span id="post-edit-cover-btn-label">Escolher capa</span>
+              <input type="file" accept="image/*" id="post-edit-cover-file" data-testid="post-edit-cover-file" hidden />
+            </label>
+            <button type="button" class="post-edit-cover__btn post-edit-cover__btn--muted" id="post-edit-cover-remove" data-testid="post-edit-cover-remove" hidden>
+              Remover capa
+            </button>
+          </div>
+          <span class="post-edit-cover__hint" id="post-edit-cover-hint" aria-live="polite"></span>
+          <!-- Hidden field carries the current value (URL or empty) that
+               will be sent on save. Cannot be edited by hand — the
+               uploader/remove buttons are the only way to change it. -->
+          <input type="hidden" id="post-edit-cover" value="${esc(p.cover_image || "")}" data-testid="post-edit-cover" />
+        </div>
       </div>
       <span class="auth-error" id="post-edit-err"></span>
       <div class="edit-modal__actions">
@@ -282,6 +307,10 @@ function openEditModal(p) {
     placeholder: "Escreva sua publicação…",
     testid: "post-edit-body-surface",
   });
+
+  // Cover uploader/remover — writes to the hidden #post-edit-cover input.
+  wireCoverEditor(modal, p);
+
   const close = () => modal.remove();
   modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
   document.addEventListener("keydown", function onEsc(e) {
@@ -302,6 +331,92 @@ function openEditModal(p) {
     if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
     close();
     window.location.reload();
+  });
+}
+
+/**
+ * Cover editor widget inside the post-edit modal.
+ * Interactions:
+ *   - Empty state → shows a "Escolher capa" button and a placeholder tile.
+ *   - Populated   → shows a live preview + "Trocar capa" + "Remover capa".
+ * The result is stored in a hidden #post-edit-cover input; the modal's
+ * save handler reads that value and sends it via PATCH /posts/{id}.
+ */
+function wireCoverEditor(modal, p) {
+  const hidden   = modal.querySelector("#post-edit-cover");
+  const previewEl = modal.querySelector("#post-edit-cover-preview");
+  const fileInput = modal.querySelector("#post-edit-cover-file");
+  const removeBtn = modal.querySelector("#post-edit-cover-remove");
+  const chooseLabel = modal.querySelector("#post-edit-cover-btn-label");
+  const hintEl   = modal.querySelector("#post-edit-cover-hint");
+
+  const _absolute = (url) => {
+    if (!url) return "";
+    if (url.startsWith("/api/")) return `${API.replace(/\/api$/, "")}${url}`;
+    return url;
+  };
+
+  const renderPreview = () => {
+    const cur = hidden.value || "";
+    if (cur) {
+      previewEl.className = "post-edit-cover__preview has-image";
+      previewEl.innerHTML = `<img src="${_absolute(cur)}" alt="" onerror="this.style.display='none'"/>`;
+      chooseLabel.textContent = "Trocar capa";
+      removeBtn.hidden = false;
+    } else {
+      previewEl.className = "post-edit-cover__preview is-placeholder";
+      previewEl.innerHTML = `
+        <div class="post-edit-cover__placeholder">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>Sem capa — placeholder colorido será exibido no card</span>
+        </div>`;
+      chooseLabel.textContent = "Escolher capa";
+      removeBtn.hidden = true;
+    }
+  };
+  renderPreview();
+
+  fileInput.addEventListener("change", async () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      hintEl.textContent = "Arquivo precisa ser imagem.";
+      return;
+    }
+    if (f.size > 8 * 1024 * 1024) {
+      hintEl.textContent = "Máximo 8 MB.";
+      return;
+    }
+    hintEl.textContent = "Enviando…";
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
+      if (!r.ok) {
+        hintEl.textContent = `Erro upload (${r.status}).`;
+        return;
+      }
+      const { cover_image } = await r.json();
+      hidden.value = cover_image;
+      renderPreview();
+      hintEl.textContent = "Capa enviada. Clique em Salvar alterações para aplicar.";
+    } catch (e) {
+      hintEl.textContent = `Erro: ${e.message}`;
+    } finally {
+      fileInput.value = "";
+      setTimeout(() => { hintEl.textContent = ""; }, 4000);
+    }
+  });
+
+  removeBtn.addEventListener("click", () => {
+    hidden.value = "";
+    renderPreview();
+    hintEl.textContent = "Capa removida. Clique em Salvar alterações para aplicar.";
+    setTimeout(() => { hintEl.textContent = ""; }, 4000);
   });
 }
 

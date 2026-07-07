@@ -280,6 +280,40 @@
 }
 .fisc-status--published { background: rgba(16,185,129,0.12); color: #047857; }
 .fisc-status--archived  { background: rgba(107,114,128,0.14); color: #374151; }
+
+/* Interactive archived pill — swaps to "Desarquivar" on hover/focus */
+button.fisc-status--action {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  position: relative;
+  display: inline-grid;               /* stack both labels in the same cell */
+  grid-template-areas: "swap";
+  align-items: center;
+  justify-items: center;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+button.fisc-status--action > span {
+  grid-area: swap;                    /* both spans occupy the same slot */
+  line-height: 1;
+}
+button.fisc-status--action > .fisc-status__default { opacity: 1; }
+button.fisc-status--action > .fisc-status__hover   { opacity: 0; pointer-events: none; }
+button.fisc-status--action:hover,
+button.fisc-status--action:focus-visible {
+  background: rgba(0,136,169,0.14);
+  color: #005e73;
+  border-color: rgba(0,136,169,0.35);
+  outline: none;
+}
+button.fisc-status--action:hover > .fisc-status__default,
+button.fisc-status--action:focus-visible > .fisc-status__default { opacity: 0; }
+button.fisc-status--action:hover > .fisc-status__hover,
+button.fisc-status--action:focus-visible > .fisc-status__hover   { opacity: 1; }
+button.fisc-status--action.is-working { opacity: 0.6; cursor: wait; }
+button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
 .fisc-status--trash     { background: rgba(239,68,68,0.10);   color: #991B1B; border: 1px solid rgba(239,68,68,0.28); }
 .fisc-status--trash.is-urgent { background: rgba(239,68,68,0.22); animation: fisc-pulse 1.4s ease-in-out infinite; }
 .fisc-status--trash.is-expired { background: #7f1d1d; color: #fff; }

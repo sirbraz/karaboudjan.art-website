@@ -679,7 +679,13 @@ function renderFiscList() {
         <button class="fisc-btn fisc-btn--restore" data-post="${p.id}" data-action="restore" data-testid="fisc-restore-${p.id}">↺ Restaurar</button>
         <button class="fisc-btn fisc-btn--purge" data-post="${p.id}" data-action="purge" data-testid="fisc-purge-${p.id}">⚡ Purgar agora</button>`;
     } else if (p.archived) {
-      statusPill = `<span class="fisc-status fisc-status--archived" data-testid="fisc-status-${p.id}">📦 Arquivado</span>`;
+      // Admin-facing swap: pill shows "Arquivado" by default; on hover/focus
+      // it morphs into a "↺ Desarquivar" action. This is a real <button>
+      // so keyboard users (Tab + Enter) can also trigger it.
+      statusPill = `<button type="button" class="fisc-status fisc-status--archived fisc-status--action" data-post="${p.id}" data-action="unarchive" data-testid="fisc-status-${p.id}" title="Clique para desarquivar" aria-label="Arquivado — clique para desarquivar">
+        <span class="fisc-status__default">📦 Arquivado</span>
+        <span class="fisc-status__hover">↺ Desarquivar</span>
+      </button>`;
       actions = `<a class="fisc-btn" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="fisc-open-${p.id}">Abrir</a>`;
     } else {
       statusPill = `<span class="fisc-status fisc-status--published" data-testid="fisc-status-${p.id}">✅ Publicado</span>`;
@@ -708,6 +714,32 @@ function renderFiscList() {
         if (r.ok) loadFiscalization();
         else btn.disabled = false;
       } catch { btn.disabled = false; }
+    });
+  });
+
+  // Wire "Desarquivar" swap button on archived rows (Admin-only action).
+  // Uses the generic PATCH /posts/{id} {archived:false} — same endpoint the
+  // curator uses in their own My Office → so the admin action is symmetric.
+  listEl.querySelectorAll('.fisc-status[data-action="unarchive"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.post;
+      btn.disabled = true;
+      btn.classList.add("is-working");
+      try {
+        const r = await apiFetch(`/posts/${encodeURIComponent(pid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ archived: false }),
+        });
+        if (r.ok) {
+          loadFiscalization();
+        } else {
+          btn.disabled = false;
+          btn.classList.remove("is-working");
+        }
+      } catch {
+        btn.disabled = false;
+        btn.classList.remove("is-working");
+      }
     });
   });
 }

@@ -967,13 +967,24 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
-## Iter36 (2026-02-07) — Admin visibility over archived curator posts
-- **Regra nova**: `GET /api/posts/{id}` para post arquivado agora retorna 200 também para **admins** quando o autor do post é **curador oficial** (`curator=true`). Continua 404 para anônimos e usuários comuns; autor sempre vê o próprio.
-- Motivação: admin precisa auditar arquivamentos suspeitos no pipeline oficial mesmo após o curador arquivar.
-- **Fix aplicado em**: `/app/backend/posts.py::get_post` — verificação `admin ∈ {True, "true"}` + `author.curator ∈ {True, "true"}`.
-- **Fix minor iter35**: `collection_og.py::collection_share_html(request: Request)` — annotation adicionada para FastAPI injetar o Request e resolver `base_url` corretamente por ambiente.
-- **Teste**: `test_iter36_admin_archived_curator.py` — 3/3 verdes (anon 404, autor 200, admin 200 vendo curador).
-- Suite total: iter35 12/12 verdes (regressão) + iter36 3/3 verdes.
+## Iter37 (2026-02-07) — Modal do editor da publicação com uploader de capa
+- **Nova UI de capa** no `Editar publicação` (`post.js::openEditModal`):
+  - Preview live 16:9 da capa atual (imagem full-cover).
+  - Placeholder cinza com ícone quando não há capa (avisa que ficará com "placeholder colorido no card").
+  - Botão principal: "Escolher capa" (empty) / "Trocar capa" (populated) — chama `POST /api/posts/covers/upload`.
+  - Botão secundário "Remover capa" (aparece só quando populated) — limpa o hidden input; ao salvar, backend recebe `cover_image=""`.
+- Substituiu o antigo campo URL de texto puro (pouco descoberto e sem preview).
+- Upload usa endpoint existente `POST /api/posts/covers/upload`; hidden field carrega o valor que é enviado no PATCH `/posts/{id}`.
+- CSS `.post-edit-cover*` em `post-editor.css` seguindo o mesmo padrão pill do sistema Karaboudjan Buttons.
+
+## Iter36 (2026-02-07) — Admin visibility over archived curator posts + UI polish
+- **Backend rule**: `GET /api/posts/{id}` para post arquivado agora retorna 200 também para **admins** quando o autor é **curador oficial** (`curator ∈ {True, "true"}`).
+- **Race condition fix** em `post.js::render`: agora `await onAuthReady(...)` ANTES do primeiro `apiFetch`, garantindo que o Bearer do Firebase esteja anexado quando o admin abre um URL direto de post arquivado.
+- **Fiscalização swap button**: pill "Arquivado" no admin agora é um `<button>` que muda para "↺ Desarquivar" no hover/focus; clique chama `PATCH /posts/{id} {archived:false}` (mesma rota do curador em My Office).
+- **Header dropdown**: item "Minhas coleções" renomeado para "Minha Estante" (data-testid `nav-my-shelf`).
+- **Trending podium**: card de top-3 agora usa a `cover_image` real do artigo como background (bug de aspas `"` dentro de `url("...")` fechava prematuramente o `style="..."` — trocado para aspas simples). Sem cover_image → gradiente de rank sem seed pattern.
+- **Fix minor iter35**: `collection_og.collection_share_html(request: Request)` — annotation adicionada.
+- **Testes**: `test_iter36_admin_archived_curator.py` — 3/3 ✅. Regressão iter35 12/12 ✅.
 
 ## Iter34 (2026-02-07) — Coleções avançadas + bug fixes de UX
 ### Novas features

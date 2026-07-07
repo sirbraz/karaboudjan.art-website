@@ -47,10 +47,11 @@ function seedGradient(seed) {
 }
 
 /**
- * Podium background: (a) preferred = real cover_image; (b) fallback = book
- * cover if `book_cover` is provided by the backend; (c) fallback = author
- * avatar; (d) final = seed gradient. All are darkened by the rank-color
- * gradient at ~40% opacity so the image stays visible.
+/**
+ * Podium background: uses the article's own cover_image when present.
+ * When absent we deliberately fall back to just the rank-color gradient —
+ * no author avatar leak (previously the same face bled into all 3 tiles
+ * when curators posted without a cover). See feedback iter36.
  */
 function podiumBg(p, rank) {
   const overlay = rank === 1
@@ -58,12 +59,18 @@ function podiumBg(p, rank) {
     : rank === 2
       ? "linear-gradient(155deg, rgba(160,168,180,0.42) 0%, rgba(30,32,36,0.78) 100%)"
       : "linear-gradient(155deg, rgba(200,120,50,0.42) 0%, rgba(45,22,5,0.82) 100%)";
-  const cover = p.cover_image || p.book_cover || p.author_image || "";
+  // Only accept a REAL article cover (uploaded via user_uploads) or the
+  // curated book_cover. Author avatars are excluded on purpose.
+  const cover = p.cover_image || p.book_cover || "";
   if (cover) {
     const url = cover.startsWith("/api/") ? cover : proxied(cover, { w: 720, q: 80 });
-    return `${overlay}, url("${url}") center/cover no-repeat`;
+    // NB: single quotes inside url(...) — double quotes would close the
+    // outer style="..." attribute in the template literal.
+    return `${overlay}, url('${url}') center/cover no-repeat`;
   }
-  return `${overlay}, ${seedGradient(p.cover_seed || p.id || p.title)}`;
+  // No cover → keep only the medal-colored gradient (no seed pattern that
+  // could visually compete with the medal).
+  return overlay;
 }
 
 function renderTop3(items) {
