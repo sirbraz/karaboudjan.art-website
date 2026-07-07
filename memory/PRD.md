@@ -625,3 +625,62 @@ FRONTEND_URL=https://karaboudjan.art
 - Wire cron (startup task) para `cleanup_expired_exports()` e `hard_delete_expired_accounts()`.
 - Consider stream-based ZIP se houver usuários com milhares de capas.
 
+
+---
+
+## Iteração 25 — Voting + Block semântica correta + Footer global + LGPD refactor (07 Jul 2026)
+
+**🔴 Correções críticas:**
+- **Semântica de bloqueio corrigida**: Nova função `has_blocked(blocker, blocked)` DIRECIONAL em blocks.py. `is_blocked()` continua sendo either-way (para search/comments). Profile guard agora usa `has_blocked(target, viewer)` — quem bloqueia AINDA vê o perfil-shell do bloqueado (com is_blocked_by_me:true), quem foi bloqueado recebe 404.
+- Fix da coleção `POSTS_COL` em votes.py + data_export.py de "posts" → "curator_posts" (que é o nome real).
+
+**🗳 Voting System (novo):**
+- Endpoints `POST /api/posts/{id}/vote {value: -1|0|1}` e `GET /api/posts/{id}/vote`.
+- Denormaliza `vote_up_count`, `vote_down_count`, `vote_score` no post doc + `author_vote_score` no user doc (para ranking futuro de curadores).
+- 1 voto por usuário, 400 `cannot_vote_own_post` para o autor.
+- Trending engagement passa a incluir `vote_score * 3` (peso alto).
+- Widget UI no post detail: setas up/down + score no meio. Verde quando upvoted, vermelho quando downvoted.
+
+**📅 Timestamp com hora:**
+- `fmtDateTime()` em post.js formata edited_at como "7 de julho de 2026, 15:42".
+
+**💾 LGPD refactor:**
+- Export **removido** do delete flow automático. Agora só via link do email.
+- Nova página `/pages/export-during-deletion.html?t=<token>` — anônima, gated por restore_token. Explica LGPD, exige "Sim, gerar meu backup".
+- Endpoint `POST /account/export-during-deletion/{token}` — checa `pending_deletion_at` + `deletion_grace_expires_at` (410 se expirado). TTL do arquivo: **24h** (não 48h).
+- Email de deleção agora inclui **2 botões**: "Não fui eu — recuperar" (vermelho) + "Solicitar meus dados (LGPD)" (azul).
+
+**🎨 Footer redesign global (`footer.js`):**
+- Componente único auto-injetado em `#app-footer` OU replaceando `<body > footer>`.
+- 3 colunas: **Descobrir** / **Comunidade** / **Sua conta**.
+- Link "Relatório de Transparência" em TODAS as páginas (via `[data-testid=footer-transparency-link]`).
+- Responsive: 3-col → 2-col ≤780px → 1-col ≤480px. Base line separada com email `contato@karaboudjan.art`.
+
+**🎨 UI polish:**
+- Card `.auth-card` — remove `justify-self: end` global, aplica só quando dentro de `.auth-layout`. Padding responsivo.
+- Curator cards clicáveis inteiros (`.curator-card--clickable`), navegam para o perfil.
+- Página `settings-export.html` — texto invisível fixado (`li` color forçado #24252A), header agora tem `<a class="logo-link">` funcional.
+- Página `transparency.html` — importa `cover-fallback.css` (widget bw-badge estilizado corretamente), logo link home funcional.
+- Placeholder "Uma frase que traduza a curadoria" → "Uma frase que traduza essa coleção".
+
+**Testes iter25:**
+- 4/4 pytest novos + 4/4 iter24 regression + 16/16 iter19+21 (todos passam).
+- Testing agent v3: 100% em 12 flows (backend + frontend).
+
+---
+
+## 🟠 Próxima iteração (Fase 5 — Moderação)
+- Modelo `reports` (report profile/comment) + página admin com paginação 10.
+- Sistema 3-strikes (banner na home via /me/warnings placeholder) + suspensão 90d/ban 120d.
+
+## 🎨 Backlog cosmético
+- Redesign completo dos cards em `/pages/curators.html` (mais artístico/editorial).
+- Emoji reactions em comentários (❤️ 👏 😮 🤔 🎯) — deferred pelo user.
+
+## 🔧 Débitos técnicos (do code review iter25)
+- votes.py: usar Firestore transaction para vote toggle (race window pequena mas real).
+- votes.py: mover `author_vote_score` increment pra background task.
+- footer.js: adicionar `<noscript>` baseline para acessibilidade sem JS.
+- blocks.has_blocked/is_blocked: cache TTL nas negativas pra economizar Firestore reads em profile GETs frequentes.
+- Cron para `cleanup_expired_exports()` e `hard_delete_expired_accounts()`.
+

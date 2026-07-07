@@ -145,6 +145,19 @@ async def export_during_deletion(token: str, background_tasks: BackgroundTasks):
         # Token is only valid while pending_deletion_at is set and grace not expired
         if not d.get("pending_deletion_at"):
             raise HTTPException(status_code=404, detail="not_pending_deletion")
+        # Also make sure the 7-day grace hasn't already expired
+        exp = d.get("deletion_grace_expires_at")
+        if exp:
+            try:
+                exp_dt = datetime.fromisoformat(exp)
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                if _now() > exp_dt:
+                    raise HTTPException(status_code=410, detail="grace_expired")
+            except HTTPException:
+                raise
+            except Exception:
+                pass
         matched_uid = snap.id
         matched_username = d.get("username")
         matched_email = d.get("email")
