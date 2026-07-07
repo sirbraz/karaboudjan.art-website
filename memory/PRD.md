@@ -445,3 +445,61 @@ FRONTEND_URL=https://karaboudjan.art
 - 🟠 Fase 4 — Seguidores/Bloqueios (páginas 20/página, privacidade, remover seguidor, bloquear + página bloqueados)
 - 🟠 Fase 5 — Moderação (denúncias, restringir/banir, 3 strikes, pop-ups, "[CONTA BANIDA]")
 - 🟢 Fase 6 — LGPD (Danger Zone → deletar conta, Política de Privacidade, banner de cookies)
+
+---
+
+## Iteração 22 — Fase 4 completa + Bugs UX (07 Jul 2026)
+
+**Fase 4 (Sociais) FINALIZADA — Frontend wire-up completo:**
+- **Profile (`profile.html` + `profile.js`)**: contadores "Seguidores/Seguindo" agora são links clicáveis (`profile-followers-link`, `profile-following-link`) → abrem `/pages/followers.html?u=<username>&mode=followers|following`. Botão **"Bloquear"** (`.follow-btn--block`, `[data-testid=profile-block-btn]`) exibido ao visitar perfil alheio; ao clicar abre modal `confirmDialog` de confirmação.
+- **Settings (`settings.html` + `settings.js`)**: novo toggle **"Lista de seguidores"** (`#vis-followers-private`) que faz `PATCH /users/me { followers_private }`; nova seção "Pessoas bloqueadas" com botão `settings-blocked-link` → `blocked.html`.
+- **UI Modal compartilhado** (`/assets/js/ui-modal.js` — NOVO): exports `confirmDialog({title, message, confirmLabel, danger}) → Promise<bool>` e `alertDialog(...)`. Usado por: bloquear usuário, apagar coleção, apagar post. CSS em `auth.css`.
+
+**Bugs corrigidos:**
+- **Post viewer glued text**: `<div>` blocks no body agora respeitam quebras via `.post-view__body p, .post-view__body div { margin: 0 0 0.9em }`. Também trata `<blockquote>`, `<ul>/<ol>`, `<h2>/<h3>`, `<img>`, links.
+- **Favoritos mostrando `<div>` HTML**: novo helper `stripHtml()` em `favorites.js` gera preview em texto puro antes do `slice(200)`.
+- **Confirm feio ao apagar coleção**: substituído `confirm()` por `confirmDialog()` bonito.
+- **Adicionar item à coleção** (UX ruim): removido dropdown por card. Agora, ao expandir a coleção, aparece **inline `col-item-adder`** com campo de busca (`col-adder-search-<colId>`) + lista dos favoritos que ainda não pertencem à coleção com botão "＋ Adicionar" por item.
+
+**Admin edit/archive de posts (nova feature):**
+- Backend (`posts.py`): `PATCH /posts/{id}` agora aceita edições de **admin OR owner**. Se editor for admin não-dono, salva `edited_by_admin_uid` e `edited_by_admin_username` no doc.
+- Serializer expõe esses campos publicamente.
+- Frontend (`post.js`): `renderOwnerActions` async agora consulta `/users/me` → mostra Editar/Arquivar/Apagar para admin também; badge visual "🛡 Ação de moderador" ao lado dos botões.
+- Banner `#post-edited`: quando `edited_by_admin_username` presente, mostra "Última edição: DATA · **editado pelo moderador @X**".
+
+**Cover Cropper (curador):**
+- `office.html` importa Cropper.js 1.6.2 via CDN.
+- `office.js` — nova função `openCropModal(file)` → abre modal com aspect ratio fixo 16:9, zoom/rotate/reset, exporta canvas 1600×900 JPEG que é enviado ao `/posts/covers/upload`. Cancelar → sem upload.
+
+**Backend fixes (índice do Firestore):**
+- `blocks.py`: `GET /me/blocked` — removido `.order_by()` (composite index missing) → over-fetch + sort em memória.
+- `follows.py`: `_paginate_follows` — mesmo pattern. Também corrigido bug de assinatura em `_optional_firebase_user` (faltava `request: Request` annotation → gerava 422).
+
+**Testes iteração 22:**
+- `/app/backend/tests/test_iter21_admin_and_privacy.py` (5/5): admin edit/archive, followers_private roundtrip + 403 para terceiros, block/unblock/status, cannot_block_self.
+- `/app/backend/tests/test_iter22_review.py` (6/6): regressões cobertas.
+- Total backend suite: 37/37 pytest passing.
+- Frontend testing agent: 15/15 flows verificados 100%.
+
+**Decisão de escopo (LGPD/Fase 6):**
+- Usuário confirmou: NÃO haverá banner de cookies. Ao criar conta, usuário aceita automaticamente Política de Privacidade + tratamento de dados. Fase 6 simplificada — só precisa: (a) Danger Zone (deletar conta permanentemente); (b) página estática de Política de Privacidade linkada no footer/registro.
+
+---
+
+## 🟠 Próximas iterações (Fase 5 — Moderação P1)
+
+- Sistema de **denúncias** (perfis + comentários) — modelo `reports` (target_type, target_id, reason, reporter_uid, status).
+- Página Admin `/pages/admin.html` com denúncias paginadas 10/pág.
+- Restringir/banir usuário (temp + permanente): `users.restricted_until`, `users.banned=true`.
+- **3-Strike Penalty System**: `users.strikes:int`; ao chegar 3 → suspensão 90d; ao 4º → ban 120d. Pop-up de aviso no login + email automático (Resend/SendGrid).
+- Fluxo "[CONTA BANIDA]"/"[CONTA DELETADA]" nos posts/comentários órfãos.
+
+## 🟢 Fase 6 (LGPD — P2, escopo reduzido)
+- Danger Zone em settings → deletar conta permanentemente.
+- Página estática `/pages/privacy.html` (LGPD, política de retenção, 3-strikes).
+- **NÃO** banner de cookies (usuário aceitou implicitamente ao criar conta).
+
+## 🔵 Refatorações futuras
+- Quebrar `server.py` (lifespan events + registro de routers → módulos separados).
+- Extrair `stripHtml()` para util compartilhado (usado em favorites, cards de trending).
+
