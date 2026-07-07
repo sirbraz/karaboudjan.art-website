@@ -961,9 +961,37 @@ FRONTEND_URL=https://karaboudjan.art
 - Suite total: **23/24 passed sequential** (1 skip conhecido).
 
 ## 🟠 Backlog remanescente (para próximas iterações)
-1. **Upload de capa personalizada em coleção** + mosaico automático 4-capas quando sem upload
-2. **Editor inline de coleção** na página da própria coleção (dono edita nome/desc/área com alerta ao mudar categoria)
-3. **Área "Minhas coleções" no perfil público** (só coleções públicas)
+1. ~~**Upload de capa personalizada em coleção** + mosaico automático 4-capas quando sem upload~~ ✅ **DONE (iter34)**
+2. ~~**Editor inline de coleção** na página da própria coleção (dono edita nome/desc/área com alerta ao mudar categoria)~~ ✅ **DONE (iter34)**
+3. ~~**Área "Minhas coleções" no perfil público** (só coleções públicas)~~ ✅ **DONE (iter34)**
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
+
+## Iter34 (2026-02-07) — Coleções avançadas + bug fixes de UX
+### Novas features
+- **Filtro de curador na Fiscalização** (`office.html` + `office.js`): `<select data-role="curator-filter">` ao lado dos chips de status. Popula dinamicamente com os autores presentes no payload atual; filtra client-side sem novo request. Preserva a seleção quando o status é trocado.
+- **Capa customizada de coleção** (P1): upload de imagem 800×800 JPEG via `POST /api/collections/covers/upload`; salvo no PATCH `/collections/{id}` no campo `cover_image`. Fallback para o mosaico 2×2 existente quando `cover_image` é nulo. Controle "Remover capa" volta ao mosaico.
+- **Editor inline de coleção** (P1): botão "Editar coleção" abre modal com nome/descrição/área. Trocar área dispara `confirmDialog` alertando que os itens atuais podem ficar off-topic.
+- **Coleções públicas no perfil** (P1): novo endpoint `GET /api/users/{username}/collections` — anônimos veem só públicas; dono (Bearer) vê privadas com badge 🔒. Renderizadas em `profile.html` na seção `#profile-collections` com card de capa (single para custom, mosaic para fallback).
+
+### Bug fixes
+- **Post arquivado retornava 404 ao autor** (screenshot do usuário): `post.js` linha 46 usava `fetch()` puro sem Bearer; backend só serve arquivados ao autor. Trocado para `apiFetch()` que anexa o token do Firebase. Fluxo de arquivar também redireciona para My Office (ou referrer) em vez de recarregar em cima do próprio post.
+- **Barras de busca não funcionavam em 3 páginas** (trending, transparency, settings-export): faltavam handlers inline `oninput="searchBooks(...)"`. Corrigido na raiz em `search-lib.js` que agora auto-conecta o input via `addEventListener` no DOMContentLoaded — qualquer página futura com `<input id="search-input">` funcionará sem depender de handlers inline.
+- **Botões desalinhados na página de coleção** (screenshot): criado sistema **Karaboudjan Button** — regras `.collection-view__actions > button` forçam `height:38px`, `padding:0 16px`, `white-space:nowrap`, `font-size:0.84rem` para todos os botões filhos. `.col-cover-edit__btn` reduzido para 32px pill compacto. Container recebeu `flex-wrap: wrap` para responsividade.
+- **Card do item da coleção clicável inteiro**: pattern "stretched link" via `::after` no `.network-post__title-link` cobrindo todo o `<article>` (`.network-post--clickable`). Links internos (autor, stats) mantêm `z-index:2` para permanecerem clicáveis.
+
+### Endpoints novos
+- `POST /api/collections/covers/upload` (auth) — upload de capa; retorna `{ok, cover_image: "/api/collections/covers/<file>.jpg"}`.
+- `GET /api/collections/covers/{filename}` — servir capa.
+- `GET /api/users/{username}/collections?limit=<n>` — coleções do usuário; anônimos veem só públicas.
+
+### Modelos alterados
+- `CollectionIn` e `CollectionPatch` agora aceitam `cover_image: Optional[str]`.
+- `_serialize` inclui `cover_image` (pode ser `null`).
+
+### Testes iter34
+- Backend: `test_iter34_covers_public_collections.py` — 15/15 passed (upload valid/invalid, PATCH cover_image, cover file GET/404/traversal, public endpoint owner-vs-anon, invalid username 400).
+- Frontend: 9/10 flows verificados via Playwright (limitação de tooling em file-input escondido; wiring auditado em code review).
+- Total suite: **~38 testes passando**.
+
 

@@ -536,8 +536,23 @@ body > footer.site-footer p {
     transform: translateY(-2px);
     box-shadow: 0 20px 40px -22px rgba(0,30,45,0.34);
 }
-.network-post--clickable { cursor: pointer; }
+.network-post--clickable { cursor: pointer; position: relative; }
 .network-post--clickable:hover .network-post__title { color: #0088A9; }
+/* Stretched-link pattern: the title's <a> becomes the full-card click
+ * target via a pseudo-element that fills the card. Inner links (author,
+ * stats) stay clickable independently thanks to z-index layering. */
+.network-post--clickable .network-post__title-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+.network-post--clickable .network-post__author,
+.network-post--clickable .network-post__stats {
+    position: relative;
+    z-index: 2;
+}
 .network-post .stat__icon svg { display: inline-block; vertical-align: -2px; width: 12px; height: 12px; }
 
 .network-post__meta {
@@ -1418,37 +1433,45 @@ img.notif-avatar { object-fit: cover; }
 }
 .col-cover-edit {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 6px;
+    justify-content: center;
+    align-items: center;
 }
 .col-cover-edit__btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 7px 12px;
-    background: #0088A9;
+    padding: 0 12px;
+    height: 32px;
+    background: #24252A;
     color: #fff;
-    border: 1px solid #0088A9;
+    border: 1px solid #24252A;
     border-radius: 999px;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.col-cover-edit__btn:hover { background: #006a86; }
+.col-cover-edit__btn:hover { background: #0088A9; border-color: #0088A9; }
 .col-cover-edit__btn--muted {
     background: #fff;
     color: #6B7280;
     border-color: #E5E7EB;
 }
-.col-cover-edit__btn--muted:hover { color: #24252A; border-color: #9CA3AF; background: #F9FAFB; }
+.col-cover-edit__btn--muted:hover {
+    color: #24252A; border-color: #9CA3AF; background: #F9FAFB;
+}
 .col-cover-edit__hint {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: #6B7280;
     text-align: center;
     min-height: 1em;
+    flex-basis: 100%;
 }
 
 /* Edit-collection button (in .collection-view__actions) */
@@ -1623,7 +1646,56 @@ img.notif-avatar { object-fit: cover; }
     font-weight: 600;
 }
 .collection-view__dot { color: #d1d5db; }
-.collection-view__actions { display: flex; gap: 10px; }
+
+/* ---------------------------------------------------------------------------
+ * KARABOUDJAN BUTTON SYSTEM — unified pill-shape action buttons.
+ * All owner/action buttons inside .collection-view__actions inherit these
+ * rules to guarantee identical height, padding, line count and hover feel
+ * regardless of which per-feature class they use (.col-edit-btn,
+ * .col-follow-btn, .col-pin-btn, .col-private-btn, .col-share-btn, etc.).
+ * The individual classes still control COLOR/STATE, but never SIZE.
+ * ------------------------------------------------------------------------- */
+.collection-view__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 6px;
+}
+.collection-view__actions > button,
+.collection-view__actions > a {
+    /* Uniform sizing baseline — resets ad-hoc per-class variations. */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 16px;
+    height: 38px;
+    min-height: 38px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;          /* never wrap the label onto 2+ lines */
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+}
+.collection-view__actions > button:disabled { opacity: 0.55; cursor: wait; }
+.collection-view__actions > button:not(:disabled):hover { transform: translateY(-1px); }
+.collection-view__actions svg,
+.collection-view__actions .col-pin-btn__icon,
+.collection-view__actions .col-private-btn__icon,
+.collection-view__actions .col-edit-btn > span[aria-hidden] {
+    width: 15px; height: 15px;
+    font-size: 0.95rem;
+    line-height: 1;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
 
 /* Collections list card — small 2×2 preview inside each summary */
 .col-card__mini-cover {

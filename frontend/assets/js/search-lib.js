@@ -126,3 +126,20 @@ document.addEventListener("click", (e) => {
     box.style.display = "none";
   }
 });
+
+// Auto-wire the search input if the page didn't add inline handlers.
+// This guarantees the global search works on every page that ships the
+// standard <input id="search-input"> + <div id="suggestions"> markup and
+// loads this module — no inline `oninput`/`onkeydown` required.
+function autoWire() {
+  const input = document.getElementById("search-input");
+  if (!input || input.dataset.searchWired === "1") return;
+  input.dataset.searchWired = "1";
+  input.addEventListener("input", (e) => globalSearch(e.target.value));
+  input.addEventListener("keydown", (e) => window.handleSearchKey(e));
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", autoWire);
+} else {
+  autoWire();
+}

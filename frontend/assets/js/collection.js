@@ -138,7 +138,7 @@ async function render() {
       const preview = rawPreview.slice(0, 200);
       const previewTail = rawPreview.length > 200 ? "…" : "";
       return `
-        <article class="network-post" data-testid="collection-post-${p.id}">
+        <article class="network-post network-post--clickable" data-testid="collection-post-${p.id}">
           <header class="network-post__meta">
             <a class="network-post__author" href="profile.html?u=${encodeURIComponent(p.author_username || '')}">
               ${av}
@@ -148,7 +148,7 @@ async function render() {
             <span class="network-post__kind">${kindLabel}</span>
             <time class="network-post__time">${fmtDate(p.created_at)}</time>
           </header>
-          <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}">
+          <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}" aria-label="Ler ${esc(p.title)}">
             <h3 class="network-post__title">${esc(p.title)}</h3>
           </a>
           <p class="network-post__body">${esc(preview)}${previewTail}</p>
@@ -173,7 +173,7 @@ async function wirePrivateButton(colId, collection, owner) {
     btn.setAttribute("aria-pressed", isPrivate ? "true" : "false");
     btn.classList.toggle("is-private", isPrivate);
     const label = btn.querySelector("[data-private-label]");
-    if (label) label.textContent = isPrivate ? "Privada — só você vê" : "Tornar privada";
+    if (label) label.textContent = isPrivate ? "Privada" : "Tornar privada";
     const icon = btn.querySelector(".col-private-btn__icon");
     if (icon) icon.textContent = isPrivate ? "🔒" : "🔓";
   };
