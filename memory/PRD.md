@@ -811,3 +811,36 @@ FRONTEND_URL=https://karaboudjan.art
 **Files changed:**
 - `/app/frontend/assets/js/auth-lib.js` — novo item de menu "Minhas coleções".
 - `/app/frontend/assets/js/post.js` — await auth-ready em `renderOwnerActions`.
+
+
+---
+
+## Iteração 30 — Rename modal + Coleção com "Todo o Karaboudjan" + Chips no feed (2026-02-07 tarde)
+
+**🔴 Hotfixes solicitados:**
+
+1. **Prompt feio ao renomear coleção → promptDialog Karaboudjan-style** (`favorites.js`). Importado `promptDialog` do `ui-modal.js` (que já existia). Modal com title "Renomear coleção", input pré-preenchido, botões "Renomear"/"Cancelar", validação inline (min 2 chars, max 80). data-testid=ui-prompt-modal.
+
+2. **Adicionar publicações a coleções agora funciona 100%** — o adder antes só listava favoritos do próprio usuário (frustrante para curadores começando do zero). Agora tem **toggle de modo** em pill (`.col-item-adder__mode`):
+   - **"Meus favoritos"** (padrão) — comportamento original, filtra `allFavorites`
+   - **"Todo o Karaboudjan · <Área>"** — busca em `/api/posts?area=<dominant_area>&limit=100`, exclui archived e itens já na coleção. Cache local do fetch (uma única chamada por sessão da coleção). Loading state enquanto carrega.
+   - Search input filtra ambos os modos por título/autor/username. Data-testids: col-adder-mode-fav-{cid}, col-adder-mode-all-{cid}.
+
+**🟢 Enhancement — Chips de área no feed "Da sua rede":**
+- `network-feed.js`: adicionado `currentArea` state (`all`|`books`|`films`|`series`) + `filteredPosts` derivado + criação lazy do `.network-feed__chips` (Todas/Livros/Filmes/Séries) inserido após o header. `applyAreaFilter()` chamado na troca de chip. Paginação recalculada. Data-testid=network-feed-chip-{key}.
+- Empty state elegante (`.network-feed__empty`) quando um filtro não encontra publicações.
+- Chip ativo em preto `#24252A` com box-shadow, inativos em pill branco com hover state.
+
+**Files changed:**
+- `/app/frontend/assets/js/favorites.js` (rename modal + mode toggle)
+- `/app/frontend/assets/js/network-feed.js` (chips + filtered pagination)
+- `/app/frontend/assets/css/auth.css` (mode-btn styles)
+- `/app/frontend/assets/css/style.css` (network-feed__chips + empty)
+
+**Testes iter30:** 100% frontend (all reviewed items pass) + 100% backend sequential (11/11 curators + pin) via testing_agent_v3_fork. Sem regressões.
+
+## Ainda pendente (P1) — próxima iteração
+1. **Emoji reactions em comentários** (❤️ 👏 😮 🤔 🎯) — coleção `comment_reactions`, endpoints add/remove/list
+2. **Débitos técnicos**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron jobs para `cleanup_expired_exports` + `hard_delete_expired_accounts`, rate-limit anti-spam para votos anônimos
+3. **Fase 5 (Moderação — P2)**: reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
+
