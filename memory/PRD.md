@@ -844,3 +844,49 @@ FRONTEND_URL=https://karaboudjan.art
 2. **Débitos técnicos**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron jobs para `cleanup_expired_exports` + `hard_delete_expired_accounts`, rate-limit anti-spam para votos anônimos
 3. **Fase 5 (Moderação — P2)**: reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+
+
+---
+
+## Iteração 31 — Private Collections + Emoji Reactions em Comentários (2026-02-07 noite)
+
+**🟢 Enhancement 1 — Coleções privadas:**
+- Backend `favorite_collections.py`:
+  - Novo campo `is_private: bool` em CollectionIn, CollectionPatch, `_serialize` retorna.
+  - POST /collections aceita `is_private` no body.
+  - PATCH /collections/{id} aceita toggle (auto-unpina se `is_private=true`).
+  - GET /collections/{id}: quando `is_private=true`, valida Bearer token do caller; se não for owner → 404 (mesma UX do bloqueio, URL não-verificável de fora).
+  - `_build_popular_results` + `recent_collections` filtram private.
+  - `curators.py._build_featured` também pula private (top_collection).
+- Frontend:
+  - `collection-new.html`: novo checkbox "Coleção privada" com explicação.
+  - `collection.html` + `collection.js`: novo `#col-private-btn` (data-testid=collection-private-btn), owner-only, toggle 🔒 estado. Badge "🔒 Privada" ao lado do título quando ativa.
+  - CSS `.col-private-btn` + `.col-private-badge` + `.auth-field label.checkbox-field` (fix uppercase inheritance).
+
+**🟢 Enhancement 2 — Emoji Reactions em Comentários (P1):**
+- Backend `comments.py`:
+  - `ALLOWED_REACTIONS = ["❤️", "👏", "😮", "🤔", "🎯"]` (allowlist).
+  - Nova coleção Firestore `comment_reactions/{comment_id}_{emoji_hex}_{uid}` + summary materializado em `post_comments/{cid}.reactions = {emoji: count}`.
+  - `POST /api/comments/{id}/reactions` body `{emoji}` — toggle-add idempotente.
+  - `DELETE /api/comments/{id}/reactions?emoji=X` — remove.
+  - `GET /api/posts/{pid}/comments/reactions/me` — batch (dict comment_id→emojis) para hidratar UI sem N chamadas.
+  - Bônus: fix `is_admin` string check em `delete_comment` para usar `_is_verified` (aceita bool True, resolve bug do Julian).
+- Frontend `post.js`:
+  - Nova `renderReactionBar(cid, reactions, mine)` — 5 emojis pill, count exibido só se > 0, borda teal + fundo quando active.
+  - `wireReactionActions()` — click toggle otimista + confirmação servidor + rollback em erro.
+  - `loadComments()` faz batch `/reactions/me` no início pra hidratar todas as reactions dos usuário logado.
+- CSS `.wall-item__reactions` + `.wall-item__reaction` com hover/active/count states.
+
+**🔴 Hotfixes durante o test cycle iter31:**
+1. `collection.js` usava `fetch()` sem Bearer token → owner tentando ver own private collection recebia 404. **Fix**: usar `apiFetch()` + await `onAuthReady` antes da chamada.
+2. Quando `posts` estava vazio, `render()` fazia `return` ANTES de wirePinButton/wirePrivateButton, escondendo os controles do owner em coleções recém-criadas. **Fix**: mover `wireFollowButton/wirePinButton/wirePrivateButton/share` para ANTES do early return.
+
+**Testes iter31:**
+- Backend: `test_iter31_privacy_reactions.py` com 7 novos testes (private create + owner-only view + patch toggle + popular filtering + reaction roundtrip + invalid emoji + auth required). **100% pass sequencial**.
+- Frontend (testing_agent_v3_fork iter32 hotfix retest): **100% pass** (private create → redirect → badge + toggle visible + working + emoji reactions live count OK).
+
+## Próximas iterações (backlog)
+1. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron jobs (cleanup_expired_exports + hard_delete_expired_accounts), rate-limit anti-spam anon vote
+2. **Fase 5 (Moderação — P2)**: reports (perfis/comentários) + painel admin + 3-strike penalty + ban temp/perma + fluxo "[CONTA BANIDA]"
+3. Weekly digest via email (P2/future)
+
