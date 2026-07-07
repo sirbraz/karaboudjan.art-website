@@ -64,11 +64,10 @@ form.addEventListener("submit", async (e) => {
     const cred = await signInWithEmailAndPassword(auth, email, password);
     if (!cred.user.emailVerified) {
       try { await sendEmailVerification(cred.user, actionCodeSettings); } catch { void 0; }
-      info.hidden = false;
-      info.textContent = "Seu email ainda não foi verificado. Reenviamos o link — cheque sua caixa de entrada. Você já pode navegar, mas algumas ações exigem verificação.";
-      submit.disabled = false;
-      submit.textContent = "Entrar";
-      setTimeout(() => { window.location.replace(nextUrl()); }, 2500);
+      // Stash a flag so the Home page can render the verify banner right after
+      // login (previous UX showed it here but the redirect made it invisible).
+      try { sessionStorage.setItem("kar_verify_sent", "1"); } catch { /* ignore */ }
+      window.location.replace(nextUrl());
       return;
     }
     window.location.replace(nextUrl());

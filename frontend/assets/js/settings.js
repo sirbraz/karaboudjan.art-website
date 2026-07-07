@@ -5,6 +5,7 @@
 import { auth, apiFetch, mountAuthNav, actionCodeSettings } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { subscribePush, unsubscribePush, getPushState, isPushSupported } from "./push-lib.js";
+import { confirmDialog, alertDialog } from "./ui-modal.js";
 import {
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -270,7 +271,14 @@ photoInput.addEventListener("change", async () => {
 });
 
 photoRemove.addEventListener("click", async () => {
-  if (!confirm("Remover sua foto de perfil?")) return;
+  const ok = await confirmDialog({
+    title: "Remover foto de perfil",
+    message: "Sua foto atual será apagada. Você pode enviar outra a qualquer momento.",
+    confirmLabel: "Remover",
+    cancelLabel: "Cancelar",
+    danger: true,
+  });
+  if (!ok) return;
   photoStatus.textContent = "Removendo…";
   try {
     const r = await apiFetch("/users/me/photo", { method: "DELETE" });
@@ -298,17 +306,15 @@ function refreshPushUI() {
     return;
   }
   const state = getPushState();
-  if (state === "denied") {
-    pushToggle.disabled = true;
-    pushToggle.checked = false;
-    pushDesc.textContent = "Permissão negada. Habilite nas configurações do navegador.";
-    return;
-  }
   pushToggle.disabled = false;
   pushToggle.checked = state === "granted";
-  pushDesc.textContent = state === "granted"
-    ? "Notificações push ativas."
-    : "Clique para ativar. Vamos pedir permissão do navegador.";
+  if (state === "granted") {
+    pushDesc.textContent = "Notificações push ativas.";
+  } else if (state === "denied") {
+    pushDesc.innerHTML = 'Bloqueado pelo navegador. Clique para tentar de novo — se persistir, libere pelo <strong>cadeado ao lado do endereço</strong>.';
+  } else {
+    pushDesc.textContent = "Clique para ativar. Vamos pedir permissão do navegador.";
+  }
 }
 refreshPushUI();
 
@@ -321,10 +327,18 @@ pushToggle.addEventListener("change", async () => {
       const r = await subscribePush();
       if (!r.ok) {
         pushToggle.checked = false;
-        pushStatus.hidden = false;
-        pushStatus.textContent = r.reason === "denied"
-          ? "Permissão negada pelo navegador."
-          : "Não foi possível ativar as notificações push.";
+        if (r.reason === "denied") {
+          await alertDialog({
+            title: "Notificações bloqueadas",
+            message: "Seu navegador está bloqueando notificações push. Para habilitar:\n\n• Chrome/Edge/Brave: clique no cadeado 🔒 ao lado do endereço → Notificações → Permitir.\n• Firefox: clique no cadeado 🔒 → Permissões → Notificações → remover 'Bloquear'.\n• Safari: Ajustes → Sites → Notificações → permita karaboudjan.art.\n\nDepois recarregue esta página e clique de novo.",
+            confirmLabel: "Entendi",
+          });
+        } else {
+          pushStatus.hidden = false;
+          pushStatus.textContent = r.reason === "unsupported"
+            ? "Seu navegador não suporta notificações push."
+            : "Não foi possível ativar as notificações push.";
+        }
       } else {
         pushStatus.hidden = false;
         pushStatus.textContent = "Notificações push ativadas ✓";
@@ -341,3 +355,123 @@ pushToggle.addEventListener("change", async () => {
 });
 
 init();
+
+// ---------------------------------------------------------------------------
+// Danger Zone — deactivate & delete-with-7-day-grace flows
+// ---------------------------------------------------------------------------
+const deactivateBtn = document.getElementById("deactivate-btn");
+const deleteBtn     = document.getElementById("delete-btn");
+
+if (deactivateBtn) {
+  deactivateBtn.addEventListener("click", async () => {
+    const ok = await confirmDialog({
+      title: "Desativar conta temporariamente?",
+      message: "Seu perfil ficará invisível para todos e você deixará de aparecer em buscas ou feeds. Suas listas, comentários e coleções continuam salvos. Ao entrar novamente, sua conta é reativada automaticamente.",
+      confirmLabel: "Desativar agora",
+      cancelLabel: "Cancelar",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await apiFetch("/me/deactivate", { method: "POST" });
+      if (!r.ok) throw new Error(await r.text());
+      await alertDialog({
+        title: "Conta desativada",
+        message: "Sua conta foi desativada. Você será deslogado agora. Ao entrar de novo, sua conta será reativada automaticamente.",
+        confirmLabel: "Ok, sair",
+      });
+      const { signOut } = await import("./auth-lib.js");
+      await signOut();
+      window.location.href = "/pages/login.html";
+    } catch (e) {
+      await alertDialog({ title: "Não foi possível desativar", message: e.message || "Tente novamente em instantes." });
+    }
+  });
+}
+
+if (deleteBtn) {
+  deleteBtn.addEventListener("click", () => openDeleteAccountFlow());
+}
+
+async function openDeleteAccountFlow() {
+  // Step 1 — offer deactivation as a lighter alternative first.
+  const offerDeactivate = await confirmDialog({
+    title: "Antes de deletar…",
+    message: "Que tal desativar temporariamente? Sua conta some da plataforma, mas você pode voltar quando quiser. Se ainda assim quiser deletar de vez, siga em frente.",
+    confirmLabel: "Desativar em vez disso",
+    cancelLabel: "Continuar para deletar",
+  });
+  if (offerDeactivate) {
+    deactivateBtn.click();
+    return;
+  }
+  await openDeletePhraseModal();
+}
+
+/** Step 2 — user must type "DELETAR MINHA CONTA" exactly. */
+function openDeletePhraseModal() {
+  return new Promise((resolve) => {
+    const REQUIRED = "DELETAR MINHA CONTA";
+    const modal = document.createElement("div");
+    modal.className = "ui-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.dataset.testid = "delete-account-modal";
+    modal.innerHTML = `
+      <div class="ui-modal__backdrop" data-close></div>
+      <div class="ui-modal__panel">
+        <button type="button" class="ui-modal__close" data-close aria-label="Fechar">×</button>
+        <h3 class="ui-modal__title">Deletar conta permanentemente</h3>
+        <p class="ui-modal__message">
+          Você tem <strong>7 dias corridos</strong> a partir da confirmação para reverter — enviaremos um link único para desfazer.
+          Após esse período, sua conta é apagada de vez.<br/><br/>
+          Para prosseguir, digite exatamente o texto abaixo:
+        </p>
+        <div class="ui-modal__confirm-phrase" data-testid="delete-phrase-required">${REQUIRED}</div>
+        <input type="text" class="ui-modal__phrase-input" data-testid="delete-phrase-input"
+               placeholder="Digite aqui…" autocomplete="off" spellcheck="false" />
+        <div class="ui-modal__actions">
+          <button type="button" class="ui-modal__btn" data-close data-testid="delete-cancel">Cancelar</button>
+          <button type="button" class="ui-modal__btn ui-modal__btn--danger" data-testid="delete-confirm" disabled>Deletar conta</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const input = modal.querySelector('[data-testid="delete-phrase-input"]');
+    const confirmBtn = modal.querySelector('[data-testid="delete-confirm"]');
+    input.focus();
+
+    const close = (result) => {
+      modal.remove();
+      resolve(result);
+    };
+    modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", () => close(false)));
+    input.addEventListener("input", () => {
+      confirmBtn.disabled = input.value !== REQUIRED;
+    });
+    confirmBtn.addEventListener("click", async () => {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Processando…";
+      try {
+        const r = await apiFetch("/me/delete", { method: "POST" });
+        if (!r.ok) throw new Error(await r.text());
+        const { restore_url, grace_days } = await r.json();
+        modal.remove();
+        await alertDialog({
+          title: "Conta em processo de exclusão",
+          message: `Sua conta ficou invisível. Você tem ${grace_days} dias corridos para reverter clicando no link abaixo — salve-o em algum lugar seguro:\n\n${restore_url}\n\nEnviamos também um email (se configurado) para confirmar. Após esse prazo, a exclusão é definitiva.`,
+          confirmLabel: "Copiar link e sair",
+        });
+        try { await navigator.clipboard.writeText(restore_url); } catch { /* ignore */ }
+        const { signOut } = await import("./auth-lib.js");
+        await signOut();
+        window.location.href = "/pages/login.html";
+        close(true);
+      } catch (e) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Deletar conta";
+        await alertDialog({ title: "Erro", message: e.message || "Tente novamente." });
+      }
+    });
+  });
+}

@@ -38,7 +38,7 @@ from typing import Optional
 
 import firebase_admin
 from firebase_admin import credentials, firestore, auth as fb_auth
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, field_validator
 from google.cloud.firestore_v1.transaction import Transaction
@@ -365,25 +365,36 @@ async def update_me(body: ProfileUpdateIn, user: dict = Depends(require_firebase
 
 @auth_router.get("/users/search")
 async def search_users(
+    request: Request,
     q: str = Query(..., min_length=1, max_length=32),
     limit: int = Query(10, ge=1, le=25),
 ):
     """Prefix search on username. Existing Users have usernames stored in mixed
-    case; we do a case-insensitive prefix match by ranging on username."""
+    case; we do a case-insensitive prefix match by ranging on username.
+    Filters out any user who's in a block relationship with the caller."""
     key = normalize_username(q)
     if not key:
         return {"results": []}
     end = key + "\uf8ff"
-    # Ranged prefix search — Firestore requires an index; a single-field index
-    # on `username` (asc) already exists implicitly.
     query_ = (
         fs.collection(USERS_COL)
         .where(filter=firestore.FieldFilter("username", ">=", key))
         .where(filter=firestore.FieldFilter("username", "<=", end))
-        .limit(limit)
+        .limit(limit * 2 + 5)  # over-fetch to compensate for filtered rows
     )
+    viewer = _viewer_from_request(request)
+    hidden: set = set()
+    if viewer:
+        try:
+            from blocks import list_blocked_uids, list_blocking_me_uids
+            hidden = list_blocked_uids(viewer) | list_blocking_me_uids(viewer)
+        except Exception:
+            hidden = set()
+
     out = []
     for snap in query_.stream():
+        if snap.id in hidden:
+            continue
         d = snap.to_dict()
         out.append({
             "uid": snap.id,
@@ -392,6 +403,8 @@ async def search_users(
             "image": d.get("image"),
             "verified": _is_verified(d.get("verified")),
         })
+        if len(out) >= limit:
+            break
     return {"results": out}
 async def require_admin(user: dict = Depends(require_firebase_user)) -> dict:
     snap = fs.collection(USERS_COL).document(user["uid"]).get()
@@ -457,7 +470,7 @@ async def admin_set_curator(uid: str, body: CuratorPatchIn, _: dict = Depends(re
 
 
 @auth_router.get("/users/{username}")
-async def get_user_profile(username: str):
+async def get_user_profile(username: str, request: Request):
     if not is_valid_username(username)[0]:
         raise HTTPException(status_code=400, detail="invalid_username")
     key = normalize_username(username)
@@ -486,7 +499,37 @@ async def get_user_profile(username: str):
     user_snap = fs.collection(USERS_COL).document(uid).get()
     if not user_snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
+
+    # If viewer is authenticated AND either direction of block exists between
+    # viewer and target, the profile is invisible — behave as if it doesn't
+    # exist. Anonymous viewers see profiles normally.
+    viewer = _viewer_from_request(request)
+    if viewer and viewer != uid:
+        try:
+            from blocks import either_direction_blocked
+            if either_direction_blocked(viewer, uid):
+                raise HTTPException(status_code=404, detail="not_found")
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
     return _serialize_user(uid, user_snap.to_dict(), include_email=False)
+
+
+def _viewer_from_request(request: Request) -> Optional[str]:
+    """Best-effort: pull the caller's uid from the Bearer token if present.
+    Returns None on any failure (anonymous)."""
+    auth_hdr = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    if not auth_hdr.lower().startswith("bearer "):
+        return None
+    token = auth_hdr.split(" ", 1)[1]
+    try:
+        from firebase_admin import auth as fb_auth
+        decoded = fb_auth.verify_id_token(token)
+        return decoded.get("uid")
+    except Exception:
+        return None
 
 
 

@@ -5,6 +5,7 @@
  */
 import { auth, apiFetch, mountAuthNav, API } from "./auth-lib.js";
 import { mountRichEditor, sanitizeHtml } from "./editor-lib.js";
+import { confirmDialog } from "./ui-modal.js";
 
 mountAuthNav();
 
@@ -247,10 +248,21 @@ function wireCoverUploader(form, kind) {
     try {
       const croppedBlob = await openCropModal(f);
       if (!croppedBlob) { file.value = ""; return; }
+      if (!(croppedBlob instanceof Blob) || croppedBlob.size < 100) {
+        err.textContent = "Falha ao gerar imagem recortada. Tente novamente.";
+        return;
+      }
       const fd = new FormData();
       fd.append("file", croppedBlob, "cover.jpg");
+      err.textContent = "Enviando…";
       const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
-      if (!r.ok) { err.textContent = `Erro upload: ${await r.text() || r.status}`; return; }
+      if (!r.ok) {
+        let body = "";
+        try { body = await r.text(); } catch { /* ignore */ }
+        console.error("cover upload failed", { status: r.status, url: r.url, body });
+        err.textContent = `Erro upload (${r.status}): ${body?.slice(0, 200) || "sem detalhes"}`;
+        return;
+      }
       const { cover_image } = await r.json();
       hidden.value = cover_image;
       const src = cover_image.startsWith("/api/") ? `${API.replace(/\/api$/, '')}${cover_image}` : cover_image;
@@ -258,8 +270,10 @@ function wireCoverUploader(form, kind) {
       preview.classList.remove("cover-uploader__preview--empty");
       preview.textContent = "";
       clear.hidden = false;
+      err.textContent = "";
       paneState.publication.coverUrl = cover_image;
     } catch (e) {
+      console.error("cover upload exception", e);
       err.textContent = `Erro: ${e.message}`;
     } finally {
       file.value = "";
@@ -366,7 +380,14 @@ function wireOfficeCardActions(box, kind) {
       const item = paneState[kind].items.find((x) => x.id === id);
       if (!item) return;
       if (action === "delete") {
-        if (!confirm("Apagar este item permanentemente?")) return;
+        const ok = await confirmDialog({
+          title: "Apagar publicação",
+          message: "Este conteúdo será removido permanentemente e não poderá ser recuperado.",
+          confirmLabel: "Apagar",
+          cancelLabel: "Cancelar",
+          danger: true,
+        });
+        if (!ok) return;
         const r = await apiFetch(`/posts/${id}`, { method: "DELETE" });
         if (r.ok) { paneState[kind].items = paneState[kind].items.filter((x) => x.id !== id); renderList(kind); }
       } else if (action === "archive") {

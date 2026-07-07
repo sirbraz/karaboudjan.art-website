@@ -2,9 +2,9 @@
  * network-feed.js — "Da sua rede" personalised feed on the Home page.
  * Extracted from index.js (Feb 2026 modularization pass).
  */
-import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
-import { AREA_LABEL, fmtDate, esc, setFavState, setFollowBtnState } from "./home-common.js";
+import { AREA_LABEL, fmtDate, esc, stripHtml, setFavState, setFollowBtnState } from "./home-common.js";
 
 export async function loadNetworkFeed() {
   await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
@@ -28,11 +28,14 @@ export async function loadNetworkFeed() {
         ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
         : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
       const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
-      const preview = (p.blurb || p.body || "").slice(0, 200);
+      const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
+      const preview = rawPreview.slice(0, 200);
+      const previewTail = rawPreview.length > 200 ? "…" : "";
       const shareUrl = `${window.location.origin}/pages/post.html?id=${encodeURIComponent(p.id)}`;
+      const postUrl  = `pages/post.html?id=${encodeURIComponent(p.id)}`;
       const isOwnPost = auth.currentUser && p.author_uid === auth.currentUser.uid;
       return `
-        <article class="network-post" data-testid="network-post-${p.id}" data-post-id="${p.id}" data-author="${p.author_username || ''}" data-author-uid="${p.author_uid || ''}">
+        <article class="network-post network-post--clickable" data-testid="network-post-${p.id}" data-post-id="${p.id}" data-post-url="${postUrl}" data-author="${p.author_username || ''}" data-author-uid="${p.author_uid || ''}">
           <header class="network-post__meta">
             <a class="network-post__author" href="pages/profile.html?u=${encodeURIComponent(p.author_username || '')}">
               ${av}
@@ -42,14 +45,14 @@ export async function loadNetworkFeed() {
             <span class="network-post__kind">${kindLabel}</span>
             <time class="network-post__time">${fmtDate(p.created_at)}</time>
           </header>
-          <a class="network-post__title-link" href="pages/post.html?id=${encodeURIComponent(p.id)}">
+          <a class="network-post__title-link" href="${postUrl}">
             <h3 class="network-post__title">${esc(p.title)}</h3>
           </a>
-          <p class="network-post__body">${esc(preview)}${(p.blurb || p.body || "").length > 200 ? "…" : ""}</p>
+          <p class="network-post__body">${esc(preview)}${previewTail}</p>
           <div class="network-post__stats" data-testid="network-stats-${p.id}">
             <span class="stat" data-testid="stat-fav-${p.id}" aria-label="${p.favorite_count || 0} favoritos"><span class="stat__icon" aria-hidden="true">❤</span> ${p.favorite_count || 0}</span>
             <span class="stat" data-testid="stat-cmt-${p.id}" aria-label="${p.comment_count || 0} comentários"><span class="stat__icon" aria-hidden="true">💬</span> ${p.comment_count || 0}</span>
-            <span class="stat" data-testid="stat-shr-${p.id}" aria-label="${p.share_count || 0} compartilhamentos"><span class="stat__icon" aria-hidden="true">↗</span> ${p.share_count || 0}</span>
+            <span class="stat" data-testid="stat-shr-${p.id}" aria-label="${p.share_count || 0} compartilhamentos"><span class="stat__icon" aria-hidden="true">${SHARE_SVG}</span> ${p.share_count || 0}</span>
           </div>
           <footer class="network-post__footer">
             ${isOwnPost ? "" : `
@@ -60,7 +63,7 @@ export async function loadNetworkFeed() {
               <span>Favoritar</span>
             </button>
             <button class="network-post__share" data-share="${shareUrl}" data-testid="network-share-${p.id}" aria-label="Compartilhar">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              ${SHARE_SVG}
               <span>Compartilhar</span>
             </button>
           </footer>
@@ -84,7 +87,7 @@ export async function loadNetworkFeed() {
             const r = await apiFetch(`/posts/${postId}/share`, { method: "POST" });
             if (r.ok) {
               const shr = card?.querySelector(`[data-testid="stat-shr-${postId}"]`);
-              if (shr) shr.innerHTML = `<span class="stat__icon">↗</span> ${(await r.json()).share_count}`;
+              if (shr) shr.innerHTML = `<span class="stat__icon">${SHARE_SVG}</span> ${(await r.json()).share_count}`;
             }
           } catch { void 0; }
         }
@@ -144,5 +147,17 @@ export async function loadNetworkFeed() {
         } finally { btn.disabled = false; }
       });
     }
+
+    // Make the whole card clickable — but ignore clicks landing on interactive
+    // descendants (links, buttons, form controls). Uses closest() so we don't
+    // navigate when the user clicks the author name, follow, favorite, share,
+    // title link, or any other actionable element inside the card.
+    wrap.querySelectorAll("article.network-post--clickable").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("a, button, input, textarea, select")) return;
+        const url = card.dataset.postUrl;
+        if (url) window.location.href = url;
+      });
+    });
   } catch (e) { console.warn("network feed failed", e); }
 }

@@ -208,3 +208,14 @@ export const CURATOR_SVG = `
   <circle cx="12" cy="12" r="10" fill="#B8860B"/>
   <path fill="#fff" d="M12 6l1.4 3.5 3.6.3-2.7 2.4.8 3.6L12 14 8.9 15.8l.8-3.6L7 9.8l3.6-.3z"/>
 </svg>`;
+
+
+/**
+ * Share icon — paper-plane (Feather "send"). Used for share counts and share buttons
+ * across the site so the visual language stays consistent.
+ */
+export const SHARE_SVG = `
+<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M22 2L11 13"/>
+  <path d="M22 2l-7 20-4-9-9-4z"/>
+</svg>`;

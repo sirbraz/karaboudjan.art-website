@@ -69,6 +69,24 @@ def list_blocked_uids(uid: str) -> set[str]:
     return out
 
 
+def list_blocking_me_uids(uid: str) -> set[str]:
+    """Return every uid that has blocked `uid` (incoming)."""
+    out = set()
+    q = fs.collection(BLOCKS_COL).where(
+        filter=firestore.FieldFilter("blocked_uid", "==", uid)
+    ).limit(500)
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if d.get("blocker_uid"):
+            out.add(d["blocker_uid"])
+    return out
+
+
+def either_direction_blocked(a_uid: str, b_uid: str) -> bool:
+    """Returns True if A blocked B or B blocked A. Cheap 2 point-reads."""
+    return is_blocked(a_uid, b_uid)
+
+
 @blocks_router.post("/users/{username}/block")
 async def block_user(username: str, user: dict = Depends(require_firebase_user)):
     blocked_uid = _resolve_uid_by_username(username)
@@ -80,12 +98,9 @@ async def block_user(username: str, user: dict = Depends(require_firebase_user))
     ref = fs.collection(BLOCKS_COL).document(bid)
     if ref.get().exists:
         return {"ok": True, "blocked": True}
-    # When blocking, also sever any existing follow relations (both sides).
-    for pair in (_follow_id(user["uid"], blocked_uid), _follow_id(blocked_uid, user["uid"])):
-        fref = fs.collection(FOLLOWS_COL).document(pair)
-        if fref.get().exists:
-            fref.delete()
-    # Recompute follower counts is best-effort — a batch job can heal drift.
+    # NOTE: We deliberately DO NOT sever follow relations. Blocking simply
+    # hides each side from the other. When the block is lifted, the follow
+    # relations become visible again — matching how Instagram/Twitter behave.
     ref.set({
         "blocker_uid": user["uid"],
         "blocked_uid": blocked_uid,
@@ -163,4 +178,4 @@ async def list_my_blocks(
     }
 
 
-__all__ = ["blocks_router", "is_blocked", "list_blocked_uids"]
+__all__ = ["blocks_router", "is_blocked", "list_blocked_uids", "list_blocking_me_uids", "either_direction_blocked"]

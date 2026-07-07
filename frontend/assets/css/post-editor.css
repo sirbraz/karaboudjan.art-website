@@ -162,14 +162,16 @@
 .cover-uploader__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .cover-uploader__btn {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; cursor: pointer;
-  font-family: "Poppins", sans-serif; font-size: 0.82rem; font-weight: 600;
-  border: 1px solid transparent; background: #24252A; color: #fff;
-  transition: background 0.15s ease;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  font-family: "Poppins", sans-serif; font-size: 0.85rem; font-weight: 600;
+  border: 1px solid transparent; background: #0088A9; color: #fff !important;
+  transition: background 0.15s ease, transform 0.1s ease;
+  line-height: 1.2;
 }
-.cover-uploader__btn:hover { background: #000; }
-.cover-uploader__btn--secondary { background: transparent; border-color: #d1d5db; color: #4b5563; }
-.cover-uploader__btn--secondary:hover { background: #f3f4f6; color: #111; }
+.cover-uploader__btn:hover { background: #006F8B; transform: translateY(-1px); }
+.cover-uploader__btn:active { transform: none; }
+.cover-uploader__btn--secondary { background: #fff; border-color: #d1d5db; color: #4b5563 !important; }
+.cover-uploader__btn--secondary:hover { background: #f3f4f6; color: #111 !important; }
 .cover-uploader input[type="file"] { display: none; }
 
 /* ============================================================

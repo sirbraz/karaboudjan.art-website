@@ -3,7 +3,7 @@
  * Reuses the network-post card style. Collections support drag-free reorder
  * via up/down arrows for accessibility.
  */
-import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { confirmDialog } from "./ui-modal.js";
 
@@ -48,7 +48,7 @@ function cardHTML(p, extra = "") {
   const preview = rawPreview.slice(0, 200);
   const previewTail = rawPreview.length > 200 ? "…" : "";
   return `
-    <article class="network-post" data-post-id="${p.id}" data-testid="favorite-post-${p.id}">
+    <article class="network-post network-post--clickable" data-post-id="${p.id}" data-post-url="post.html?id=${encodeURIComponent(p.id)}" data-testid="favorite-post-${p.id}">
       <header class="network-post__meta">
         <a class="network-post__author" href="profile.html?u=${encodeURIComponent(p.author_username || '')}">
           ${av}
@@ -65,7 +65,7 @@ function cardHTML(p, extra = "") {
       <div class="network-post__stats">
         <span class="stat"><span class="stat__icon">❤</span> ${p.favorite_count || 0}</span>
         <span class="stat"><span class="stat__icon">💬</span> ${p.comment_count || 0}</span>
-        <span class="stat"><span class="stat__icon">↗</span> ${p.share_count || 0}</span>
+        <span class="stat"><span class="stat__icon">${SHARE_SVG}</span> ${p.share_count || 0}</span>
       </div>
       <footer class="network-post__footer">${extra}
         <button class="favorite-btn is-favorited" data-post="${p.id}" data-testid="favorites-remove-${p.id}" aria-label="Remover dos favoritos">
@@ -115,6 +115,15 @@ function wireFavRemove(scope) {
           if (!list.querySelector("article.network-post")) empty.hidden = false;
         }
       } finally { btn.disabled = false; }
+    });
+  });
+  // Make the whole card clickable — ignore descendants that are naturally
+  // interactive (links, buttons, controls).
+  scope.querySelectorAll("article.network-post--clickable").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("a, button, input, textarea, select, details, summary")) return;
+      const url = card.dataset.postUrl;
+      if (url) window.location.href = url;
     });
   });
 }

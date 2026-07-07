@@ -775,6 +775,28 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.profile-books__pager {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin: 22px 0 4px;
+  font-family: "Poppins", sans-serif;
+}
+.profile-books__pager .pager-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #24252A;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.profile-books__pager .pager-btn:hover:not(:disabled) { background: #24252A; color: #fff; border-color: #24252A; }
+.profile-books__pager .pager-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.profile-books__pager .pager-info {
+  color: #6b7280;
+  font-size: 0.78rem;
+}
 
 .profile-list-private {
   padding: 40px 20px;
@@ -819,6 +841,8 @@
 .follow-btn--edit:hover { background: #f3f4f6; }
 .follow-btn--block { background: #fff; color: #991B1B; border: 1px solid rgba(153,27,27,0.35); }
 .follow-btn--block:hover:not(:disabled) { background: #FEE2E2; border-color: #ef4444; color: #7f1d1d; }
+.follow-btn--block.is-blocked { background: #FEE2E2; color: #7f1d1d; border-color: #ef4444; }
+.follow-btn--block.is-blocked:hover:not(:disabled) { background: #fff; color: #991B1B; }
 
 .profile-count-link {
   color: inherit;
@@ -973,5 +997,116 @@
   font-style: italic;
   font-size: 0.86rem;
   padding: 8px 4px;
+}
+
+
+/* ============================================================
+   Danger Zone — GitHub-inspired card at the bottom of settings
+   ============================================================ */
+.danger-zone {
+  border: 1px solid #FCA5A5;
+  background: linear-gradient(180deg, #fff 0%, #FFF5F5 100%);
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+  margin-top: 40px;
+}
+.danger-zone__header {
+  background: linear-gradient(90deg, #B91C1C, #7F1D1D);
+  color: #fff;
+  padding: 16px 22px;
+}
+.danger-zone__header h2 {
+  margin: 0 0 3px;
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.1rem;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+.danger-zone__header p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(255,255,255,0.85);
+}
+.danger-row {
+  display: flex; align-items: center; gap: 20px;
+  padding: 20px 22px;
+  border-top: 1px solid #FEE2E2;
+}
+.danger-row:first-of-type { border-top: none; }
+.danger-row__body { flex: 1; min-width: 0; }
+.danger-row__body h3 {
+  font-size: 0.95rem;
+  color: #24252A;
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.danger-row__body p {
+  color: #4B5563;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.danger-btn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.danger-btn--ghost {
+  background: #fff;
+  color: #B91C1C;
+  border: 1px solid #FCA5A5;
+}
+.danger-btn--ghost:hover:not(:disabled) {
+  background: #FEE2E2;
+  border-color: #ef4444;
+}
+.danger-btn--solid {
+  background: #B91C1C;
+  color: #fff;
+  border: 1px solid #B91C1C;
+}
+.danger-btn--solid:hover:not(:disabled) {
+  background: #7F1D1D;
+  border-color: #7F1D1D;
+}
+@media (max-width: 640px) {
+  .danger-row { flex-direction: column; align-items: stretch; }
+  .danger-btn { width: 100%; }
+}
+
+/* Delete confirm modal — special input requirement */
+.ui-modal__confirm-phrase {
+  margin: 8px 0 4px;
+  padding: 10px 14px;
+  background: #FEF2F2;
+  border-left: 3px solid #B91C1C;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  color: #7F1D1D;
+  border-radius: 4px;
+  user-select: all;
+}
+.ui-modal__phrase-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #FCA5A5;
+  border-radius: 8px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  margin: 8px 0 12px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ui-modal__phrase-input:focus {
+  outline: none;
+  border-color: #B91C1C;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
 }
 

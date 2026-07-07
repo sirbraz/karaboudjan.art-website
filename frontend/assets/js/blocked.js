@@ -5,6 +5,7 @@
  */
 import { apiFetch, auth, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { confirmDialog, alertDialog } from "./ui-modal.js";
 
 const PAGE_SIZE = 20;
 const state = { page: 1, q: "", results: [], has_more: false };
@@ -85,11 +86,20 @@ function wireActions() {
   document.querySelectorAll('button[data-action="unblock"]').forEach((btn) => {
     btn.addEventListener("click", async () => {
       const username = btn.dataset.username;
-      if (!confirm(`Desbloquear @${username}?`)) return;
+      const ok = await confirmDialog({
+        title: `Desbloquear @${username}?`,
+        message: "Vocês voltam a se ver na plataforma. Se vocês se seguiam antes de bloquear, essa relação será restaurada automaticamente.",
+        confirmLabel: "Desbloquear",
+        cancelLabel: "Cancelar",
+      });
+      if (!ok) return;
       btn.disabled = true;
       const r = await apiFetch(`/users/${encodeURIComponent(username)}/block`, { method: "DELETE" });
       if (r.ok) load();
-      else { alert("Erro ao desbloquear."); btn.disabled = false; }
+      else {
+        await alertDialog({ title: "Não foi possível desbloquear", message: "Tente novamente em instantes." });
+        btn.disabled = false;
+      }
     });
   });
 }

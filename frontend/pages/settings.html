@@ -198,6 +198,29 @@
           Ver meus favoritos
         </a>
       </section>
+
+      <section class="settings-section danger-zone" data-testid="settings-danger-zone">
+        <div class="danger-zone__header">
+          <h2>Danger Zone</h2>
+          <p>Ações irreversíveis. Confira duas vezes antes de continuar.</p>
+        </div>
+
+        <div class="danger-row" data-testid="danger-deactivate-row">
+          <div class="danger-row__body">
+            <h3>Desativar conta temporariamente</h3>
+            <p>Seu perfil fica invisível para todos e você deixa de aparecer em buscas e feeds. Suas listas, comentários e coleções ficam preservados. Ao entrar de novo, sua conta é reativada automaticamente.</p>
+          </div>
+          <button type="button" class="danger-btn danger-btn--ghost" id="deactivate-btn" data-testid="deactivate-btn">Desativar</button>
+        </div>
+
+        <div class="danger-row" data-testid="danger-delete-row">
+          <div class="danger-row__body">
+            <h3>Deletar conta permanentemente</h3>
+            <p>Você tem <strong>7 dias corridos</strong> para reverter a decisão. Após isso, sua conta é apagada de vez. Todo o conteúdo que você interagiu (comentários, posts) continua, mas seu nome vira "[CONTA DELETADA]".</p>
+          </div>
+          <button type="button" class="danger-btn danger-btn--solid" id="delete-btn" data-testid="delete-btn">Deletar conta</button>
+        </div>
+      </section>
     </main>
 
     <main class="auth-shell" id="loading">

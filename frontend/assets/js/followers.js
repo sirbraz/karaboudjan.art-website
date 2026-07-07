@@ -4,6 +4,7 @@
  */
 import { API, apiFetch, auth, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { confirmDialog, alertDialog } from "./ui-modal.js";
 
 const PAGE_SIZE = 20;
 const state = { username: "", mode: "followers", page: 1, results: [], has_more: false, viewer_uid: "" };
@@ -134,13 +135,20 @@ async function wireRowActions() {
       // Never let a user block themselves
       if (me && me.username === username) blockBtn.hidden = true;
       blockBtn.addEventListener("click", async () => {
-        if (!confirm(`Bloquear @${username}? Vocês não interagirão mais.`)) return;
+        const ok = await confirmDialog({
+          title: `Bloquear @${username}?`,
+          message: "Ao bloquear, vocês não se verão mais na plataforma. As pessoas que vocês seguiam mutuamente permanecem — ao desbloquear, tudo volta ao normal.",
+          confirmLabel: "Bloquear",
+          cancelLabel: "Cancelar",
+          danger: true,
+        });
+        if (!ok) return;
         blockBtn.disabled = true;
         const r = await apiFetch(`/users/${encodeURIComponent(username)}/block`, { method: "POST" });
         if (r.ok) {
           row.remove();
         } else {
-          alert("Erro ao bloquear.");
+          await alertDialog({ title: "Erro ao bloquear", message: "Tente novamente em instantes." });
           blockBtn.disabled = false;
         }
       });
@@ -148,11 +156,20 @@ async function wireRowActions() {
     if (removeBtn) {
       removeBtn.addEventListener("click", async () => {
         const username = removeBtn.dataset.username;
-        if (!confirm(`Remover @${username} da sua lista de seguidores?`)) return;
+        const ok = await confirmDialog({
+          title: `Remover @${username}?`,
+          message: `@${username} deixará de te seguir. Você não precisa avisá-lo — a remoção é silenciosa.`,
+          confirmLabel: "Remover",
+          cancelLabel: "Cancelar",
+        });
+        if (!ok) return;
         removeBtn.disabled = true;
         const r = await apiFetch(`/users/${encodeURIComponent(state.username)}/followers/${encodeURIComponent(username)}`, { method: "DELETE" });
         if (r.ok) row.remove();
-        else { alert("Erro ao remover."); removeBtn.disabled = false; }
+        else {
+          await alertDialog({ title: "Não foi possível remover", message: "Tente novamente em instantes." });
+          removeBtn.disabled = false;
+        }
       });
     }
   });

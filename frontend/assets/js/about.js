@@ -50,3 +50,20 @@ function setText(id, val) {
 
 loadStats();
 setInterval(loadStats, 15000);
+
+
+// Personalize the "Faz parte disso" CTA — if the user is already logged in,
+// we replace the sign-up pitch with a short thank-you and hide the register
+// button. Kept intentionally short and specific.
+import { auth } from "./auth-lib.js";
+auth.onAuthStateChanged(async (u) => {
+  const title = document.getElementById("about-cta-title");
+  const desc  = document.getElementById("about-cta-desc");
+  const actions = document.getElementById("about-cta-actions");
+  if (!title || !desc || !actions) return;
+  if (!u) return;
+  title.textContent = "Você faz parte disso";
+  desc.textContent = "Obrigado por ler com paciência e curar com afeto — cada estante aqui só ganha alma porque tem gente como você.";
+  const regBtn = actions.querySelector('[data-testid="about-register-cta"]');
+  if (regBtn) regBtn.remove();
+});

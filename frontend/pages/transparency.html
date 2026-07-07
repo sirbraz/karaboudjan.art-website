@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relatório de Transparência — Karaboudjan.art</title>
+  <meta name="description" content="Números anonimizados de moderação, banimentos e denúncias resolvidas na Karaboudjan.art." />
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+  <link rel="stylesheet" href="../assets/css/transparency.css" />
+</head>
+<body>
+  <header>
+    <div class="logo"><a href="../index.html"><img src="../assets/img/karaboudjan.png" alt="Karaboudjan.art" /></a></div>
+    <nav>
+      <ul>
+        <li><a href="library.html">Estante</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="curators.html">Curadores</a></li>
+        <li><a href="about.html">Sobre</a></li>
+      </ul>
+    </nav>
+    <div class="search-bar"><input type="text" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="search-bar" /></div>
+    <div class="user-icon" id="user-menu"></div>
+  </header>
+
+  <main class="transparency-shell">
+    <section class="transparency-hero">
+      <h1 data-testid="transparency-title">Relatório de Transparência</h1>
+      <p class="transparency-lead">
+        Números anonimizados das ações da nossa moderação. Nenhum dado pessoal aparece aqui — apenas totais mensais.
+        Publicamos isso porque acreditamos que quem cuida da casa deve mostrar como está cuidando.
+      </p>
+      <div class="transparency-meta" id="transparency-meta" data-testid="transparency-meta"></div>
+    </section>
+
+    <section class="transparency-summary" id="transparency-summary" data-testid="transparency-summary">
+      <div class="tsum-card">
+        <div class="tsum-card__num" id="tsum-total-posts">—</div>
+        <div class="tsum-card__label">Conteúdos removidos (12m)</div>
+      </div>
+      <div class="tsum-card">
+        <div class="tsum-card__num" id="tsum-total-bans">—</div>
+        <div class="tsum-card__label">Banimentos aplicados (12m)</div>
+      </div>
+      <div class="tsum-card">
+        <div class="tsum-card__num" id="tsum-total-reports">—</div>
+        <div class="tsum-card__label">Denúncias respondidas (12m)</div>
+      </div>
+      <div class="tsum-card">
+        <div class="tsum-card__num" id="tsum-avg-hours">—</div>
+        <div class="tsum-card__label">Média de resolução (horas)</div>
+      </div>
+    </section>
+
+    <section class="transparency-table-wrap" data-testid="transparency-table-wrap">
+      <h2>Por mês</h2>
+      <div class="transparency-table" id="transparency-table" data-testid="transparency-table">
+        <div class="transparency-table__loading">Carregando…</div>
+      </div>
+    </section>
+
+    <section class="transparency-notes">
+      <h2>Como lemos esses números</h2>
+      <p>
+        <strong>Conteúdos removidos</strong> incluem publicações e comentários apagados por moderação (não por decisão do próprio autor).
+        <strong>Banimentos temporários</strong> se referem ao sistema de 3 strikes (suspensão de 90 dias).
+        <strong>Banimentos permanentes</strong> são aplicados após a 4ª infração.
+        <strong>Denúncias respondidas</strong> conta apenas os reports fechados com decisão registrada.
+      </p>
+      <p>
+        Se você tem dúvidas ou quer contestar uma decisão que envolveu você diretamente, escreva para
+        <a href="mailto:moderacao@karaboudjan.art">moderacao@karaboudjan.art</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
+  </footer>
+
+  <script type="module" src="../assets/js/transparency.js"></script>
+  <script type="module" src="../assets/js/header-toggle.js"></script>
+  <script type="module" src="../assets/js/stats-badge.js"></script>
+  <script type="module" src="../assets/js/search-lib.js"></script>
+  <script type="module" src="../assets/js/notifications.js"></script>
+</body>
+</html>

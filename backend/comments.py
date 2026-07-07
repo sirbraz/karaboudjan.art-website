@@ -21,7 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
@@ -155,13 +155,31 @@ async def create_comment(
 
 
 @comments_router.get("/posts/{post_id}/comments")
-async def list_comments(post_id: str, limit: int = Query(50, ge=1, le=200)):
-    """Public feed of comments for a post, oldest first (like a wall)."""
+async def list_comments(post_id: str, request: Request, limit: int = Query(50, ge=1, le=200)):
+    """Public feed of comments for a post, oldest first (like a wall).
+    Filters out authors who are in a block relationship with the viewer."""
     q = fs.collection(COMMENT_COL).where(
         filter=firestore.FieldFilter("post_id", "==", post_id)
     ).limit(limit * 2)
     items = [snap.to_dict() or {} for snap in q.stream()]
     items.sort(key=lambda x: x.get("created_at") or "")  # ascending
+
+    # Filter out comments authored by users in a block relationship with viewer.
+    hidden: set = set()
+    auth_hdr = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    if auth_hdr.lower().startswith("bearer "):
+        try:
+            from firebase_admin import auth as fb_auth
+            decoded = fb_auth.verify_id_token(auth_hdr.split(" ", 1)[1])
+            viewer_uid = decoded.get("uid")
+            if viewer_uid:
+                from blocks import list_blocked_uids, list_blocking_me_uids
+                hidden = list_blocked_uids(viewer_uid) | list_blocking_me_uids(viewer_uid)
+        except Exception:
+            hidden = set()
+
+    if hidden:
+        items = [i for i in items if i.get("author_uid") not in hidden]
     return {"results": items[:limit]}
 
 

@@ -17,6 +17,15 @@ export function esc(s) {
   ));
 }
 
+/** Strip all HTML tags from `html` and collapse whitespace. Safe to use on
+ *  raw post bodies (which contain `<div>` blocks) before slicing into a preview. */
+export function stripHtml(html) {
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html || "";
+  return (tmp.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+
 export function setFavState(btn, favorited) {
   btn.classList.toggle("is-favorited", favorited);
   const span = btn.querySelector("span");

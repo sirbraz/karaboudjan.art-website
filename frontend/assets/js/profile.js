@@ -36,6 +36,9 @@ async function fetchBook(bookId) {
   } catch { return null; }
 }
 
+const SHELF_PAGE_SIZE = 8;
+const shelfPage = {}; // { read: 1, reading: 1, ... }
+
 async function renderLists(lists) {
   const anyVisible = Object.values(lists).some((v) => Array.isArray(v));
   if (!anyVisible) { tabsEl.hidden = true; contentEl.innerHTML = ""; return; }
@@ -65,9 +68,25 @@ async function renderLists(lists) {
       contentEl.innerHTML = `<div class="profile-list-private">Nada por aqui ainda.</div>`;
       return;
     }
-    contentEl.innerHTML = `<div class="profile-books" data-testid="profile-books"></div>`;
+    if (!shelfPage[listKey]) shelfPage[listKey] = 1;
+    const totalPages = Math.max(1, Math.ceil(val.length / SHELF_PAGE_SIZE));
+    if (shelfPage[listKey] > totalPages) shelfPage[listKey] = totalPages;
+    const currentPage = shelfPage[listKey];
+    const start = (currentPage - 1) * SHELF_PAGE_SIZE;
+    const pageItems = val.slice(start, start + SHELF_PAGE_SIZE);
+
+    contentEl.innerHTML = `
+      <div class="profile-books" data-testid="profile-books"></div>
+      ${val.length > SHELF_PAGE_SIZE ? `
+        <nav class="profile-books__pager" data-testid="shelf-pager-${listKey}" aria-label="Paginação da estante">
+          <button class="pager-btn" data-role="prev" ${currentPage === 1 ? "disabled" : ""} data-testid="shelf-prev-${listKey}">← Anterior</button>
+          <span class="pager-info" data-testid="shelf-info-${listKey}">Página ${currentPage} de ${totalPages}</span>
+          <button class="pager-btn" data-role="next" ${currentPage === totalPages ? "disabled" : ""} data-testid="shelf-next-${listKey}">Próxima →</button>
+        </nav>
+      ` : ""}
+    `;
     const grid = contentEl.querySelector(".profile-books");
-    for (const b of val) {
+    for (const b of pageItems) {
       const book = await fetchBook(b.book_id);
       if (!book) continue;
       const bookHref = window.location.pathname.startsWith("/pages/")
@@ -86,6 +105,15 @@ async function renderLists(lists) {
       `;
       grid.appendChild(item);
     }
+    // Wire pager buttons
+    contentEl.querySelectorAll(".profile-books__pager .pager-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.role === "prev") shelfPage[listKey] = Math.max(1, currentPage - 1);
+        else                             shelfPage[listKey] = Math.min(totalPages, currentPage + 1);
+        showList(listKey);
+        contentEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   }
 
   tabsEl.querySelectorAll(".profile-lists-tab").forEach((b) => {
@@ -179,32 +207,49 @@ async function renderFollowActions(p, viewerUid) {
     }
   });
 
-  // Block button
+  // Block button — toggle Bloquear ⇄ Desbloquear in place, no redirect.
   if (blockBtn) {
     blockBtn.hidden = false;
+    let blocked = false;
+    try {
+      const r = await apiFetch(`/users/${encodeURIComponent(p.username)}/block/status`);
+      if (r.ok) blocked = !!(await r.json()).blocked;
+    } catch { /* ignore */ }
+    setBlockState(blockBtn, blocked);
+
     blockBtn.addEventListener("click", async () => {
+      const isBlocking = !blockBtn.classList.contains("is-blocked");
       const { confirmDialog } = await import("./ui-modal.js");
       const ok = await confirmDialog({
-        title: `Bloquear @${p.username}?`,
-        message: "Ao bloquear, vocês não interagirão mais. Seguimentos existentes serão removidos e essa pessoa não verá seu perfil.",
-        confirmLabel: "Bloquear",
+        title: isBlocking ? `Bloquear @${p.username}?` : `Desbloquear @${p.username}?`,
+        message: isBlocking
+          ? "Ao bloquear, vocês não se verão mais na plataforma. Comentários e perfil ficam invisíveis para @" + p.username + " e vice-versa. As pessoas que vocês se seguiam permanecem preservadas — ao desbloquear, tudo volta ao normal."
+          : "Ao desbloquear, seus perfis e interações voltam a ficar visíveis um pro outro. Se vocês já se seguiam antes, essa relação será mantida.",
+        confirmLabel: isBlocking ? "Bloquear" : "Desbloquear",
         cancelLabel: "Cancelar",
-        danger: true,
+        danger: isBlocking,
       });
       if (!ok) return;
       blockBtn.disabled = true;
       try {
-        const r = await apiFetch(`/users/${encodeURIComponent(p.username)}/block`, { method: "POST" });
+        const r = await apiFetch(`/users/${encodeURIComponent(p.username)}/block`, {
+          method: isBlocking ? "POST" : "DELETE",
+        });
         if (r.ok) {
-          const { alertDialog } = await import("./ui-modal.js");
-          await alertDialog({ title: "Usuário bloqueado", message: `@${p.username} foi bloqueado.` });
-          window.location.href = "/";
-        } else {
-          blockBtn.disabled = false;
+          setBlockState(blockBtn, isBlocking);
+          // Refresh the current page so counters, feed, and follow state
+          // reflect the new block state without losing context.
+          setTimeout(() => window.location.reload(), 300);
         }
-      } catch { blockBtn.disabled = false; }
+      } finally { blockBtn.disabled = false; }
     });
   }
+}
+
+function setBlockState(btn, isBlocked) {
+  btn.classList.toggle("is-blocked", isBlocked);
+  btn.textContent = isBlocked ? "Desbloquear" : "Bloquear";
+  btn.setAttribute("aria-pressed", isBlocked ? "true" : "false");
 }
 
 function setFollowState(btn, following) {

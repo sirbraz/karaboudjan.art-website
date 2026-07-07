@@ -3,6 +3,7 @@
  */
 import { auth, apiFetch, API } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { confirmDialog } from "./ui-modal.js";
 
 const form   = document.getElementById("wall-form");
 const cta    = document.getElementById("wall-cta");
@@ -69,7 +70,14 @@ async function loadFeed() {
     // Wire delete buttons
     feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (!confirm("Apagar este recado?")) return;
+        const ok = await confirmDialog({
+          title: "Apagar recado",
+          message: "Este recado será removido permanentemente da sua parede.",
+          confirmLabel: "Apagar",
+          cancelLabel: "Cancelar",
+          danger: true,
+        });
+        if (!ok) return;
         const r = await apiFetch(`/wall/messages/${btn.dataset.id}`, { method: "DELETE" });
         if (r.ok) await loadFeed();
         else errEl.textContent = "Não foi possível apagar.";

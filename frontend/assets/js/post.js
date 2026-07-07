@@ -400,7 +400,15 @@ function wireCommentActions(postId) {
   const feed = document.getElementById("comments-feed");
   feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!confirm("Apagar este comentário?")) return;
+      const { confirmDialog } = await import("./ui-modal.js");
+      const ok = await confirmDialog({
+        title: "Apagar comentário",
+        message: "Este comentário será removido permanentemente.",
+        confirmLabel: "Apagar",
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
       const r = await apiFetch(`/comments/${btn.dataset.cid}`, { method: "DELETE" });
       if (r.ok) {
         await loadComments(postId);

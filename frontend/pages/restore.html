@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Restaurar conta — Karaboudjan.art</title>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+</head>
+<body>
+  <header>
+    <div class="logo"><a href="../index.html"><img src="../assets/img/karaboudjan.png" alt="Karaboudjan.art" /></a></div>
+  </header>
+  <main class="auth-shell">
+    <section class="auth-card" data-testid="restore-card">
+      <h1 id="restore-title">Restaurar conta</h1>
+      <p id="restore-msg" class="auth-card__lead">Verificando seu link…</p>
+      <div id="restore-actions" hidden>
+        <a class="btn1 btn1--primary" href="/pages/login.html" data-testid="restore-login-cta">Ir para o login</a>
+      </div>
+    </section>
+  </main>
+  <footer><p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
+
+  <script type="module">
+    import { API } from "../assets/js/auth-lib.js";
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("t") || "";
+    const msg = document.getElementById("restore-msg");
+    const title = document.getElementById("restore-title");
+    const actions = document.getElementById("restore-actions");
+    (async () => {
+      if (!token) {
+        title.textContent = "Link inválido";
+        msg.textContent = "Não conseguimos identificar seu pedido. Verifique o link enviado por email.";
+        return;
+      }
+      try {
+        const r = await fetch(`${API}/account/restore/${encodeURIComponent(token)}`, { method: "POST" });
+        if (!r.ok) throw new Error(String(r.status));
+        const { username } = await r.json();
+        title.textContent = "Bem-vindo(a) de volta!";
+        msg.innerHTML = `Sua conta ${username ? `<strong>@${username}</strong> ` : ""}foi restaurada. Você já pode fazer login novamente.`;
+        actions.hidden = false;
+      } catch {
+        title.textContent = "Link expirado";
+        msg.textContent = "Este link não é mais válido. Se você já tinha ultrapassado o prazo de 7 dias, sua conta foi apagada em definitivo. Sentimos muito.";
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 23 review verified end-to-end. Backend: 9/9 pytest cases pass in NEW /app/backend/tests/test_iter23_review.py — (1) GET /api/transparency/monthly?months=12 returns exactly 12 buckets each with all 7 required fields + avg_report_resolution_hours; (2) POST /api/me/deactivate returns {ok:true,deactivated:true} and /reactivate flips back; (3) POST /api/me/delete returns {ok:true,pending_deletion:true,restore_url:'...restore.html?t=<token>',grace_days:7} and POST /api/account/restore/<token> returns {ok:true,restored:true,username:'qa_bob'} — bob's profile is public again; (4) Alice blocks Bob → GET /api/users/qa_alice as Bob returns 404 (detail=not_found), anonymous GET returns 200, GET /api/users/search?q=alic as Bob excludes qa_alice; unblock reverts; (5) Alice blocks Bob → GET /api/follow/qa_bob/status as alice still returns following=true (follow relations preserved — NEW behavior verified); (6) Comments filter: bob blocks alice → GET /api/posts/<pid>/comments as bob excludes alice-authored comments; (7) POST /api/posts/covers/upload with real JPEG as bob returns {ok:true, cover_image:'/api/posts/covers/<uid>-<hash>.jpg'} and GET on that URL serves image/jpeg. Frontend UI (verified via Playwright as alice): (a) /pages/transparency.html renders title 'Relatório de Transparência', 4 summary cards + month table with 12 rows (jul 2026 → ago 2025) and no console errors; (b) /pages/settings.html shows [data-testid=settings-danger-zone] with [data-testid=danger-deactivate-row]+[data-testid=deactivate-btn] and [data-testid=danger-delete-row]+[data-testid=delete-btn]; clicking delete-btn opens [data-testid=ui-modal] titled 'Antes de deletar…' offering 'Desativar em vez disso' + 'Continuar para deletar'. Continuing opens [data-testid=delete-account-modal] with input; [data-testid=delete-confirm] is initially disabled and becomes enabled ONLY after typing 'DELETAR MINHA CONTA' exactly (verified toggle); (c) [data-testid=settings-push-toggle] is NOT disabled attribute-wise (stays clickable regardless of permission state); (d) [data-testid=home-alerts] container present on / (alice is verified so no #home-alert-verify banner shown — expected); (e) /pages/profile.html?u=qa_bob as alice shows [data-testid=profile-block-btn] with text 'Bloquear'; (f) /pages/about.html when logged in shows 'Você faz parte disso' title, no 'Crie conta grátis' text, no 'Criar conta' button; (g) /pages/favorites.html cards contain no raw HTML markers ('<div','<p>') in text content; (h) Home 'Da sua rede' cards contain no '<div/<p>' HTML leaks, and share SVGs are present (9 svgs). NOTE: 3 '↗' arrow chars still appear on homepage — likely in a different section (share arrow used elsewhere), not the network-feed share icon which is now SVG (see network-feed.js SHARE_SVG). Cover-uploader CSS confirmed via source: .cover-uploader__btn { background: #0088A9; color: #fff !important }.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "homepage", "issues": ["3 occurrences of '↗' character still detected in innerText — likely legacy share indicator outside the 'Da sua rede' cards (e.g., trending or hall-of-fame). Not a regression per iter23 spec (which targets only network-feed), but consider auditing to keep icon system consistent (SHARE_SVG paperplane everywhere)."]}
+    ]
+  },
+  "verification_details": {
+    "backend_pytest": "9/9 passed in /app/backend/tests/test_iter23_review.py; xml at /app/test_reports/pytest/iter23.xml",
+    "transparency_page": "12 monthly rows, 4 summary cards, no console errors on /pages/transparency.html (anon)",
+    "danger_zone_ui": "settings-danger-zone + deactivate-row/deactivate-btn + delete-row/delete-btn all present; 3-step modal flow works (offer -> phrase -> confirm-enable-on-exact-phrase)",
+    "push_toggle": "[data-testid=settings-push-toggle] has no disabled attr (stays clickable per iter23 requirement)",
+    "profile_block_btn": "[data-testid=profile-block-btn] present with text 'Bloquear' when alice views /pages/profile.html?u=qa_bob",
+    "about_logged_in": "'Você faz parte disso' present; 'Crie conta grátis' absent; 'Criar conta' button absent",
+    "favorites_no_html_leaks": "0 HTML markers detected in fav card text",
+    "network_feed_no_html_leaks": "0 HTML markers detected in home network feed text",
+    "office_cropper": "window.Cropper defined on /pages/office.html; cover-uploader__btn CSS = #0088A9 bg + #fff color (source-verified)",
+    "home_alerts_container": "[data-testid=home-alerts] container present on / (alice verified -> no banner rendered, expected)"
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter23_review.py",
+    "/app/test_reports/pytest/iter23.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: audit remaining '↗' character usages on homepage; replace with SHARE_SVG paperplane for consistency across all feed variants (trending, hall-of-fame). Not blocking per iter23 spec.",
+    "NOTE (not a bug): qa_alice's Firestore doc has admin=true but curator is unset (null). Because office.html and /api/posts/publications require curator, tests that assumed alice is a curator (per credentials note in review) would fail. Iter23 tests worked around this by creating publications as bob. If alice-as-curator is desired, run the seed helper with an additional 'curator: True' merge on her user doc."
+  ],
+  "critical_code_review_comments": [
+    "account_lifecycle.py._restore uses fs.collection.where(FieldFilter('restore_token','==',token)).limit(1) which requires no index (single-field equality on a stored string) — good. Token is 32 base64url chars from secrets.token_urlsafe(24), 192 bits of entropy — sufficient for a 7-day one-time restore link.",
+    "account_lifecycle.py.hard_delete_expired_accounts uses .where('pending_deletion_at','!=',None) which is a Firestore inequality query — will require a single-field index on pending_deletion_at (should be auto-created). Limited to 200 per run, so a cron loop is required to fully drain — currently there's no scheduler wiring; make sure to hook it up before enabling delete flow in production.",
+    "transparency.py streams up to 5000 mod_actions per call with no cursor pagination. Once volume grows, add month-range filter (created_at >= <first bucket month start>) and index on created_at to bound the scan.",
+    "blocks.py: follow relations preserved during block is a deliberate spec change from iter22. Ensure the profile UI still hides 'Segue você' badges when either_direction_blocked is true, otherwise Bob might see the ghost badge even though alice's profile 404s for him.",
+    "restore_url is currently returned in the API response body until Resend is wired. Ensure the frontend only surfaces this to the user themselves (never logged, never in shared analytics). At current /pages/restore.html?t=<token> in URL it's exposed to referrer/browser-history — acceptable for the grace-period UX but worth documenting."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter23_review.py (NEW)",
+    "/app/test_reports/pytest/iter23.xml (NEW)"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% of iter23-spec UI items verified"},
+  "test_credentials": "qa.alice@example.com / Test1234! (admin, uid 8itb7O3u30cu4QRL1XDakgtjc3e2, username=qa_alice) — NOT curator in Firestore; qa.bob@example.com / Test1234! (curator, uid 2rluwB9YdOf8495sk9eMxFlvZqc2, username=qa_bob)",
+  "seed_data_creation": "During test_comments_exclude_blocked_authors: a bob-owned publication was created and DELETED at teardown. Bob blocked alice + unblocked at teardown. In test_soft_delete_and_restore: bob was soft-deleted and immediately restored (restore_token cleared). In test_post_cover_upload_and_serve: 1 uploaded JPEG at /api/posts/covers/<uid>-<hash>.jpg remains on disk (no delete endpoint provided) — small artifact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter23 backend+frontend green. New pytest file: /app/backend/tests/test_iter23_review.py (9 tests). Follow-relations-preserved-during-block is the new expected behavior — do NOT expect follows to be severed on block anymore (breaks iter22 assumption if any old test relies on it — none currently does). qa_alice is admin only (not curator) in Firestore — use qa_bob for post publication creation. restore_url is returned in /api/me/delete response body (email not yet wired to Resend).",
+  "rca of the issue": "N/A — no regressions."
+}
