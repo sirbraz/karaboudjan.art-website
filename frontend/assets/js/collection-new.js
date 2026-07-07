@@ -23,6 +23,7 @@ form.addEventListener("submit", async (e) => {
   const name = document.getElementById("collection-new-name").value.trim();
   const desc = document.getElementById("collection-new-desc").value.trim();
   const area = form.querySelector("input[name='area']:checked").value;
+  const isPrivate = document.getElementById("collection-new-private").checked;
   if (name.length < 2) { err.textContent = "Nome muito curto."; return; }
 
   const btn = form.querySelector("button[type='submit']");
@@ -30,7 +31,7 @@ form.addEventListener("submit", async (e) => {
   try {
     const r = await apiFetch("/collections", {
       method: "POST",
-      body: JSON.stringify({ name, description: desc || null, dominant_area: area }),
+      body: JSON.stringify({ name, description: desc || null, dominant_area: area, is_private: isPrivate }),
     });
     if (!r.ok) {
       err.textContent = `Erro: ${(await r.text()) || r.status}`;

@@ -1517,6 +1517,50 @@ img.notif-avatar { object-fit: cover; }
     border-radius: 4px;
 }
 .wall-item__reply-btn:hover { background: #f9fafb; color: #0088A9; }
+
+/* Emoji reactions on comments — 5 curated emojis, toggle-style with counts */
+.wall-item__reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0 2px;
+}
+.wall-item__reaction {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #6b7280;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    line-height: 1;
+}
+.wall-item__reaction:hover:not(:disabled) {
+    background: #F3F4F6;
+    border-color: #E5E7EB;
+    transform: translateY(-1px);
+}
+.wall-item__reaction.has-count {
+    background: #F9FAFB;
+    border-color: #E5E7EB;
+}
+.wall-item__reaction.is-active {
+    background: rgba(0,136,169,0.10);
+    border-color: rgba(0,136,169,0.35);
+    color: #0088A9;
+    font-weight: 600;
+}
+.wall-item__reaction.is-active:hover:not(:disabled) {
+    background: rgba(0,136,169,0.16);
+}
+.wall-item__reaction:disabled { opacity: 0.6; cursor: wait; }
+.wall-item__reaction-emoji { font-size: 0.94rem; line-height: 1; }
+.wall-item__reaction-count { font-size: 0.72rem; font-weight: 600; }
 .wall-item__reply-form {
     margin-top: 8px;
     display: flex;
@@ -1817,6 +1861,49 @@ img.exp-col-card__avatar { object-fit: cover; }
 }
 .col-pin-btn.is-pinned:hover:not(:disabled) { filter: brightness(1.03); }
 .col-pin-btn__icon { font-size: 0.94rem; line-height: 1; }
+
+/* Private toggle — owner-only lock button */
+.col-private-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #fff;
+    color: #24252A;
+    border: 1px solid #E5E7EB;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.86rem;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.col-private-btn:hover:not(:disabled) { background: #F3F4F6; border-color: #9CA3AF; transform: translateY(-1px); }
+.col-private-btn:disabled { opacity: 0.6; cursor: wait; }
+.col-private-btn.is-private {
+    background: #24252A;
+    color: #F3F4F6;
+    border-color: #24252A;
+}
+.col-private-btn.is-private:hover:not(:disabled) { filter: brightness(1.08); }
+.col-private-btn__icon { font-size: 0.94rem; line-height: 1; }
+
+.col-private-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    margin-left: 12px;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #E5E7EB;
+    background: #24252A;
+    border-radius: 999px;
+    vertical-align: middle;
+}
 
 /* Social-proof avatars below the follow button */
 .col-followers {

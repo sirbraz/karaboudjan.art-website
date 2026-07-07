@@ -219,12 +219,14 @@ class CollectionIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
     dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
+    is_private: bool = Field(default=False)
 
 
 class CollectionPatch(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     description: Optional[str] = Field(default=None, max_length=280)
     dominant_area: Optional[str] = Field(default=None, pattern="^(books|films|series)$")
+    is_private: Optional[bool] = None
 
 
 class ItemIn(BaseModel):
@@ -255,6 +257,7 @@ def _serialize(doc: dict, items: Optional[List[dict]] = None) -> dict:
         "follower_count": int(doc.get("follower_count") or 0),
         "dominant_area": doc.get("dominant_area"),
         "pinned_as_featured": bool(doc.get("pinned_as_featured") or False),
+        "is_private": bool(doc.get("is_private") or False),
     }
 
 
@@ -354,6 +357,7 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
         "name": body.name.strip(),
         "description": (body.description or "").strip(),
         "dominant_area": body.dominant_area or None,
+        "is_private": bool(body.is_private),
         "created_at": _now(),
         "order": order,
         "items": [],
@@ -404,6 +408,9 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
             continue
         if (d.get("created_at") or "") < cutoff:
             continue  # TTL: destaques só do último mês
+        # Skip private collections in the public popular listing
+        if d.get("is_private"):
+            continue
         fav = _refresh_score_if_stale(d, snap.id)
         followers = int(d.get("follower_count") or 0)
         score = followers * 10 + fav
@@ -513,6 +520,9 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
             continue
         if not d.get("uses_subcol") and not (d.get("items") or []):
             continue
+        # Skip private collections in public listings
+        if d.get("is_private"):
+            continue
         uid = d.get("uid") or ""
         if not uid or not _is_curator(uid):
             continue
@@ -567,9 +577,22 @@ async def edit_collection(col_id: str, body: CollectionPatch, user: dict = Depen
         updates["description"] = body.description.strip()
     if body.dominant_area is not None:
         updates["dominant_area"] = body.dominant_area
+    if body.is_private is not None:
+        updates["is_private"] = bool(body.is_private)
+        # If switching to private, un-pin so it doesn't leak through the
+        # featured-curators view (which we also filter, but belt-and-braces).
+        if body.is_private and doc.get("pinned_as_featured"):
+            updates["pinned_as_featured"] = False
     if updates:
         ref.set(updates, merge=True)
         doc.update(updates)
+        # Invalidate curators cache if the private flag changed (may affect
+        # top_collection choice for this curator).
+        if "is_private" in updates:
+            try:
+                fs.collection("system").document("curators_cache").delete()
+            except Exception:
+                pass
     return _serialize(doc, _load_items(doc, col_id))
 
 
@@ -851,8 +874,13 @@ async def reorder_items(col_id: str, body: ReorderIn, user: dict = Depends(requi
 
 
 @collections_router.get("/collections/{col_id}")
-async def get_collection(col_id: str, limit: int = Query(60, ge=1, le=200)):
-    """Public — anyone can view a collection page by ID (share-friendly)."""
+async def get_collection(
+    col_id: str,
+    limit: int = Query(60, ge=1, le=200),
+    request: Request = None,
+):
+    """Public — anyone can view a collection page by ID (share-friendly),
+    EXCEPT private collections which are only visible to their owner."""
     from posts import _serialize_post  # avoid cycles
 
     ref = fs.collection(COL_COL).document(col_id)
@@ -860,6 +888,25 @@ async def get_collection(col_id: str, limit: int = Query(60, ge=1, le=200)):
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
+
+    # Private guard: only the owner can view. Anonymous/other users get 404
+    # (mirrors the block-user pattern — private page must be unlinkable, not
+    # just unauthorised, so the URL cannot be verified from the outside).
+    if doc.get("is_private"):
+        caller_uid = None
+        if request is not None:
+            auth_header = request.headers.get("authorization", "")
+            if auth_header.lower().startswith("bearer "):
+                token = auth_header[7:].strip()
+                try:
+                    from firebase_admin import auth as fb_auth
+                    decoded = fb_auth.verify_id_token(token, check_revoked=False)
+                    caller_uid = decoded.get("uid")
+                except Exception:
+                    caller_uid = None
+        if caller_uid != doc.get("uid"):
+            raise HTTPException(status_code=404, detail="not_found")
+
     items = _load_items(doc, col_id)[:limit]
 
     out_posts = []

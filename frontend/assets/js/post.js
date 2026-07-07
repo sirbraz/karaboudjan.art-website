@@ -361,6 +361,15 @@ async function loadComments(postId) {
       feed.innerHTML = `<div class="comments__empty" data-testid="comments-empty">Seja o primeiro a comentar.</div>`;
       return;
     }
+    // Batch-hydrate the caller's own reactions for every comment on this post
+    let myReactions = {};
+    if (auth.currentUser) {
+      try {
+        const rr = await apiFetch(`/posts/${encodeURIComponent(postId)}/comments/reactions/me`);
+        if (rr.ok) myReactions = (await rr.json()).results || {};
+      } catch { void 0; }
+    }
+
     // Group by parent
     const byParent = new Map();
     for (const c of results) {
@@ -370,14 +379,27 @@ async function loadComments(postId) {
     }
     const roots = byParent.get("root") || [];
 
-    feed.innerHTML = roots.map((c) => renderComment(c, byParent, 0)).join("");
+    feed.innerHTML = roots.map((c) => renderComment(c, byParent, 0, myReactions)).join("");
     wireCommentActions(postId);
+    wireReactionActions();
   } catch {
     feed.innerHTML = `<div class="comments__empty">Não foi possível carregar os comentários.</div>`;
   }
 }
 
-function renderComment(c, byParent, depth) {
+const REACTION_EMOJIS = ["❤️", "👏", "😮", "🤔", "🎯"];
+
+function renderReactionBar(commentId, reactions, mine) {
+  const active = new Set(mine || []);
+  const buttons = REACTION_EMOJIS.map((emoji) => {
+    const count = Number((reactions || {})[emoji] || 0);
+    const isActive = active.has(emoji);
+    return `<button type="button" class="wall-item__reaction ${isActive ? "is-active" : ""}${count > 0 ? " has-count" : ""}" data-cid="${commentId}" data-emoji="${emoji}" data-testid="comment-reaction-${commentId}-${emoji}" aria-pressed="${isActive ? "true" : "false"}"><span class="wall-item__reaction-emoji" aria-hidden="true">${emoji}</span>${count > 0 ? `<span class="wall-item__reaction-count">${count}</span>` : ""}</button>`;
+  }).join("");
+  return `<div class="wall-item__reactions" data-testid="comment-reactions-${commentId}">${buttons}</div>`;
+}
+
+function renderComment(c, byParent, depth, myReactions = {}) {
   const canDelete = myUid && (
     c.author_uid === myUid ||
     isAdmin ||
@@ -387,7 +409,7 @@ function renderComment(c, byParent, depth) {
     ? `<img class="wall-avatar" src="${c.author_image.startsWith('/api/') ? c.author_image : proxied(c.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
     : `<span class="wall-avatar wall-avatar--initial">${(c.author_name || c.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
   const profileHref = `profile.html?u=${encodeURIComponent(c.author_username || "")}`;
-  const replies = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1)).join("");
+  const replies = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1, myReactions)).join("");
   const replyBtn = myUid && depth < 2
     ? `<button class="wall-item__reply-btn" data-reply="${c.id}" data-testid="comment-reply-${c.id}">Responder</button>`
     : "";
@@ -403,11 +425,78 @@ function renderComment(c, byParent, depth) {
           ${canDelete ? `<button class="wall-item__delete" data-cid="${c.id}" data-testid="comment-delete-${c.id}" aria-label="Apagar">×</button>` : ""}
         </header>
         <p class="wall-item__text">${esc2(c.body).replace(/\n/g, "<br/>")}</p>
+        ${renderReactionBar(c.id, c.reactions || {}, myReactions[c.id])}
         <div class="wall-item__reply-line">${replyBtn}</div>
         <div class="wall-item__reply-slot" data-slot="${c.id}"></div>
       </div>
     </article>
     ${replies}`;
+}
+
+function wireReactionActions() {
+  const feed = document.getElementById("comments-feed");
+  feed.querySelectorAll(".wall-item__reaction").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      if (!auth.currentUser) {
+        // Non-authed users: nudge to log in
+        window.location.href = "login.html";
+        return;
+      }
+      const cid = btn.dataset.cid;
+      const emoji = btn.dataset.emoji;
+      const wasActive = btn.classList.contains("is-active");
+      btn.disabled = true;
+      // Optimistic UI
+      btn.classList.toggle("is-active", !wasActive);
+      btn.setAttribute("aria-pressed", !wasActive ? "true" : "false");
+      const countEl = btn.querySelector(".wall-item__reaction-count");
+      const curCount = countEl ? parseInt(countEl.textContent, 10) : 0;
+      const nextCount = Math.max(0, curCount + (wasActive ? -1 : 1));
+      if (nextCount > 0) {
+        if (countEl) countEl.textContent = nextCount;
+        else btn.insertAdjacentHTML("beforeend", `<span class="wall-item__reaction-count">${nextCount}</span>`);
+        btn.classList.add("has-count");
+      } else {
+        if (countEl) countEl.remove();
+        btn.classList.remove("has-count");
+      }
+      try {
+        const r = wasActive
+          ? await apiFetch(`/comments/${encodeURIComponent(cid)}/reactions?emoji=${encodeURIComponent(emoji)}`, { method: "DELETE" })
+          : await apiFetch(`/comments/${encodeURIComponent(cid)}/reactions`, { method: "POST", body: JSON.stringify({ emoji }) });
+        if (!r.ok) throw new Error("fail");
+        // Sync exact counts from server response (defends against races)
+        const { reactions, my_reactions } = await r.json();
+        const bar = btn.closest(".wall-item__reactions");
+        if (bar) {
+          const mineSet = new Set(my_reactions || []);
+          bar.querySelectorAll(".wall-item__reaction").forEach((b) => {
+            const e2 = b.dataset.emoji;
+            const cnt = Number((reactions || {})[e2] || 0);
+            const isMine = mineSet.has(e2);
+            b.classList.toggle("is-active", isMine);
+            b.setAttribute("aria-pressed", isMine ? "true" : "false");
+            const cEl = b.querySelector(".wall-item__reaction-count");
+            if (cnt > 0) {
+              if (cEl) cEl.textContent = cnt;
+              else b.insertAdjacentHTML("beforeend", `<span class="wall-item__reaction-count">${cnt}</span>`);
+              b.classList.add("has-count");
+            } else {
+              if (cEl) cEl.remove();
+              b.classList.remove("has-count");
+            }
+          });
+        }
+      } catch {
+        // Rollback optimistic change
+        btn.classList.toggle("is-active", wasActive);
+        btn.setAttribute("aria-pressed", wasActive ? "true" : "false");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 function wireCommentActions(postId) {

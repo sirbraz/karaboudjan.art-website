@@ -76,6 +76,9 @@ def _build_featured() -> list[dict]:
             .stream()
         ):
             cd = c_snap.to_dict() or {}
+            # Private collections don't count for public curator listings
+            if cd.get("is_private"):
+                continue
             s = int(cd.get("favorite_score") or 0)
             if cached_total is None:
                 cols_score += s

@@ -56,7 +56,16 @@ async function render() {
     document.getElementById("col-view").hidden = false;
 
     document.title = `${collection.name} — Karaboudjan.art`;
-    document.getElementById("col-name").textContent = collection.name || "";
+    const nameEl = document.getElementById("col-name");
+    nameEl.textContent = collection.name || "";
+    if (collection.is_private) {
+      const badge = document.createElement("span");
+      badge.className = "col-private-badge";
+      badge.setAttribute("data-testid", "collection-private-badge");
+      badge.title = "Coleção privada — só você vê";
+      badge.innerHTML = `<span aria-hidden="true">🔒</span> Privada`;
+      nameEl.appendChild(badge);
+    }
     document.getElementById("col-desc").textContent = collection.description || "";
     document.getElementById("col-count").textContent = collection.item_count || posts.length || 0;
 
@@ -127,7 +136,67 @@ async function render() {
     wireFollowButton(id);
     loadFollowersStrip(id);
     wirePinButton(id, collection, owner);
+    wirePrivateButton(id, collection, owner);
   } catch { showNotFound(); }
+}
+
+async function wirePrivateButton(colId, collection, owner) {
+  const btn = document.getElementById("col-private-btn");
+  if (!btn) return;
+  await new Promise((resolve) => { const un = onAuthReady((u) => { un(); resolve(u); }); });
+  const me = auth.currentUser;
+  if (!me || !owner || me.uid !== owner.uid) { btn.hidden = true; return; }
+  btn.hidden = false;
+  const setState = (isPrivate) => {
+    btn.setAttribute("aria-pressed", isPrivate ? "true" : "false");
+    btn.classList.toggle("is-private", isPrivate);
+    const label = btn.querySelector("[data-private-label]");
+    if (label) label.textContent = isPrivate ? "Privada — só você vê" : "Tornar privada";
+    const icon = btn.querySelector(".col-private-btn__icon");
+    if (icon) icon.textContent = isPrivate ? "🔒" : "🔓";
+  };
+  setState(!!collection.is_private);
+  btn.addEventListener("click", async () => {
+    const wasPrivate = btn.classList.contains("is-private");
+    btn.disabled = true;
+    setState(!wasPrivate);
+    try {
+      const r = await apiFetch(`/collections/${encodeURIComponent(colId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_private: !wasPrivate }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      // Toggle the badge next to the title
+      let badge = document.querySelector('[data-testid="collection-private-badge"]');
+      if (!wasPrivate) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "col-private-badge";
+          badge.setAttribute("data-testid", "collection-private-badge");
+          badge.title = "Coleção privada — só você vê";
+          badge.innerHTML = `<span aria-hidden="true">🔒</span> Privada`;
+          document.getElementById("col-name").appendChild(badge);
+        }
+      } else if (badge) {
+        badge.remove();
+      }
+      // If it just went private, un-pin visually as well (server also un-pins)
+      if (!wasPrivate) {
+        const pinBtn = document.getElementById("col-pin-btn");
+        if (pinBtn && pinBtn.classList.contains("is-pinned")) {
+          pinBtn.classList.remove("is-pinned");
+          pinBtn.setAttribute("aria-pressed", "false");
+          const label = pinBtn.querySelector("[data-pin-label]");
+          if (label) label.textContent = "Fixar como destaque";
+        }
+      }
+    } catch (e) {
+      setState(wasPrivate);
+      console.warn("private toggle failed", e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
 
 async function wirePinButton(colId, collection, owner) {

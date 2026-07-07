@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
-from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user
+from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user, _is_verified
 
 logger = logging.getLogger(__name__)
 COMMENT_COL = "post_comments"
@@ -192,7 +192,7 @@ async def delete_comment(comment_id: str, user: dict = Depends(require_firebase_
     doc = snap.to_dict() or {}
     uid = user["uid"]
     caller = fs.collection(USERS_COL).document(uid).get()
-    is_admin = bool(caller.exists and (caller.to_dict() or {}).get("admin") == "true")
+    is_admin = bool(caller.exists and _is_verified((caller.to_dict() or {}).get("admin")))
     # Owner of comment, admin, or post owner can delete
     post_snap = fs.collection(POSTS_COL).document(doc.get("post_id", "")).get()
     is_post_owner = bool(
@@ -212,3 +212,139 @@ async def delete_comment(comment_id: str, user: dict = Depends(require_firebase_
 
 
 __all__ = ["comments_router"]
+
+# ---------------------------------------------------------------------------
+# Emoji reactions on comments
+# Firestore layout:
+#     comment_reactions/{comment_id}_{emoji_slug}_{uid} = {
+#         comment_id, emoji, uid, created_at
+#     }
+# And a materialised summary on the comment doc:
+#     post_comments/{cid}.reactions = { "❤": 3, "👏": 1, ... }
+# Only these 5 emojis are allowed. Toggle model: POST is idempotent-add,
+# DELETE removes. `/reactions/me` returns the caller's set for a batch of
+# comment ids (used to hydrate the UI when the comments feed loads).
+# ---------------------------------------------------------------------------
+ALLOWED_REACTIONS = ["❤️", "👏", "😮", "🤔", "🎯"]
+REACTIONS_COL = "comment_reactions"
+
+
+def _reaction_doc_id(comment_id: str, emoji: str, uid: str) -> str:
+    # Emojis can be multi-codepoint — hash-safe: use codepoint hex.
+    slug = "-".join(f"{ord(c):x}" for c in emoji)
+    return f"{comment_id}_{slug}_{uid}"
+
+
+class ReactionIn(BaseModel):
+    emoji: str = Field(min_length=1, max_length=8)
+
+
+@comments_router.post("/comments/{comment_id}/reactions")
+async def add_reaction(
+    comment_id: str,
+    body: ReactionIn,
+    user: dict = Depends(require_firebase_user),
+):
+    """Toggle-add: idempotent — re-POSTing the same emoji from the same user
+    is a no-op. Returns the updated reactions summary."""
+    if body.emoji not in ALLOWED_REACTIONS:
+        raise HTTPException(status_code=400, detail="emoji_not_allowed")
+    c_ref = fs.collection(COMMENT_COL).document(comment_id)
+    c_snap = c_ref.get()
+    if not c_snap.exists:
+        raise HTTPException(status_code=404, detail="comment_not_found")
+
+    uid = user["uid"]
+    r_id = _reaction_doc_id(comment_id, body.emoji, uid)
+    r_ref = fs.collection(REACTIONS_COL).document(r_id)
+    if r_ref.get().exists:
+        # Idempotent: already reacted with that emoji. Return current summary.
+        c_doc = c_snap.to_dict() or {}
+        return {"reactions": c_doc.get("reactions") or {}, "my_reactions": _list_my_reactions(comment_id, uid)}
+
+    r_ref.set({
+        "comment_id": comment_id,
+        "emoji": body.emoji,
+        "uid": uid,
+        "created_at": _now(),
+    })
+    # Increment the summary counter
+    c_doc = c_snap.to_dict() or {}
+    reactions = c_doc.get("reactions") or {}
+    reactions[body.emoji] = int(reactions.get(body.emoji) or 0) + 1
+    c_ref.set({"reactions": reactions}, merge=True)
+    return {"reactions": reactions, "my_reactions": _list_my_reactions(comment_id, uid)}
+
+
+@comments_router.delete("/comments/{comment_id}/reactions")
+async def remove_reaction(
+    comment_id: str,
+    emoji: str = Query(min_length=1, max_length=8),
+    user: dict = Depends(require_firebase_user),
+):
+    """Remove the caller's reaction of the given emoji from a comment.
+    Returns the updated summary. Emoji not previously set → no-op."""
+    if emoji not in ALLOWED_REACTIONS:
+        raise HTTPException(status_code=400, detail="emoji_not_allowed")
+    c_ref = fs.collection(COMMENT_COL).document(comment_id)
+    c_snap = c_ref.get()
+    if not c_snap.exists:
+        raise HTTPException(status_code=404, detail="comment_not_found")
+
+    uid = user["uid"]
+    r_id = _reaction_doc_id(comment_id, emoji, uid)
+    r_ref = fs.collection(REACTIONS_COL).document(r_id)
+    if not r_ref.get().exists:
+        c_doc = c_snap.to_dict() or {}
+        return {"reactions": c_doc.get("reactions") or {}, "my_reactions": _list_my_reactions(comment_id, uid)}
+
+    r_ref.delete()
+    c_doc = c_snap.to_dict() or {}
+    reactions = dict(c_doc.get("reactions") or {})
+    cur = int(reactions.get(emoji) or 0)
+    if cur <= 1:
+        reactions.pop(emoji, None)
+    else:
+        reactions[emoji] = cur - 1
+    c_ref.set({"reactions": reactions}, merge=True)
+    return {"reactions": reactions, "my_reactions": _list_my_reactions(comment_id, uid)}
+
+
+def _list_my_reactions(comment_id: str, uid: str) -> list[str]:
+    """List the emojis the given user has reacted with on the given comment."""
+    q = (
+        fs.collection(REACTIONS_COL)
+        .where(filter=firestore.FieldFilter("comment_id", "==", comment_id))
+        .where(filter=firestore.FieldFilter("uid", "==", uid))
+        .limit(10)
+    )
+    return [snap.to_dict().get("emoji") for snap in q.stream() if snap.exists]
+
+
+@comments_router.get("/posts/{post_id}/comments/reactions/me")
+async def my_reactions_for_post(
+    post_id: str,
+    user: dict = Depends(require_firebase_user),
+):
+    """Batch endpoint — returns, for every comment on the given post, the set
+    of emojis the caller has reacted with. Used to hydrate the UI on load
+    without O(N) network calls."""
+    q = (
+        fs.collection(REACTIONS_COL)
+        .where(filter=firestore.FieldFilter("uid", "==", user["uid"]))
+        .limit(500)
+    )
+    out: dict[str, list[str]] = {}
+    # Also constrain to the current post — cheaper to fetch comment ids first.
+    post_comment_ids = {
+        snap.id for snap in fs.collection(COMMENT_COL)
+        .where(filter=firestore.FieldFilter("post_id", "==", post_id))
+        .limit(500)
+        .stream()
+    }
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        cid = d.get("comment_id")
+        if cid in post_comment_ids:
+            out.setdefault(cid, []).append(d.get("emoji"))
+    return {"results": out}
