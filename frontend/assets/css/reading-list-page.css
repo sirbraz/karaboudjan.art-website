@@ -1,0 +1,346 @@
+/* =====================================================================
+ * Dedicated reading list page (/pages/reading-list.html)
+ *
+ * Matches the Karaboudjan editorial library aesthetic — cream background,
+ * gold accents, serif titles. The state color (green/blue/gold/gray) is
+ * injected as `--rl-accent` from JS so the same stylesheet serves all four
+ * lists without duplication.
+ * ===================================================================== */
+
+.reading-list-shell {
+    max-width: 1200px;
+    padding: 32px 24px 96px;
+    color: #24252A;
+}
+
+/* Back link ---------------------------------------------------------- */
+.reading-list-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.85rem;
+    color: rgba(36, 37, 42, 0.6);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+    transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.reading-list-back:hover {
+    color: #24252A;
+    background: rgba(176, 141, 87, 0.10);
+    transform: translateX(-2px);
+}
+.reading-list-back span { transition: transform 0.15s ease; }
+.reading-list-back:hover span { transform: translateX(-2px); }
+
+/* Hero --------------------------------------------------------------- */
+.reading-list-hero {
+    position: relative;
+    padding: 28px 32px 30px;
+    background:
+        radial-gradient(120% 60% at 0% 0%, rgba(176, 141, 87, 0.08) 0%, transparent 55%),
+        linear-gradient(180deg, #FAF6ED 0%, #F3ECDD 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(36, 37, 42, 0.08);
+    border-left: 5px solid var(--rl-accent, #B08D57);
+    margin-bottom: 28px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.6) inset,
+        0 10px 22px -14px rgba(36, 37, 42, 0.18);
+}
+.reading-list-hero__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 2rem;
+    line-height: 1.15;
+    color: #24252A;
+    margin: 0 0 8px;
+    letter-spacing: 0.005em;
+}
+.reading-list-hero__title::after {
+    content: "";
+    display: block;
+    width: 60px;
+    height: 2px;
+    margin-top: 12px;
+    background: linear-gradient(90deg, var(--rl-accent, #B08D57), transparent);
+}
+.reading-list-hero__subtitle {
+    font-size: 0.92rem;
+    color: rgba(36, 37, 42, 0.65);
+    max-width: 720px;
+    line-height: 1.5;
+    margin: 12px 0 16px;
+}
+.reading-list-hero__meta {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+.reading-list-hero__count {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #7A5A1F;
+    background: rgba(176, 141, 87, 0.15);
+    padding: 5px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Status toast ------------------------------------------------------- */
+.reading-list-status {
+    padding: 12px 18px;
+    margin: 0 0 18px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-family: "Libre Baskerville", Georgia, serif;
+}
+.reading-list-status.is-ok    { background: rgba(76, 175, 80, 0.12);  color: #2E7D32; border: 1px solid rgba(76, 175, 80, 0.25); }
+.reading-list-status.is-error { background: rgba(200, 60, 60, 0.10);  color: #B22222; border: 1px solid rgba(200, 60, 60, 0.25); }
+
+/* Grid --------------------------------------------------------------- */
+.reading-list-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 22px;
+}
+@media (max-width: 640px) {
+    .reading-list-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 14px;
+    }
+}
+
+/* Empty state -------------------------------------------------------- */
+.reading-list-empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: rgba(36, 37, 42, 0.55);
+    font-family: "Libre Baskerville", Georgia, serif;
+}
+.reading-list-empty h3 {
+    font-style: italic;
+    font-size: 1.35rem;
+    margin: 0 0 8px;
+    color: #24252A;
+}
+.reading-list-empty p a {
+    color: var(--rl-accent, #B08D57);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Card --------------------------------------------------------------- */
+.rl-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    background: transparent;
+    border-radius: 6px;
+    transition:
+        transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 0.22s ease,
+        opacity 0.15s ease;
+    cursor: grab;
+}
+.rl-card:hover {
+    transform: translateY(-4px);
+    background: rgba(176, 141, 87, 0.05);
+    box-shadow: 0 8px 18px -12px rgba(36, 37, 42, 0.25);
+}
+.rl-card.is-dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+}
+.rl-card.is-drop-target {
+    outline: 2px dashed var(--rl-accent, #B08D57);
+    outline-offset: 4px;
+    background: rgba(176, 141, 87, 0.10);
+}
+.rl-card.is-busy { opacity: 0.5; pointer-events: none; }
+
+.rl-card__handle {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 3;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(36, 37, 42, 0.72);
+    color: #F3ECDD;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 0.18s ease, background 0.15s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.rl-card:hover .rl-card__handle { opacity: 1; }
+.rl-card__handle:hover { background: #24252A; }
+
+.rl-card__link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.rl-card__cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    background: linear-gradient(135deg, #2f2b2b 0%, #4a3b34 100%);
+    background-size: cover;
+    background-position: center;
+    border-radius: 4px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.08) inset,
+        -4px 0 6px -4px rgba(0, 0, 0, 0.55) inset,
+        0 16px 26px -14px rgba(36, 37, 42, 0.55),
+        0 4px 10px -4px rgba(36, 37, 42, 0.25);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    transition: box-shadow 0.22s ease;
+}
+.rl-card__cover::before {
+    content: "";
+    position: absolute;
+    left: 4px; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(to right, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0));
+    pointer-events: none;
+}
+.rl-card__cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 60% at 0% 0%, rgba(255, 240, 210, 0.14) 0%, transparent 55%);
+    pointer-events: none;
+}
+.rl-card__cover-initial {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 3rem;
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.rl-card__body {
+    text-align: center;
+    padding: 0 4px;
+}
+.rl-card__title-link {
+    text-decoration: none;
+    color: inherit;
+}
+.rl-card__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.95rem;
+    color: #24252A;
+    margin: 6px 0 4px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.005em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.5em;
+}
+.rl-card__year {
+    color: rgba(36, 37, 42, 0.5);
+    font-size: 0.72rem;
+    margin: 0;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+}
+
+/* Actions ------------------------------------------------------------ */
+.rl-card__actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 4;
+}
+.rl-menu {
+    position: relative;
+}
+.rl-menu__trigger {
+    width: 30px;
+    height: 30px;
+    background: rgba(36, 37, 42, 0.72);
+    color: #F3ECDD;
+    border: 0;
+    border-radius: 6px;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.18s ease, background 0.15s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.rl-card:hover .rl-menu__trigger,
+.rl-menu__trigger[aria-expanded="true"] { opacity: 1; }
+.rl-menu__trigger:hover { background: #24252A; }
+
+.rl-menu__panel {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    z-index: 20;
+    min-width: 220px;
+    background: #FAF6ED;
+    border: 1px solid rgba(36, 37, 42, 0.15);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px -8px rgba(36, 37, 42, 0.28);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.rl-menu__item {
+    padding: 8px 12px;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: #24252A;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    font-family: inherit;
+}
+.rl-menu__item:hover {
+    background: rgba(176, 141, 87, 0.14);
+}
+.rl-menu__item strong {
+    color: #7A5A1F;
+    font-weight: 700;
+}
+.rl-menu__item--danger {
+    color: #B22222;
+}
+.rl-menu__item--danger:hover {
+    background: rgba(200, 60, 60, 0.10);
+}
+
+/* Touch-friendly: always show handle + menu on smaller viewports so
+   people don't need :hover which isn't available on touch devices.    */
+@media (hover: none), (max-width: 640px) {
+    .rl-card__handle,
+    .rl-menu__trigger { opacity: 1; }
+}

@@ -1429,11 +1429,24 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - JS `favorites.js` `wireCarousel`: guarda com `if (!prev || !next) return;` para não quebrar quando arrows ausentes.
 - CSS `minha-estante.css` `.shelf-sublist__more`: pill italic serif com hover translateX + inversão dark/cream.
 - Backend `reading_lists.py`: endpoint novo `POST /api/lists/{list_type}/reorder` body `{book_ids: [...]}` — atribui timestamps decrescentes ao `added_at` de cada doc, respeitando o sort DESC existente. Filtra ids que não pertencem à lista (server-side security).
-- **Pendente P0 continuidade**: criar `pages/reading-list.html` + `assets/js/reading-list-page.js` + CSS para a página dedicada onde o usuário pode reordenar, mudar de lista e remover livros.
+
+### Página dedicada de lista de leitura (P0 concluído)
+- **Rota**: `/pages/reading-list.html?list=read|reading|want|dropped` — só donos (redireciona pra login se anonymous).
+- **Arquivos novos**: `pages/reading-list.html`, `assets/js/reading-list-page.js`, `assets/css/reading-list-page.css`.
+- **Hero** com faixa lateral colorida por estado (verde/azul/dourado/cinza), título italic serif com hairline dourado, badge "N LIVROS" pill.
+- **Grid** editorial responsivo (auto-fill 190px, 140px em mobile) com cards livro (aspect 2/3, sombra profunda, sheen dourado).
+- **Ações por card** (hover-only em desktop, sempre visíveis em touch/mobile):
+  - Handle `☰` top-left → drag-and-drop reorder → `POST /api/lists/{list}/reorder`.
+  - Menu `⋯` top-right → 3 opções "Mover para X" (POST /api/lists/{outra} overwriting o `list` no doc) + "Remover da lista" (DELETE /api/lists/{list}/{book_id}).
+- **Optimistic UI + rollback** em erros. Toast auto-dismiss para feedback (is-ok, is-error).
+- **Empty state** editorial com CTA para Estante geral.
+- Testado via curl: POST reorder (3 books), DELETE remove, POST move-to (list overwrite). Screenshot desktop confirma menu, handle, count, hero.
 
 ## 🟠 Próximas iterações (backlog mantido)
-- **P0 Reading-list page**: criar `pages/reading-list.html` (destino do "Ver todos") com grid completo + drag-and-drop reorder (usa endpoint reorder já criado) + dropdown "mover para outra lista" + botão remover.
 - **P2 Página Contato ativa**: feed público moderado + filtros palavrões/dados sensíveis + postagem anônima vs @username.
 - **Fase 5 Moderação**: denúncias + restrições temp/permanente + 3-strikes.
 - **Tech Debt restante**: denormalização de counters em user doc pra `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
+
+## 💡 Ideias arquivadas (para depois)
+- **Badge Trophy Card OG**: ao clicar num badge no perfil, gerar imagem 1200x630 com selo + nome + username + gradient Karaboudjan (backend endpoint `/api/badges/{bid}/og.png` renderizando via Pillow/canvas). Ideal pra compartilhamento viral no Twitter/Instagram — meta OG tag no `<head>` de `profile.html`. Alavanca visibility + reforça identidade.
 
