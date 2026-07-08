@@ -111,13 +111,15 @@ def _snapshot_target_owner(target_kind: str, target_id: str) -> str:
             # Target IS the user — the "owner" is themselves.
             return target_id
         elif target_kind == "comment":
-            # Comments are stored as sub-documents on posts. Format is
-            # `<post_id>:<comment_id>`.
-            if ":" in target_id:
-                pid, cid = target_id.split(":", 1)
-                snap = fs.collection(POSTS_COL).document(pid).collection("comments").document(cid).get()
-                if snap.exists:
-                    return (snap.to_dict() or {}).get("author_uid") or ""
+            # Comments are stored in a FLAT collection (`post_comments`),
+            # not as sub-documents. `target_id` may be either the plain
+            # comment id, or the "<post_id>:<comment_id>" form used by
+            # the report modal / admin deep links.
+            from comments import COMMENT_COL
+            cid = target_id.split(":", 1)[1] if ":" in target_id else target_id
+            snap = fs.collection(COMMENT_COL).document(cid).get()
+            if snap.exists:
+                return (snap.to_dict() or {}).get("author_uid") or ""
     except Exception as e:
         logger.warning("target owner lookup failed: %s", e)
     return ""
