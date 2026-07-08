@@ -522,11 +522,104 @@
 
 /* Feed spacing */
 .wall__feed {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: block;
   margin-top: 22px;
 }
+.wall__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .wall__grid { grid-template-columns: 1fr; }
+}
+
+/* Pager (prev/next arrows) ---------------------------------------- */
+.wall-pager {
+  margin: 24px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.wall-pager__btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid #B8860B;
+  background: #fff;
+  color: #B8860B;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wall-pager__btn:hover:not(:disabled) {
+  background: #B8860B;
+  color: #fff;
+  transform: translateY(-1px);
+}
+.wall-pager__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.wall-pager__info {
+  color: #64748B;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reactions bar (👏 ❤️ 💡 🤔) ----------------------------------- */
+.wall-item__reactions {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #E5E7EB;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wall-react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #E5E7EB;
+  background: #F8FAFC;
+  color: #24252A;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.wall-react-btn:hover:not(:disabled) {
+  background: #FEF3C7;
+  border-color: #B8860B;
+  transform: scale(1.04);
+}
+.wall-react-btn.is-active {
+  background: #FEF3C7;
+  border-color: #B8860B;
+  color: #92400E;
+  font-weight: 600;
+}
+.wall-react-btn:disabled { opacity: 0.6; cursor: wait; }
+.wall-react-btn__emoji {
+  font-size: 1rem;
+  line-height: 1;
+}
+.wall-react-btn__count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: #64748B;
+  min-width: 10px;
+  text-align: center;
+}
+.wall-react-btn.is-active .wall-react-btn__count { color: #92400E; }
 
 /* Mobile ------------------------------------------------------------ */
 @media (max-width: 620px) {

@@ -19,12 +19,16 @@ Firestore layout:
     }
 """
 from __future__ import annotations
+import hashlib
 import logging
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import datetime, timezone
+from threading import Lock
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
@@ -34,8 +38,44 @@ from auth_firebase import (
 
 logger = logging.getLogger(__name__)
 WALL_COL = "wall_messages"
+WALL_REACT_COL = "wall_reactions"
 
 wall_router = APIRouter()
+
+ALLOWED_REACTIONS = ("clap", "heart", "idea", "think")  # 👏 ❤️ 💡 🤔
+
+# ---- Anti-spam rate limiter for anonymous reactions --------------------
+# 20 reactions per 60s per anon fingerprint (IP + UA + msg batch).
+_REACT_MAX = 20
+_REACT_WINDOW = 60
+_react_hits: dict[str, deque] = defaultdict(deque)
+_react_lock = Lock()
+
+
+def _anon_key(request: Request) -> str:
+    """Fingerprint an anonymous reactor. Same shape as votes.py."""
+    ip = (request.client.host if request.client else "0.0.0.0")
+    fwd = request.headers.get("x-forwarded-for") or ""
+    if fwd:
+        ip = fwd.split(",")[0].strip()
+    ua = request.headers.get("user-agent") or ""
+    return hashlib.sha256(f"{ip}|{ua}".encode()).hexdigest()[:24]
+
+
+def _check_react_rate_limit(voter_key: str) -> None:
+    now = time.time()
+    cutoff = now - _REACT_WINDOW
+    with _react_lock:
+        dq = _react_hits[voter_key]
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= _REACT_MAX:
+            retry_after = int(max(1, dq[0] + _REACT_WINDOW - now))
+            raise HTTPException(
+                status_code=429, detail="react_rate_limited",
+                headers={"Retry-After": str(retry_after)},
+            )
+        dq.append(now)
 
 
 class WallPostIn(BaseModel):
@@ -72,18 +112,94 @@ async def create_message(body: WallPostIn, user: dict = Depends(require_firebase
         "created_at": _now(),
     }
     fs.collection(WALL_COL).document(msg_id).set(doc)
+    doc["id"] = msg_id
+    doc["reactions"] = {k: 0 for k in ALLOWED_REACTIONS}
     return doc
 
 
+def _react_counts_for(msg_ids: list[str]) -> dict[str, dict[str, int]]:
+    """Batch fetch reaction counts for a list of message ids. Returns
+    { msg_id: {kind: count, ...} }. Missing msgs default to 0-counters."""
+    out: dict[str, dict[str, int]] = {mid: {k: 0 for k in ALLOWED_REACTIONS} for mid in msg_ids}
+    if not msg_ids:
+        return out
+    try:
+        q = fs.collection(WALL_REACT_COL).where(
+            filter=firestore.FieldFilter("msg_id", "in", msg_ids[:30])
+        )
+        for snap in q.stream():
+            d = snap.to_dict() or {}
+            mid = d.get("msg_id")
+            k = d.get("kind")
+            if mid in out and k in ALLOWED_REACTIONS:
+                out[mid][k] = int(d.get("count") or 0)
+    except Exception as e:
+        logger.warning("react_counts batch failed: %s", e)
+    return out
+
+
 @wall_router.get("/wall/messages")
-async def list_messages(limit: int = Query(30, ge=1, le=100)):
-    """Public feed — newest first."""
-    q = (
-        fs.collection(WALL_COL)
-        .order_by("created_at", direction=firestore.Query.DESCENDING)
-        .limit(limit)
+async def list_messages(
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Public feed — newest first, paginated. Default 10/page.
+
+    Includes `total` (approx cap 200) and per-message `reactions` counts.
+    """
+    q_base = fs.collection(WALL_COL).order_by(
+        "created_at", direction=firestore.Query.DESCENDING
     )
-    return {"results": [snap.to_dict() for snap in q.stream()]}
+    # Total (capped to avoid full-collection scans)
+    total_snaps = list(q_base.limit(200).stream())
+    total = len(total_snaps)
+    page_slice = total_snaps[offset:offset + limit]
+    results: list[dict] = []
+    for snap in page_slice:
+        d = snap.to_dict() or {}
+        d["id"] = snap.id
+        results.append(d)
+    # Batch reaction counts
+    counts = _react_counts_for([r["id"] for r in results])
+    for r in results:
+        r["reactions"] = counts.get(r["id"], {k: 0 for k in ALLOWED_REACTIONS})
+    return {
+        "results": results,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + limit < total,
+    }
+
+
+@wall_router.post("/wall/messages/{msg_id}/react")
+async def react_to_message(
+    msg_id: str,
+    request: Request,
+    kind: str = Query(..., description="One of: clap|heart|idea|think"),
+):
+    """Anonymous emoji reaction — increments the counter for the given kind.
+    Rate-limited by IP+UA fingerprint (20 reactions per 60s)."""
+    if kind not in ALLOWED_REACTIONS:
+        raise HTTPException(status_code=400, detail="invalid_kind")
+    # Guard: message must exist.
+    msg = fs.collection(WALL_COL).document(msg_id).get()
+    if not msg.exists:
+        raise HTTPException(status_code=404, detail="msg_not_found")
+    _check_react_rate_limit(_anon_key(request))
+    # One counter doc per (msg_id, kind). Uses Firestore atomic Increment.
+    doc_id = f"{msg_id}__{kind}"
+    ref = fs.collection(WALL_REACT_COL).document(doc_id)
+    ref.set({
+        "msg_id": msg_id,
+        "kind": kind,
+        "count": firestore.Increment(1),
+        "last_ts": datetime.now(timezone.utc).isoformat(),
+    }, merge=True)
+    # Read back the new value so the client can update in place.
+    latest = ref.get()
+    total = int((latest.to_dict() or {}).get("count") or 0)
+    return {"msg_id": msg_id, "kind": kind, "count": total}
 
 
 @wall_router.delete("/wall/messages/{msg_id}")
