@@ -82,6 +82,12 @@ async def remove_favorite(post_id: str, user: dict = Depends(require_firebase_us
             cur = (post_ref.get().to_dict() or {}).get("favorite_count", 0) or 0
             if cur > 0:
                 post_ref.set({"favorite_count": firestore.Increment(-1)}, merge=True)
+        # Saves count decremented → invalidate the actor's badge count cache.
+        try:
+            from badges import invalidate_badge_counts_cache
+            invalidate_badge_counts_cache(uid)
+        except Exception as e:
+            logger.warning("badge cache invalidate (unfavorite) skipped: %s", e)
     return {"ok": True, "favorited": False}
 
 

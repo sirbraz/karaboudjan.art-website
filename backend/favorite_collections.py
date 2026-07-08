@@ -688,6 +688,12 @@ async def delete_collection(col_id: str, user: dict = Depends(require_firebase_u
         )
     except Exception as e:  # pragma: no cover
         logger.warning("popular_cache invalidation on delete failed: %s", e)
+    # Collections count decremented → invalidate the owner's badge count cache.
+    try:
+        from badges import invalidate_badge_counts_cache
+        invalidate_badge_counts_cache(user["uid"])
+    except Exception as e:
+        logger.warning("badge cache invalidate (collection delete) skipped: %s", e)
     return {"ok": True}
 
 

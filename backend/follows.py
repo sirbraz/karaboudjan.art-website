@@ -119,6 +119,13 @@ async def unfollow_user(username: str, user: dict = Depends(require_firebase_use
         {"following_count": firestore.Increment(-1)}, merge=True)
     fs.collection(USERS_COL).document(followee_uid).set(
         {"follower_count": firestore.Increment(-1)}, merge=True)
+    # Follower count of the followee decremented → invalidate their badge
+    # count cache so /badges/me reflects the new number on next call.
+    try:
+        from badges import invalidate_badge_counts_cache
+        invalidate_badge_counts_cache(followee_uid)
+    except Exception as e:
+        logger.warning("badge cache invalidate (unfollow) skipped: %s", e)
     return {"ok": True}
 
 

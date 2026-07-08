@@ -546,6 +546,13 @@ async def delete_post(post_id: str, user: dict = Depends(require_firebase_user))
         updates["pending_delete_at"] = _now()
         updates["pending_delete_by"] = user["uid"]
     ref.set(updates, merge=True)
+    # Post count decremented → invalidate the author's badge count cache so
+    # /badges/me returns the fresh number on next call.
+    try:
+        from badges import invalidate_badge_counts_cache
+        invalidate_badge_counts_cache(doc.get("author_uid") or "")
+    except Exception as e:
+        logger.warning("badge cache invalidate (post delete) skipped: %s", e)
     return {
         "ok": True,
         "soft_deleted": True,

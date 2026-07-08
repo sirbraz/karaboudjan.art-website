@@ -132,6 +132,14 @@ async def remove_from_list(
         # already in a different list; nothing to remove from this one
         return {"ok": True, "removed": False}
     ref.delete()
+    # If we removed a book from the "read" list, the read_books count drops
+    # → invalidate the caller's badge count cache so /badges/me is fresh.
+    if list_type == "read":
+        try:
+            from badges import invalidate_badge_counts_cache
+            invalidate_badge_counts_cache(uid)
+        except Exception as e:
+            logger.warning("badge cache invalidate (list remove) skipped: %s", e)
     return {"ok": True, "removed": True}
 
 

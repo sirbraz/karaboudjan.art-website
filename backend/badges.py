@@ -213,7 +213,15 @@ def award_new_badges(uid: str) -> list[str]:
     Returns the list of newly-awarded badge ids. Safe to call opportunistically
     from any handler (posts create, favorites add, follows create, etc.) — it
     is idempotent thanks to the deterministic notification id.
+
+    Also invalidates the `_badge_counts_cache` on the user doc, so the next
+    /badges/me call recomputes counts from the source-of-truth queries. This
+    is the wiring recommended in the roadmap: cache invalidation is triggered
+    directly at every write site that already fires `award_new_badges`
+    (posts publish, favorite add, collection create, follow, mark-as-read).
+    Best-effort — invalidation failure never breaks the caller.
     """
+    invalidate_badge_counts_cache(uid)
     try:
         u_snap = fs.collection(USERS_COL).document(uid).get()
         if not u_snap.exists:
