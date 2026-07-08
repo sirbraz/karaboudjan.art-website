@@ -1,5 +1,8 @@
 # Karaboudjan.art — CHANGELOG
 
+## 📌 PRÓXIMA ITERAÇÃO — TOP OF QUEUE (aguardando aprovação do usuário)
+- **Reações emoji em comentários (P0)**: backend está PRONTO (`comments.py` já expõe `myReactions`, `renderReactionBar`, contadores). Só faltam os frontend hooks — bindar clicks nos emojis, chamar POST/DELETE do reactions endpoint, animar contadores. Escopo estimado: ~1h. Alto valor: vetor de engagement significativo em uma feature já ~90% implementada esperando UI.
+
 ## Iteração 48 — Polimento pós-lançamento + tech debt (08 Jul 2026)
 
 ### 🗑 Fixes de soft-delete e cache
