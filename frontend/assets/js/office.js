@@ -17,6 +17,7 @@ const areasInfo = document.getElementById("areas-info");
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const OFFICE_PAGE_SIZE = 5;
 let allowedAreas = [];
+let officialAreas = new Set();
 // Per-kind pagination + full list cache (loaded once, paginated client-side)
 const paneState = {
   publication:    { items: [], page: 1, editor: null, coverUrl: "" },
@@ -80,7 +81,7 @@ function renderPane(kind) {
   pane.innerHTML = `
     <p class="section-desc" style="margin-bottom:14px">
       ${isPub
-        ? "Escreva ensaios e resenhas. Só é possível publicar em áreas liberadas pelo admin."
+        ? "Escreva ensaios, resenhas e ensaios livres. Qualquer área está liberada; curadores oficiais podem marcar o post como Artigo Oficial."
         : "Suas recomendações aparecem no feed dos seus seguidores e no perfil público."}
     </p>
 
@@ -93,6 +94,24 @@ function renderPane(kind) {
         <div class="office-form__row">
           <label>Título</label>
           <input type="text" class="input" name="title" maxlength="140" placeholder="${isPub ? 'Um título forte' : 'Ex.: Ler Dom Casmurro em voz alta'}" required data-testid="office-title-${kind}" />
+        </div>
+        <div class="office-form__row office-official-row" data-role="official-row" data-testid="office-official-row-${kind}" hidden>
+          <label class="office-official-toggle" data-testid="office-official-toggle-${kind}">
+            <span class="office-official-toggle__body">
+              <span class="office-official-toggle__title">
+                <span class="office-official-toggle__icon" aria-hidden="true">◈</span>
+                Marcar como Artigo Oficial
+              </span>
+              <span class="office-official-toggle__hint">
+                Você é curador(a) oficial desta área. Marcar concede o selo dourado
+                de <em>curadoria oficial</em>. Desmarcado, o post fica como artigo comum.
+              </span>
+            </span>
+            <span class="office-official-switch">
+              <input type="checkbox" name="is_official" data-role="official-input" data-testid="office-official-input-${kind}" />
+              <span class="office-official-switch__slider" aria-hidden="true"></span>
+            </span>
+          </label>
         </div>
         ${isPub ? `
           <div class="office-form__row">
@@ -164,6 +183,19 @@ function renderPane(kind) {
 
   const form = pane.querySelector("form");
   if (form) {
+    // Official toggle visibility follows the selected area — appears only
+    // if the caller is an official curator of that area.
+    const officialRow = form.querySelector('[data-role="official-row"]');
+    const officialInput = form.querySelector('[data-role="official-input"]');
+    const areaSel = form.querySelector('select[name="area"]');
+    const syncOfficialRow = () => {
+      const area = areaSel ? areaSel.value : "";
+      const ok = officialAreas.has(area);
+      if (officialRow) officialRow.hidden = !ok;
+      if (!ok && officialInput) officialInput.checked = false;
+    };
+    if (areaSel) areaSel.addEventListener("change", syncOfficialRow);
+    syncOfficialRow();
     if (isPub) {
       wireCoverUploader(form, "publication");
       const mount = form.querySelector('[data-role="rich-mount"]');
@@ -195,6 +227,11 @@ function renderPane(kind) {
         const bid = (fd.get("book_id") || "").trim();
         if (bid) payload.book_id = bid;
       }
+      // Official flag — only sent if the checkbox is BOTH visible (allowed
+      // area) AND checked. Backend re-validates on receipt.
+      const officialAllowed = officialAreas.has(payload.area);
+      const officialChecked = !!(form.querySelector('[data-role="official-input"]') && form.querySelector('[data-role="official-input"]').checked);
+      payload.is_official = officialAllowed && officialChecked;
       const btn = form.querySelector('button[type="submit"]');
       btn.disabled = true; btn.textContent = "Salvando…";
       try {
@@ -427,6 +464,24 @@ function openEditModal(item, kind) {
           `).join("")}
         </div>
       </div>
+      <div class="office-form__row office-official-row" data-role="edit-official-row" data-testid="edit-official-row" hidden>
+        <label class="office-official-toggle" data-testid="edit-official-toggle">
+          <span class="office-official-toggle__body">
+            <span class="office-official-toggle__title">
+              <span class="office-official-toggle__icon" aria-hidden="true">◈</span>
+              Marcar como Artigo Oficial
+            </span>
+            <span class="office-official-toggle__hint">
+              Como curador(a) oficial desta área, você pode conceder o selo dourado
+              de <em>curadoria oficial</em>. Desmarcado, o post fica como artigo comum.
+            </span>
+          </span>
+          <span class="office-official-switch">
+            <input type="checkbox" id="edit-official" ${item.is_official ? "checked" : ""} data-testid="edit-official-input" />
+            <span class="office-official-switch__slider" aria-hidden="true"></span>
+          </span>
+        </label>
+      </div>
       <div class="office-form__row">
         <label>Corpo</label>
         <div id="edit-body-mount" data-testid="edit-body-mount"></div>
@@ -508,6 +563,23 @@ function openEditModal(item, kind) {
   document.addEventListener("keydown", function onEsc(e) {
     if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
   });
+
+  // Official toggle visibility follows the currently selected area — mirrors
+  // the same rules as the create form.
+  const editOfficialRow   = modal.querySelector('[data-role="edit-official-row"]');
+  const editOfficialInput = modal.querySelector('#edit-official');
+  const syncEditOfficialVisibility = () => {
+    const areaSel = modal.querySelector("input[name='edit-area']:checked");
+    const area = areaSel ? areaSel.value : "";
+    const ok = officialAreas.has(area);
+    if (editOfficialRow) editOfficialRow.hidden = !ok;
+    if (!ok && editOfficialInput) editOfficialInput.checked = false;
+  };
+  modal.querySelectorAll("input[name='edit-area']").forEach((radio) => {
+    radio.addEventListener("change", syncEditOfficialVisibility);
+  });
+  syncEditOfficialVisibility();
+
   modal.querySelector("#edit-save").addEventListener("click", async () => {
     const err = modal.querySelector("#edit-err");
     err.textContent = "";
@@ -530,6 +602,15 @@ function openEditModal(item, kind) {
       if (!ok) return;
       payload.area = newArea;
     }
+    // Official flag — only include when the toggle is visible (allowed area
+    // for the caller) and the value actually changed. Backend re-validates.
+    const officialVisible = editOfficialRow && !editOfficialRow.hidden;
+    if (officialVisible) {
+      const nextOfficial = !!(editOfficialInput && editOfficialInput.checked);
+      if (nextOfficial !== !!item.is_official) payload.is_official = nextOfficial;
+    } else if (item.is_official) {
+      payload.is_official = false;
+    }
     if (!Object.keys(payload).length) { close(); return; }
     const r = await apiFetch(`/posts/${item.id}`, { method: "PATCH", body: JSON.stringify(payload) });
     if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
@@ -551,13 +632,19 @@ async function init() {
   const r = await apiFetch("/users/me");
   if (!r.ok) { loading.hidden = true; denied.hidden = false; return; }
   const me = await r.json();
-  if (!me.is_curator && !me.is_admin) { loading.hidden = true; denied.hidden = false; return; }
-
-  allowedAreas = me.curator_areas || [];
-  const areaLabels = allowedAreas.map((a) => AREA_LABEL[a] || a);
-  areasInfo.textContent = areaLabels.length
-    ? `Suas áreas liberadas: ${areaLabels.join(" · ")}.`
-    : "Nenhuma área liberada ainda. Fale com um administrador.";
+  // My Office is now open to ALL logged-in users — everyone can post in any
+  // area. The distinction of an "Artigo Oficial" is a per-post toggle,
+  // rendered only when the selected area matches the caller's `curator_areas`.
+  allowedAreas = ["books", "films", "series", "people"];
+  officialAreas = new Set(Array.isArray(me.curator_areas) ? me.curator_areas : []);
+  if (me.is_admin) {
+    // Admins are curators of every area for the purposes of the toggle.
+    ["books", "films", "series", "people"].forEach((a) => officialAreas.add(a));
+  }
+  const officialLabels = [...officialAreas].map((a) => AREA_LABEL[a] || a);
+  areasInfo.textContent = officialLabels.length
+    ? `◈ Curadoria oficial liberada em: ${officialLabels.join(" · ")}. Nos demais posts, seu artigo é comum.`
+    : "Publique em qualquer área. Curadoria oficial é liberada por um admin.";
 
   loading.hidden = true;
   shell.hidden = false;

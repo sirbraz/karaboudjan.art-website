@@ -10,6 +10,10 @@
  */
 import { auth, apiFetch, API } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+// Side-effect import: mounts the global badge popover (works via event
+// delegation on every page that ships notifications.js — i.e. every page
+// that has a <header>).
+import "./badge-popover.js";
 
 const BELL_SVG = `
 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"

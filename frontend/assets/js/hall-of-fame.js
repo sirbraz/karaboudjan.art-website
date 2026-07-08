@@ -48,7 +48,7 @@ async function load() {
     }).join("");
   } catch (e) {
     console.warn("hall of fame failed", e);
-    list.innerHTML = `<li class="hof-empty">Erro ao carregar o Hall of Fame.</li>`;
+    list.innerHTML = `<li class="hof-empty">Erro ao carregar o Hall da fama.</li>`;
   }
 }
 

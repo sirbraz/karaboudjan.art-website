@@ -81,27 +81,28 @@ async function render() {
     document.getElementById("post-kind").textContent = p.kind === "recommendation" ? "Recomendação" : "Publicação";
     document.getElementById("post-time").textContent = fmtDate(p.created_at);
 
-    // "Curadoria oficial" — subtle gold pill next to the area, shown only when
-    // the author is officially responsible for this area (has it in
-    // curator_areas). Requires a lightweight fetch to the public author
-    // profile since the post payload doesn't carry the curator_areas list.
-    // Failure is silent — if we can't confirm, we don't render the badge.
-    if (p.author_username && p.area) {
-      apiFetch(`/users/${encodeURIComponent(p.author_username)}`).then(async (r) => {
-        if (!r.ok) return;
-        const prof = await r.json();
-        const areas = Array.isArray(prof.curator_areas) ? prof.curator_areas : [];
-        if (!areas.includes(p.area)) return;
-        const areaEl = document.getElementById("post-area");
-        if (!areaEl) return;
-        // Insert AFTER the area chip so it reads: "Filmes ◈ curadoria oficial"
-        const seal = document.createElement("span");
-        seal.className = "post-view__official-seal";
+    // "Curadoria oficial" — golden pill next to the area. Rendered ONLY when
+    // the post is explicitly stamped `is_official=true` by its author (or an
+    // admin) at publish/edit time. Now interactive: click/tap or hover to
+    // open a small popover (X/Twitter-style badge popover) explaining what
+    // the badge means.
+    if (p.is_official) {
+      const areaEl = document.getElementById("post-area");
+      if (areaEl) {
+        const seal = document.createElement("button");
+        seal.type = "button";
+        seal.className = "post-view__official-seal is-interactive";
         seal.dataset.testid = "post-official-curation";
-        seal.title = `Curador(a) oficial de ${AREA_LABEL[p.area] || p.area}`;
+        seal.setAttribute("aria-label", `Curadoria oficial de ${AREA_LABEL[p.area] || p.area} — o que é isso?`);
+        seal.setAttribute("aria-haspopup", "dialog");
+        seal.setAttribute("aria-expanded", "false");
         seal.innerHTML = `<span class="post-view__official-seal-icon" aria-hidden="true">◈</span><span class="post-view__official-seal-label">curadoria oficial</span>`;
         areaEl.insertAdjacentElement("afterend", seal);
-      }).catch(() => { /* silent */ });
+        import("./official-popover.js").then((m) => m.attachOfficialPopover(seal, {
+          area: AREA_LABEL[p.area] || p.area,
+          authorName: p.author_name || p.author_username || "curador(a)",
+        })).catch(() => { /* silent */ });
+      }
     }
     if (p.edited_at) {
       const editedEl = document.getElementById("post-edited");
@@ -311,7 +312,7 @@ function openEditModal(p) {
           Editando publicação
         </div>
         <h3 class="edit-modal__title">Refine seu artigo</h3>
-        <p class="edit-modal__subtitle">Aperfeiçoe o texto, a categoria ou a capa. Cada mudança gera um registro <em>editado em</em>.</p>
+        <p class="edit-modal__subtitle">Aperfeiçoe o texto, a categoria ou a capa. A data da última alteração aparece publicamente no artigo.</p>
         <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
       </header>
 
@@ -331,6 +332,25 @@ function openEditModal(p) {
             <span class="edit-modal__hint-icon" aria-hidden="true">ⓘ</span>
             <span data-role="area-hint-text">Carregando suas permissões de curadoria…</span>
           </span>
+        </div>
+
+        <div class="edit-modal__field edit-modal__field--official" data-testid="post-edit-official-row" hidden>
+          <label class="office-official-toggle" data-testid="post-edit-official-toggle">
+            <span class="office-official-toggle__body">
+              <span class="office-official-toggle__title">
+                <span class="office-official-toggle__icon" aria-hidden="true">◈</span>
+                Marcar como Artigo Oficial
+              </span>
+              <span class="office-official-toggle__hint">
+                Como curador(a) oficial desta área, você pode conceder o selo dourado
+                de <em>curadoria oficial</em> a esta publicação. Desmarcado, o post fica como artigo comum.
+              </span>
+            </span>
+            <span class="office-official-switch">
+              <input type="checkbox" id="post-edit-official" data-testid="post-edit-official-input" ${p.is_official ? "checked" : ""} />
+              <span class="office-official-switch__slider" aria-hidden="true"></span>
+            </span>
+          </label>
         </div>
 
         <div class="edit-modal__field">
@@ -401,6 +421,26 @@ function openEditModal(p) {
   // curators are restricted to their `curator_areas` list. The current
   // area of the post is ALWAYS clickable so the user can re-save without
   // being blocked by a permission revocation after the fact.
+  //
+  // The "Artigo Oficial" toggle appears ONLY when the currently-selected
+  // area is one of the caller's official curator areas (admins always).
+  const officialRow    = modal.querySelector('[data-testid="post-edit-official-row"]');
+  const officialInput  = modal.querySelector('#post-edit-official');
+  let officialAreasSet = new Set();
+  const syncOfficialVisibility = () => {
+    const currentArea = areaHidden.value;
+    const ok = officialAreasSet.has(currentArea);
+    if (officialRow) officialRow.hidden = !ok;
+    if (!ok && officialInput) officialInput.checked = false;
+  };
+  areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      // Fires AFTER the outer click handler sets areaHidden.value.
+      // A microtask defer guarantees we read the updated value.
+      Promise.resolve().then(syncOfficialVisibility);
+    });
+  });
+
   (async () => {
     const hintText = modal.querySelector('[data-role="area-hint-text"]');
     try {
@@ -409,6 +449,9 @@ function openEditModal(p) {
       const me = await r.json();
       const isAdminUser = !!me.is_admin;
       const allowed = new Set(Array.isArray(me.curator_areas) ? me.curator_areas : []);
+      // Official-toggle eligibility mirrors the backend rules exactly.
+      officialAreasSet = new Set(allowed);
+      if (isAdminUser) ["books","films","series","people"].forEach((a) => officialAreasSet.add(a));
       // Admin unlocks all areas
       if (isAdminUser) AREAS.forEach((a) => allowed.add(a.key));
       // The current area stays clickable so save-without-change still works
@@ -428,6 +471,7 @@ function openEditModal(p) {
         : (allowed.size >= 4
           ? "Todas as categorias estão liberadas no seu perfil."
           : `Você pode publicar em: ${AREAS.filter((a) => allowed.has(a.key)).map((a) => a.label).join(", ")}.`);
+      syncOfficialVisibility();
     } catch (e) {
       hintText.textContent = "Não foi possível verificar suas permissões. O servidor valida ao salvar.";
       // Fail-open: unlock all pills so the user can at least try; backend rejects.
@@ -436,6 +480,10 @@ function openEditModal(p) {
         const inp = pill.querySelector("input");
         if (inp) inp.disabled = false;
       });
+      // Fail-closed on the official toggle — never let a user bypass the
+      // permission check by racing the /users/me error path.
+      if (officialRow) officialRow.hidden = true;
+      if (officialInput) officialInput.checked = false;
     }
   })();
 
@@ -493,6 +541,17 @@ function openEditModal(p) {
     if (sanitizeHtml(body) !== sanitizeHtml(p.body || "")) payload.body = body;
     if (cover !== (p.cover_image || "")) payload.cover_image = cover;
     if (area && area !== p.area) payload.area = area;
+    // Official flag — only include if the toggle is visible (i.e., caller
+    // is entitled to the area) AND the value actually changed. Backend
+    // re-validates on receipt so a tampered client cannot escalate.
+    const officialVisible = officialRow && !officialRow.hidden;
+    if (officialVisible) {
+      const nextOfficial = !!(officialInput && officialInput.checked);
+      if (nextOfficial !== !!p.is_official) payload.is_official = nextOfficial;
+    } else if (p.is_official) {
+      // Caller lost curator rights on this area — turn official off on save.
+      payload.is_official = false;
+    }
     if (!Object.keys(payload).length) { close(); return; }
     saveBtn.disabled = true;
     const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify(payload) });

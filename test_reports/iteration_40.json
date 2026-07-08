@@ -1,0 +1,20 @@
+{
+  "summary": "Iteration 40 — validated: (a) /pages/office.html is open to all logged-in users (Bob loads shell, no 'denied' gate), (b) area dropdown lists books/films/series/people, (c) is_official toggle row [data-testid=office-official-row-publication] shows for Bob's curator_areas (books/films/series) and hides for 'people', (d) office-official-switch class present (new modern switch), (e) backend silently coerces is_official=false when non-curator posts in non-owned area, admin unlocks it everywhere, (f) 'Hall da fama' rendered on curators.html trophy link AND hall-of-fame.html <title>/<h1>, (g) curator-official-count-<username> badge renders '◈ N áreas oficiais' on curator cards, (h) badge-popover ([data-testid=badge-popover]) appears on click of .curator-badge/.verified-badge, (i) mobile notif-panel max-height = 460px (~58vh, within spec), (j) notifications endpoints filter items older than 7 days.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter40_office_official.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "posts.py line 231: PATCH is_official uses author_uid from doc — correct (an admin editing another user's post cannot forge official on behalf of a non-curator author since _load_author_for_post checks the author's own areas). Good.",
+    "notifications.py list_my_notifications uses a single `where(user_uid==uid)` then applies 7d cutoff in-memory. For heavy users this can miss recent items if there are >120 items ahead of them. Consider adding order_by(created_at desc) with composite index. Non-blocking."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100%"},
+  "test_credentials": "qa.bob@example.com / qa.alice@example.com (Test1234!) — from /app/memory/test_credentials.md",
+  "seed_data_creation": "Created ~5 TEST_iter40 curator_posts via qa_bob & qa_alice tokens (used for is_official coercion tests).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob's curator_areas = [books, films, series]. Alice is admin. Both are curators per Firestore fixture. Toggle behaviour is driven by frontend office.js `officialAreas` Set. Popover system in badge-popover.js works via event delegation — imported side-effectually from notifications.js. New switch UI uses .office-official-switch (CSS in style.css)."
+}

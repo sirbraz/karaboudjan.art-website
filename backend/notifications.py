@@ -455,6 +455,9 @@ async def list_my_notifications(
     limit: int = Query(30, ge=1, le=100),
     user: dict = Depends(require_firebase_user),
 ):
+    # 7-day rolling window — anything older is hidden from the panel.
+    from datetime import timedelta as _td
+    cutoff = (datetime.now(timezone.utc) - _td(days=7)).isoformat()
     q = fs.collection(NOTIF_COL).where(
         filter=firestore.FieldFilter("user_uid", "==", user["uid"])
     ).limit(limit * 4)
@@ -463,6 +466,8 @@ async def list_my_notifications(
         d = snap.to_dict() or {}
         if unread and d.get("read"):
             continue
+        if (d.get("created_at") or "") < cutoff:
+            continue
         items.append(d)
     items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
     return {"results": items[:limit]}
@@ -470,13 +475,15 @@ async def list_my_notifications(
 
 @notif_router.get("/notifications/me/unread-count")
 async def unread_count(user: dict = Depends(require_firebase_user)):
+    from datetime import timedelta as _td
+    cutoff = (datetime.now(timezone.utc) - _td(days=7)).isoformat()
     q = fs.collection(NOTIF_COL).where(
         filter=firestore.FieldFilter("user_uid", "==", user["uid"])
     ).limit(200)
     count = 0
     for snap in q.stream():
         d = snap.to_dict() or {}
-        if not d.get("read"):
+        if not d.get("read") and (d.get("created_at") or "") >= cutoff:
             count += 1
     return {"count": count}
 

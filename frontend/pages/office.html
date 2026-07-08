@@ -38,7 +38,8 @@
     <main class="admin-shell" id="office-shell" hidden>
       <h1>My Office</h1>
       <p class="admin-subtitle">
-        Bem-vindo(a), curador(a). Aqui você gerencia suas publicações e recomendações.
+        Bem-vindo(a) ao seu escritório. Publique artigos e recomende obras — qualquer área está aberta a todos.
+        Curadores(as) oficiais têm o poder extra de marcar o post com o selo dourado <span aria-hidden="true">◈</span> <em>curadoria oficial</em>.
       </p>
 
       <div class="auth-info" id="areas-info" data-testid="office-areas-info"></div>
@@ -57,7 +58,7 @@
 
       <section class="office-pane" data-pane="publications">
         <p class="section-desc" style="margin-bottom:14px">
-          Escreva ensaios e resenhas. Só é possível publicar em áreas liberadas pelo admin.
+          Escreva ensaios, resenhas e artigos livres. Qualquer área está liberada; curadores oficiais podem marcar o post como Artigo Oficial.
         </p>
         <button class="settings-action-btn" data-testid="office-new-publication">Nova publicação</button>
         <div class="office-empty" data-testid="office-publications-empty">
@@ -127,12 +128,12 @@
     <main class="auth-shell" id="loading"><section class="auth-card"><h1>Carregando…</h1></section></main>
     <main class="auth-shell" id="denied" hidden>
       <section class="auth-card">
-        <h1>Só curadores</h1>
+        <h1>Entre para publicar</h1>
         <p class="auth-subtitle">
-          Esta área é exclusiva para curadores do Karaboudjan.art.
-          Se você acredita que deveria estar aqui, fale com um administrador.
+          O My Office está aberto a qualquer usuário(a) autenticado(a).
+          Faça login (ou crie uma conta) para escrever artigos e recomendações.
         </p>
-        <p class="auth-footer"><a href="/">Voltar ao início</a></p>
+        <p class="auth-footer"><a href="login.html">Ir para o login</a> · <a href="/">Voltar ao início</a></p>
       </section>
     </main>
 

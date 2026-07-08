@@ -53,13 +53,23 @@ def _load_profile(uid: str) -> dict:
     return _serialize_user(uid, snap.to_dict())
 
 
-def _require_curator_for_area(uid: str, area: str) -> dict:
+def _load_author_for_post(uid: str, area: str, want_official: bool) -> tuple[dict, bool]:
+    """Load the caller's profile and determine whether the post should be
+    stamped as `is_official=True`. Any logged-in user can publish in any
+    area — the "official" tag only unlocks for curators whose
+    `curator_areas` includes the selected area. If a non-curator asks for
+    `want_official=True`, we silently coerce it to False (soft-deny — no
+    error). Admins are treated as curators of every area.
+    """
     profile = _load_profile(uid)
-    if not profile.get("is_curator"):
-        raise HTTPException(status_code=403, detail="not_curator")
-    if area not in (profile.get("curator_areas") or []):
-        raise HTTPException(status_code=403, detail="area_not_allowed")
-    return profile
+    is_official = False
+    if want_official:
+        areas = profile.get("curator_areas") or []
+        if profile.get("is_admin"):
+            is_official = True
+        elif profile.get("is_curator") and area in areas:
+            is_official = True
+    return profile, is_official
 
 
 class PublicationIn(BaseModel):
@@ -67,6 +77,7 @@ class PublicationIn(BaseModel):
     title: str = Field(min_length=3, max_length=140)
     body:  str = Field(min_length=10, max_length=8000)
     cover_image: Optional[str] = Field(default=None, max_length=500)
+    is_official: Optional[bool] = False
 
 
 class PublicationEditIn(BaseModel):
@@ -76,6 +87,7 @@ class PublicationEditIn(BaseModel):
     cover_image: Optional[str] = Field(default=None, max_length=500)
     archived: Optional[bool] = None
     area: Optional[Literal["books", "films", "series", "people"]] = None
+    is_official: Optional[bool] = None
 
 
 class RecommendationIn(BaseModel):
@@ -83,6 +95,7 @@ class RecommendationIn(BaseModel):
     title: str = Field(min_length=2, max_length=140)
     blurb: str = Field(min_length=4, max_length=500)
     book_id: Optional[str] = Field(default=None, max_length=64)
+    is_official: Optional[bool] = False
 
 
 def _serialize_post(doc: dict) -> dict:
@@ -97,6 +110,7 @@ def _serialize_post(doc: dict) -> dict:
         "book_id": doc.get("book_id"),
         "cover_image": doc.get("cover_image") or "",
         "cover_seed": doc.get("cover_seed") or "",
+        "is_official": bool(doc.get("is_official") or False),
         "author_uid": doc.get("author_uid"),
         "author_username": doc.get("author_username"),
         "author_name": doc.get("author_name"),
@@ -146,7 +160,7 @@ def _attach_author(uid: str, profile: dict, payload: dict) -> dict:
 
 @posts_router.post("/posts/publications")
 async def create_publication(body: PublicationIn, user: dict = Depends(require_firebase_user)):
-    profile = _require_curator_for_area(user["uid"], body.area)
+    profile, is_official = _load_author_for_post(user["uid"], body.area, bool(body.is_official))
     pid = uuid.uuid4().hex
     doc = {
         "id": pid, "kind": "publication",
@@ -155,6 +169,7 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
         "cover_image": (body.cover_image or "").strip() or "",
         # Random-ish seed so cover-less posts get a stable coloured placeholder
         "cover_seed": pid[:8],
+        "is_official": is_official,
         "created_at": _now(),
     }
     _attach_author(user["uid"], profile, doc)
@@ -206,6 +221,17 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
         updates["archived"] = bool(body.archived)
     if body.area is not None:
         updates["area"] = body.area
+        content_changed = True
+    if body.is_official is not None:
+        # Re-validate: only curators of the (new or existing) area — or admins —
+        # can flip `is_official=True`. Anyone can turn it off.
+        target_area = updates.get("area") or doc.get("area") or ""
+        author_uid = doc.get("author_uid") or ""
+        if body.is_official:
+            _, allowed = _load_author_for_post(author_uid, target_area, True)
+            updates["is_official"] = bool(allowed)
+        else:
+            updates["is_official"] = False
         content_changed = True
 
     if not updates:
@@ -263,13 +289,14 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
 
 @posts_router.post("/posts/recommendations")
 async def create_recommendation(body: RecommendationIn, user: dict = Depends(require_firebase_user)):
-    profile = _require_curator_for_area(user["uid"], body.area)
+    profile, is_official = _load_author_for_post(user["uid"], body.area, bool(body.is_official))
     pid = uuid.uuid4().hex
     doc = {
         "id": pid, "kind": "recommendation",
         "area": body.area, "title": body.title.strip(),
         "blurb": body.blurb.strip(),
         "book_id": (body.book_id or "").strip() or None,
+        "is_official": is_official,
         "created_at": _now(),
     }
     _attach_author(user["uid"], profile, doc)

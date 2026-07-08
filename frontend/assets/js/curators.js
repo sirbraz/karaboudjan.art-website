@@ -46,6 +46,14 @@ function renderCard(entry) {
     ? `<img class="curator-card__avatar" src="${c.image.startsWith('/api/') ? c.image : proxied(c.image, { w: 128, q: 80 })}" alt="" onerror="this.remove()"/>`
     : `<span class="curator-card__avatar curator-card__avatar--initial">${(c.name || c.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
 
+  const officialAreasCount = Array.isArray(c.curator_areas) ? c.curator_areas.length : 0;
+  const officialAreasBadge = officialAreasCount > 0
+    ? `<div class="curator-card__official-count" data-testid="curator-official-count-${c.username}" title="${officialAreasCount} ${officialAreasCount === 1 ? 'área oficial' : 'áreas oficiais'} de curadoria">
+         <span class="curator-card__official-count-icon" aria-hidden="true">◈</span>
+         ${officialAreasCount} ${officialAreasCount === 1 ? "área oficial" : "áreas oficiais"}
+       </div>`
+    : "";
+
   // If the collection has a custom cover_image, show that as a single
   // full-bleed background. Otherwise fall back to the 4-item post-cover
   // mosaic built from the collection's top preview posts.
@@ -100,6 +108,7 @@ function renderCard(entry) {
             ${esc(c.name || c.username || "Anônimo")}${badge}
           </a>
           <div class="curator-card__handle">@${esc(c.username || "")}</div>
+          ${officialAreasBadge}
         </div>
       </div>
       <div class="curator-card__areas">${areas || `<span class="curator-card__area">Sem áreas definidas</span>`}</div>
