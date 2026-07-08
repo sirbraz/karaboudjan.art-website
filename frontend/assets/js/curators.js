@@ -115,6 +115,11 @@ function renderCard(entry) {
     </article>`;
 }
 
+// Module-level cache of the current fetched results so we can re-filter
+// client-side (e.g. toggling "só oficiais") without hitting the network.
+let _lastResults = [];
+let _onlyOfficial = false;
+
 async function load(area) {
   const grid = document.getElementById("curators-grid");
   grid.innerHTML = `<p class="curators-loading" data-testid="curators-loading">Carregando…</p>`;
@@ -123,33 +128,66 @@ async function load(area) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const { results } = await r.json();
-    if (!Array.isArray(results) || results.length === 0) {
-      grid.innerHTML = `<p class="curators-empty" data-testid="curators-empty">Nenhum curador ativo nesta área nos últimos 30 dias.</p>`;
-      return;
-    }
-    grid.innerHTML = results.map(renderCard).join("");
-    // Whole-card click → profile (ignoring interactive descendants)
-    grid.querySelectorAll("article.curator-card--clickable").forEach((card) => {
-      card.addEventListener("click", (e) => {
-        if (e.target.closest("a, button, input, select, textarea")) return;
-        const url = card.dataset.profileUrl;
-        if (url) window.location.href = url;
-      });
-    });
+    _lastResults = Array.isArray(results) ? results : [];
+    renderFromCache();
   } catch (e) {
     console.warn("curators load failed", e);
     grid.innerHTML = `<p class="curators-empty">Não foi possível carregar os curadores. Tente novamente em instantes.</p>`;
   }
 }
 
+// Re-render the grid from the module cache, applying the current "só oficiais"
+// filter + sort. Extracted so toggling the filter doesn't re-fetch.
+function renderFromCache() {
+  const grid = document.getElementById("curators-grid");
+  let items = _lastResults.slice();
+  if (_onlyOfficial) {
+    items = items.filter((entry) => {
+      const c = entry.curator || {};
+      const areas = Array.isArray(c.curator_areas) ? c.curator_areas : [];
+      return areas.length > 0;
+    });
+    // Sort by number of curated areas DESC. Ties broken by existing order
+    // (which reflects the backend's "featured" ranking).
+    items.sort((a, b) => {
+      const la = ((a.curator && a.curator.curator_areas) || []).length;
+      const lb = ((b.curator && b.curator.curator_areas) || []).length;
+      return lb - la;
+    });
+  }
+  if (items.length === 0) {
+    grid.innerHTML = `<p class="curators-empty" data-testid="curators-empty">${_onlyOfficial ? "Nenhum curador oficial nessa área ainda." : "Nenhum curador ativo nesta área nos últimos 30 dias."}</p>`;
+    return;
+  }
+  grid.innerHTML = items.map(renderCard).join("");
+  grid.querySelectorAll("article.curator-card--clickable").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("a, button, input, select, textarea")) return;
+      const url = card.dataset.profileUrl;
+      if (url) window.location.href = url;
+    });
+  });
+}
+
 function wireFilters() {
-  const chips = document.querySelectorAll("#curators-filters .explore-filter");
+  const chips = document.querySelectorAll("#curators-filters .explore-filter[data-area]");
   chips.forEach((chip) => {
     chip.addEventListener("click", () => {
       chips.forEach((c) => c.setAttribute("aria-pressed", c === chip ? "true" : "false"));
       load(chip.dataset.area || "");
     });
   });
+  // "Só oficiais" is an independent toggle — combines with the area chips
+  // instead of replacing them, so users can filter by both.
+  const officialBtn = document.getElementById("curators-only-official");
+  if (officialBtn) {
+    officialBtn.addEventListener("click", () => {
+      _onlyOfficial = !_onlyOfficial;
+      officialBtn.setAttribute("aria-pressed", _onlyOfficial ? "true" : "false");
+      officialBtn.classList.toggle("is-active", _onlyOfficial);
+      renderFromCache();
+    });
+  }
 }
 
 window.addEventListener("DOMContentLoaded", () => {

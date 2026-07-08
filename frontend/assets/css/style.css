@@ -766,8 +766,26 @@ img.notif-avatar { object-fit: cover; }
     flex-shrink: 0;
 }
 
-@media (max-width: 500px) {
-    .notif-panel { right: -12px; }
+@media (max-width: 640px) {
+    /* On mobile the bell sits at the right edge of the header, so a panel
+       anchored at `right: 0` (width ~340px) overflows leftward off-screen.
+       Switch to fixed positioning that clamps to the viewport with a small
+       horizontal margin, giving the panel the full width it needs. */
+    .notif-panel {
+        position: fixed;
+        top: 62px;
+        right: 8px;
+        left: 8px;
+        width: auto;
+        max-width: none;
+        max-height: calc(100vh - 84px);
+        display: flex;
+        flex-direction: column;
+    }
+    .notif-panel__list {
+        max-height: none;
+        flex: 1;
+    }
 }
 
 /* Share button on network posts */
@@ -3090,6 +3108,36 @@ img.exp-col-card__avatar { object-fit: cover; }
     background: #0088A9;
     color: #fff;
     border-color: #0088A9;
+}
+
+/* "Só oficiais" — golden toggle (independent of area chips) */
+.explore-filter--official {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: rgba(176, 141, 87, 0.42);
+    color: #7A5A1F;
+    background: rgba(207, 168, 79, 0.06);
+    font-weight: 600;
+    margin-left: 4px;
+}
+.explore-filter--official:hover {
+    border-color: #B08D57;
+    color: #B08D57;
+    background: rgba(207, 168, 79, 0.12);
+}
+.explore-filter--official.is-active,
+.explore-filter--official[aria-pressed="true"] {
+    background: linear-gradient(135deg, #B08D57 0%, #8A6C1F 100%);
+    color: #FAF6ED;
+    border-color: #7A5A1F;
+    box-shadow: 0 4px 10px -4px rgba(176, 141, 87, 0.5);
+}
+.curators-only-official__icon {
+    font-size: 0.95rem;
+    line-height: 1;
+    display: inline-block;
+    filter: drop-shadow(0 0 3px rgba(207, 168, 79, 0.55));
 }
 
 /* =========================================================================
