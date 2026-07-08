@@ -798,12 +798,27 @@ async function renderComments(p) {
         method: "POST", body: JSON.stringify({ body }),
       });
       if (!r.ok) throw new Error(await r.text());
+      const created = await r.json();
       bodyEl.value = "";
       rem.textContent = "800 caracteres";
       await loadComments(p.id);
       // bump counter
       const el = document.getElementById("post-cmt-count");
       el.textContent = (parseInt(el.textContent, 10) || 0) + 1;
+      // Rola até o comentário recém-publicado + aplica o flash dourado —
+      // reaproveita o mesmo mecanismo usado pelos deep-links do painel de
+      // denúncias, garantindo consistência visual.
+      const newId = created && created.id;
+      if (newId) {
+        requestAnimationFrame(() => {
+          const target = document.getElementById(`comment-${newId}`);
+          if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            target.classList.add("wall-item--flash");
+            setTimeout(() => target.classList.remove("wall-item--flash"), 2400);
+          }
+        });
+      }
     } catch (e) {
       errEl.textContent = `Erro: ${e.message}`;
     } finally {
@@ -1072,9 +1087,21 @@ function wireCommentActions(postId) {
             method: "POST", body: JSON.stringify({ body, parent_id: parentId }),
           });
           if (r.ok) {
+            const created = await r.json();
             await loadComments(postId);
             const el = document.getElementById("post-cmt-count");
             el.textContent = (parseInt(el.textContent, 10) || 0) + 1;
+            const newId = created && created.id;
+            if (newId) {
+              requestAnimationFrame(() => {
+                const target = document.getElementById(`comment-${newId}`);
+                if (target) {
+                  target.scrollIntoView({ behavior: "smooth", block: "center" });
+                  target.classList.add("wall-item--flash");
+                  setTimeout(() => target.classList.remove("wall-item--flash"), 2400);
+                }
+              });
+            }
           }
         } finally {
           submitBtn.disabled = false; submitBtn.textContent = "Responder";

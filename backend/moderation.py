@@ -382,15 +382,33 @@ async def lift_suspension(body: LiftIn, _: dict = Depends(require_admin)):
 
 
 # ---------- Warnings (Home banners for 3-strike system) ----------
+# Mensagens explicam onde o usuário está NA escala e o que vem depois. A
+# ideia é o banner sozinho ser um mini-manual da política de moderação.
+STRIKE_POLICY_TEXT = (
+    "Nosso sistema é 3-strikes:  "
+    "1º strike = aviso  ·  "
+    "2º strike = suspensão de 7 dias  ·  "
+    "3º strike = suspensão de 30 dias  ·  "
+    "4º strike (denúncia validada) = banimento com 7 dias corridos para recurso; "
+    "após esse prazo a conta é apagada em definitivo."
+)
 SEVERITY_COPY = {
-    "warn":   {"title": "Você recebeu um aviso da moderação",
-               "message": "Nossa moderação analisou uma denúncia sobre uma publicação sua e considerou procedente. Este é um aviso — não há restrições na sua conta ainda."},
-    "susp7":  {"title": "Sua conta está suspensa por 7 dias",
-               "message": "Este é o 2º strike. Você pode ler o site normalmente, mas ações de escrita (publicar, comentar, seguir, salvar) estão bloqueadas até a data indicada."},
-    "susp30": {"title": "Sua conta está suspensa por 30 dias",
-               "message": "Este é o 3º strike. Ações de escrita estão bloqueadas. O próximo strike bane sua conta permanentemente."},
-    "perma":  {"title": "Sua conta foi banida",
-               "message": "Você acumulou 4+ strikes. Sua conta está permanentemente banida das ações de escrita. Para contestar, escreva para moderacao@karaboudjan.art."},
+    "warn":   {"title": "1º strike — você recebeu um aviso da moderação",
+               "message": ("Nossa moderação analisou uma denúncia sobre um conteúdo seu e considerou procedente. "
+                           "Este é o 1º de 3 strikes — não há restrições na sua conta ainda. "
+                           "O próximo strike gera uma suspensão de 7 dias.\n\n" + STRIKE_POLICY_TEXT)},
+    "susp7":  {"title": "2º strike — sua conta está suspensa por 7 dias",
+               "message": ("Você pode ler o site normalmente, mas ações de escrita (publicar, comentar, seguir, salvar) "
+                           "estão bloqueadas até a data indicada. O 3º strike gera uma suspensão de 30 dias.\n\n"
+                           + STRIKE_POLICY_TEXT)},
+    "susp30": {"title": "3º strike — sua conta está suspensa por 30 dias",
+               "message": ("Ações de escrita estão bloqueadas até a data indicada. O próximo strike bane sua conta "
+                           "permanentemente, com uma janela de 7 dias corridos para recurso antes da exclusão definitiva.\n\n"
+                           + STRIKE_POLICY_TEXT)},
+    "perma":  {"title": "4º strike — sua conta foi banida",
+               "message": ("Você acumulou 4 strikes procedentes. Sua conta foi banida e será apagada em definitivo em 7 dias corridos. "
+                           "Se acredita que houve engano, envie um recurso para moderacao@karaboudjan.art dentro desse prazo. "
+                           "Sem manifestação até lá, todos os seus dados serão removidos.\n\n" + STRIKE_POLICY_TEXT)},
 }
 
 
