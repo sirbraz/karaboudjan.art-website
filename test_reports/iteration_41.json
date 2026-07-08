@@ -1,0 +1,23 @@
+{
+  "summary": "Iteration 41 — validated (a) POST /api/posts/{id}/curator-pick: toggle on/off works, 400 own_post, 400 already_official, 403 not_curator_of_area, 404 not_found; picked_by_uid/username/name/image/at surfaced by GET /posts/{id}. (b) Frontend /pages/post.html: when a post has picked_by_uid && !is_official, the silver seal [data-testid=post-curator-pick] with ✦ icon renders next to the area chip (label 'selecionado por curador oficial'). Clicking opens the badge-popover with title 'Selecionado por Curador Oficial'. Gold official seal is NOT rendered simultaneously. (c) When Bob (curator of films) views Alice's picked non-official post, [data-testid=post-curator-pick-btn] appears with is-picked state and text '✦ Destacado por você — clique para remover'. (d) /pages/library.html shows 12 items/page on mobile 390x844 and 15/page on desktop 1280x900 (asserted via [data-testid=library-grid] > * count). (e) /pages/curators.html on 390 viewport: .hof-trophy-link is position:static, order:3, positioned below h1+p (top ~316 vs h1 ~152); on desktop it goes back to position:absolute. (f) Home cards for 'Explorar coleções' render .exp-col-card__cover--single (full-bleed background-image) when collection has cover_image; falls back to 2x2 mosaic when it doesn't (observed 1 single + 1 mosaic on live home).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": { "ui_bugs": [], "integration_issues": [], "design_issues": [] },
+  "test_report_links": [
+    "/app/backend/tests/test_iter41_curator_pick.py",
+    "/app/test_reports/pytest/iter41_pytest.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "posts.py toggle_curator_pick: correctly rejects own_post BEFORE checking already_official; order matters for author who is also curator. Good.",
+    "posts.py returns 'picked_by_uid' etc only via merge/DELETE_FIELD — no orphan fields remain after toggle-off (verified via GET). Good.",
+    "post.js renderCuratorPickAction: button remains visible even when post is already picked by someone else — allows 'transfer' (which the backend supports by overwriting picked_by_uid). This is by design per the endpoint docstring; confirm with PM this is desired UX (no confirmation modal before overriding another curator's pick).",
+    "badge-popover.js: delegation covers both .post-view__pick-seal and .post-view__official-seal; popover text hardcoded to Portuguese (fine, app is single-locale)."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "100% (6/6)", "frontend": "100% (5/5 flows)" },
+  "test_credentials": "qa.alice@example.com (admin) / qa.bob@example.com (curator books/films/series) — Test1234!",
+  "seed_data_creation": "Created several TEST_iter41 posts (Alice/Bob) via /api/posts/publications during pytest + one persistent picked post id=f076b80fc6bb459aa8d850c8366fabd2 for UI verification.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob areas = books/films/series. Alice is admin. Silver seal ONLY appears when picked_by_uid && !is_official. If a post has both (admin sets is_official=true after a pick), UI prioritises gold. The pick button transfers picks between curators without confirmation — flag if PM expects a modal."
+}

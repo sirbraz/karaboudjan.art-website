@@ -111,6 +111,14 @@ def _serialize_post(doc: dict) -> dict:
         "cover_image": doc.get("cover_image") or "",
         "cover_seed": doc.get("cover_seed") or "",
         "is_official": bool(doc.get("is_official") or False),
+        # Curator Pick — an OFFICIAL curator (of the post's area or admin)
+        # can promote another user's non-official post to a highlighted
+        # "Selecionado por Curador Oficial" state. Distinct from is_official.
+        "picked_by_uid":      doc.get("picked_by_uid") or None,
+        "picked_by_username": doc.get("picked_by_username") or None,
+        "picked_by_name":     doc.get("picked_by_name") or None,
+        "picked_by_image":    doc.get("picked_by_image") or None,
+        "picked_at":          doc.get("picked_at") or None,
         "author_uid": doc.get("author_uid"),
         "author_username": doc.get("author_username"),
         "author_name": doc.get("author_name"),
@@ -744,6 +752,70 @@ async def admin_purge_expired(user: dict = Depends(require_firebase_user)):
     except Exception:
         pass
     return {"ok": True, "deleted": deleted}
+
+
+@posts_router.post("/posts/{post_id}/curator-pick")
+async def toggle_curator_pick(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Editorial highlight. An OFFICIAL curator of the post's area — or an
+    admin — can promote a non-official post authored by SOMEONE ELSE to a
+    'Selecionado por Curador Oficial' state.
+
+    Rules:
+      • Caller must be curator of post.area (or admin). Otherwise 403.
+      • Cannot pick your own posts (400 own_post).
+      • Cannot pick official posts — they already carry a stronger seal (400 already_official).
+      • Idempotent toggle: if picked by the same curator already, unpicks.
+        If another curator picked it, transfers the pick to the caller.
+
+    Notifies the author of the pick (in-app + web push).
+    """
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    if doc.get("author_uid") == user["uid"]:
+        raise HTTPException(status_code=400, detail="own_post")
+    if doc.get("is_official"):
+        raise HTTPException(status_code=400, detail="already_official")
+
+    caller_profile = _load_profile(user["uid"])
+    is_admin = bool(caller_profile.get("is_admin"))
+    caller_areas = set(caller_profile.get("curator_areas") or [])
+    post_area = doc.get("area") or ""
+    if not is_admin and not (caller_profile.get("is_curator") and post_area in caller_areas):
+        raise HTTPException(status_code=403, detail="not_curator_of_area")
+
+    already_picked_by_me = doc.get("picked_by_uid") == user["uid"]
+    if already_picked_by_me:
+        # Toggle off
+        ref.set({
+            "picked_by_uid":      firestore.DELETE_FIELD,
+            "picked_by_username": firestore.DELETE_FIELD,
+            "picked_by_name":     firestore.DELETE_FIELD,
+            "picked_by_image":    firestore.DELETE_FIELD,
+            "picked_at":          firestore.DELETE_FIELD,
+        }, merge=True)
+        return {"ok": True, "picked": False}
+
+    now_iso = _now()
+    ref.set({
+        "picked_by_uid":      user["uid"],
+        "picked_by_username": caller_profile.get("username") or "",
+        "picked_by_name":     caller_profile.get("name") or caller_profile.get("username") or "",
+        "picked_by_image":    caller_profile.get("image") or "",
+        "picked_at":          now_iso,
+    }, merge=True)
+
+    # Notify the author (once per pick — subsequent toggles won't re-fire)
+    try:
+        from notifications import create_curator_pick_notification
+        create_curator_pick_notification(doc.get("author_uid", ""), user["uid"], {**doc, "id": post_id})
+    except Exception as e:
+        logger.warning("curator pick notif skipped: %s", e)
+
+    return {"ok": True, "picked": True, "picked_at": now_iso,
+            "picked_by_username": caller_profile.get("username")}
 
 
 __all__ = ["posts_router"]

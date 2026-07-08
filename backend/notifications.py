@@ -59,6 +59,42 @@ def _actor_snapshot(actor_uid: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def create_curator_pick_notification(author_uid: str, curator_uid: str, post_doc: dict) -> None:
+    """Notify a user when their post is promoted to 'Selecionado por Curador
+    Oficial' by an official curator. Different visual affordance from the
+    plain 'post_favorited' notif — this is editorial recognition."""
+    if not author_uid or author_uid == curator_uid:
+        return
+    try:
+        actor = _actor_snapshot(curator_uid)
+        nid = uuid.uuid4().hex
+        doc = {
+            "id": nid,
+            "user_uid": author_uid,
+            "kind": "curator_pick",
+            "post_id":    post_doc.get("id"),
+            "post_title": post_doc.get("title", ""),
+            "post_kind":  post_doc.get("kind"),
+            "post_area":  post_doc.get("area"),
+            "created_at": _now(),
+            "read": False,
+            **actor,
+        }
+        fs.collection(NOTIF_COL).document(nid).set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                author_uid,
+                title="Seu artigo foi destacado ✦",
+                body_text=f"{actor.get('actor_name') or actor.get('actor_username')} (curador(a) oficial) selecionou '{post_doc.get('title', '')}' como destaque editorial.",
+                url=f"/pages/post.html?id={post_doc.get('id', '')}",
+            )
+        except Exception as e:
+            logger.warning("push (curator pick) skipped: %s", e)
+    except Exception as e:
+        logger.warning("curator pick notif failed: %s", e)
+
+
 def create_favorite_notification(author_uid: str, actor_uid: str, post_doc: dict) -> None:
     """Notify a curator when someone favorites their post."""
     if author_uid == actor_uid:
@@ -551,6 +587,7 @@ __all__ = [
     "create_comment_notification",
     "create_collection_item_notifications",
     "create_badge_unlocked_notification",
+    "create_curator_pick_notification",
 ]
 
 

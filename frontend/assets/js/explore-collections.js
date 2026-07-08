@@ -32,11 +32,20 @@ function cardHTML(entry, testidPrefix) {
   const previews = (entry.preview_posts || []).slice(0, 4);
   const link = `pages/collection.html?id=${encodeURIComponent(c.id)}`;
 
-  const tiles = [];
-  for (let i = 0; i < 4; i++) tiles.push(tileFor(previews[i]));
-  const coverHTML = previews.length
-    ? `<div class="exp-col-card__cover">${tiles.join("")}</div>`
-    : `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+  // If the collection has a custom cover image uploaded by its owner,
+  // that takes precedence over the 4-post mosaic — it's the persistent
+  // visual identity of the collection until the owner removes it.
+  let coverHTML;
+  if (c.cover_image) {
+    const src = c.cover_image.startsWith("/api/") ? c.cover_image : proxied(c.cover_image, { w: 480, q: 82 });
+    coverHTML = `<div class="exp-col-card__cover exp-col-card__cover--single" style="background-image:url('${src}')"></div>`;
+  } else if (previews.length) {
+    const tiles = [];
+    for (let i = 0; i < 4; i++) tiles.push(tileFor(previews[i]));
+    coverHTML = `<div class="exp-col-card__cover">${tiles.join("")}</div>`;
+  } else {
+    coverHTML = `<div class="exp-col-card__cover exp-col-card__cover--empty">Coleção vazia</div>`;
+  }
 
   const ownerAvatar = owner.image
     ? `<img class="exp-col-card__avatar" src="${owner.image.startsWith('/api/') ? owner.image : proxied(owner.image, { w: 64, q: 80 })}" alt="" onerror="this.remove()"/>`

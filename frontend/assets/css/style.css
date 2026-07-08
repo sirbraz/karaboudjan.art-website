@@ -993,7 +993,72 @@ img.notif-avatar { object-fit: cover; }
 @media (max-width: 640px) {
     .post-view__official-seal-label { display: none; }
     .post-view__official-seal { padding: 4px 8px; }
+    .post-view__pick-seal-label { display: none; }
+    .post-view__pick-seal { padding: 4px 8px; }
 }
+
+/* "Selecionado por Curador Oficial" — editorial pick. Silver/teal palette to
+   clearly distinguish from the gold "curadoria oficial" seal above. */
+.post-view__pick-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(107, 130, 155, 0.14), rgba(75, 92, 115, 0.08));
+    color: #3F4E63;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    border: 1px solid rgba(107, 130, 155, 0.32);
+    line-height: 1;
+    animation: postSealFadeIn 0.35s ease-out;
+    cursor: pointer;
+    transition: transform 0.14s ease, filter 0.14s ease;
+}
+.post-view__pick-seal:hover,
+.post-view__pick-seal:focus-visible {
+    transform: translateY(-1px) scale(1.04);
+    filter: brightness(1.05);
+}
+.post-view__pick-seal-icon {
+    color: #6B829B;
+    font-size: 0.9rem;
+    line-height: 1;
+    display: inline-block;
+    filter: drop-shadow(0 0 3px rgba(107, 130, 155, 0.55));
+}
+
+/* "Selecionar como destaque" — curator-only pick button. Lives inside
+   #post-owner-actions so it inherits the row layout. */
+.post-view__pick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #E7ECF3 0%, #C7D0DD 100%);
+    color: #3F4E63;
+    border: 1px solid rgba(107, 130, 155, 0.40);
+    font-family: "Poppins", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    letter-spacing: 0.01em;
+}
+.post-view__pick-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -6px rgba(107, 130, 155, 0.35);
+    filter: brightness(1.03);
+}
+.post-view__pick-btn.is-picked {
+    background: linear-gradient(135deg, #6B829B 0%, #3F4E63 100%);
+    color: #fff;
+    border-color: transparent;
+}
+.post-view__pick-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .post-view__kind {
     color: #9ca3af;
     text-transform: uppercase;
@@ -3277,10 +3342,32 @@ img.exp-col-card__avatar { object-fit: cover; }
 .hof-trophy-link:hover .hof-trophy-link__arrow { transform: translateX(3px); }
 
 @media (max-width: 620px) {
+    /* On mobile the hero switches to a vertical stack (title → paragraph →
+       trophy button). Absolute positioning on <620px overlapped the title,
+       so we let the button flow at the end of the block where it reads as a
+       secondary CTA, not a corner decoration. */
+    .curators-hero {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding-top: 4px;
+    }
+    .curators-hero h1  { order: 1; }
+    .curators-hero p   { order: 2; margin-bottom: 4px; }
     .hof-trophy-link {
         position: static;
+        order: 3;
         display: inline-flex;
-        margin-top: 12px;
+        margin-top: 14px;
+        margin-left: 0;
+        align-self: flex-start;
+        padding: 9px 14px 9px 10px;
+        font-size: 0.82rem;
+    }
+    .hof-trophy-link__icon {
+        width: 24px; height: 24px;
+        font-size: 0.9rem;
     }
 }
 

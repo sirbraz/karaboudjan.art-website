@@ -34,6 +34,11 @@ function renderCard(p) {
     ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
     : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
   const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
+  const editorialSeal = p.is_official
+    ? `<span class="post-view__official-seal post-view__official-seal--card" data-testid="feed-official-${p.id}"><span class="post-view__official-seal-icon" aria-hidden="true">◈</span><span class="post-view__official-seal-label">Oficial</span></span>`
+    : p.picked_by_uid
+      ? `<span class="post-view__pick-seal post-view__pick-seal--card" data-testid="feed-pick-${p.id}" data-popover-type="curator-pick"><span class="post-view__pick-seal-icon" aria-hidden="true">✦</span><span class="post-view__pick-seal-label">Destaque</span></span>`
+      : "";
   const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
   const preview = rawPreview.slice(0, 200);
   const previewTail = rawPreview.length > 200 ? "…" : "";
@@ -47,6 +52,7 @@ function renderCard(p) {
           <span class="network-post__name">${esc(p.author_name || p.author_username)}${badge}</span>
         </a>
         <span class="network-post__area">${AREA_LABEL[p.area] || p.area}</span>
+        ${editorialSeal}
         <span class="network-post__kind">${kindLabel}</span>
         <time class="network-post__time">${fmtDate(p.created_at)}</time>
       </header>

@@ -14,7 +14,12 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-const PAGE_SIZE = 15;
+const DESKTOP_PAGE_SIZE = 15;
+const MOBILE_PAGE_SIZE = 12;
+// On mobile the aspect-ratio 2:3 card grid gets denser vertically, so 12 is
+// a natural "page fill" without forcing the reader to scroll for two extra rows.
+const isMobileViewport = () => window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+const pageSize = () => (isMobileViewport() ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE);
 let allBooks = [];   // cached in-memory for pagination
 let currentPage = 1;
 let currentArea = "books"; // books | films | series
@@ -36,6 +41,7 @@ function renderPage() {
   const info = document.getElementById("library-pager-info");
   const prev = document.getElementById("library-prev");
   const next = document.getElementById("library-next");
+  const PAGE_SIZE = pageSize();
   const totalPages = Math.max(1, Math.ceil(allBooks.length / PAGE_SIZE));
   if (currentPage < 1) currentPage = 1;
   if (currentPage > totalPages) currentPage = totalPages;
@@ -166,6 +172,21 @@ window.addEventListener("DOMContentLoaded", () => {
     currentPage += 1;
     renderPage();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  // Re-render when the viewport crosses the mobile/desktop breakpoint so
+  // page size adapts (12 on mobile, 15 on desktop). Debounced.
+  let resizeTimer = null;
+  let lastMobile = isMobileViewport();
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const nowMobile = isMobileViewport();
+      if (nowMobile !== lastMobile) {
+        lastMobile = nowMobile;
+        currentPage = 1;
+        renderPage();
+      }
+    }, 200);
   });
   wireAreaPicker();
   loadArea(readAreaFromUrl());

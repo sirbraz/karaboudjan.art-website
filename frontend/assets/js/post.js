@@ -103,6 +103,23 @@ async function render() {
           authorName: p.author_name || p.author_username || "curador(a)",
         })).catch(() => { /* silent */ });
       }
+    } else if (p.picked_by_uid) {
+      // Editorial pick — a non-official post promoted by an official curator.
+      // Distinct visual: silver-ish "◇" glyph instead of the gold "◈".
+      const areaEl = document.getElementById("post-area");
+      if (areaEl) {
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.className = "post-view__pick-seal is-interactive";
+        pick.dataset.testid = "post-curator-pick";
+        pick.setAttribute("aria-label", `Selecionado por um Curador Oficial Karaboudjan — o que é isso?`);
+        pick.setAttribute("aria-haspopup", "dialog");
+        pick.setAttribute("aria-expanded", "false");
+        pick.dataset.popoverType = "curator-pick";
+        pick.dataset.popoverAuthor = p.picked_by_name || p.picked_by_username || "";
+        pick.innerHTML = `<span class="post-view__pick-seal-icon" aria-hidden="true">✦</span><span class="post-view__pick-seal-label">selecionado por curador oficial</span>`;
+        areaEl.insertAdjacentElement("afterend", pick);
+      }
     }
     if (p.edited_at) {
       const editedEl = document.getElementById("post-edited");
@@ -159,6 +176,7 @@ async function render() {
 
     // Owner actions (Edit / Archive / Delete) — visible to author OR admin
     await renderOwnerActions(p);
+    await renderCuratorPickAction(p);
     await mountVoteWidget(p);
 
     // Archived banner
@@ -1047,6 +1065,81 @@ function showNotFound() {
 }
 
 render();
+
+/**
+ * renderCuratorPickAction — shows a small "Selecionar como destaque" pill
+ * that lets an official curator (of this post's area) promote a common
+ * article to the "Selecionado por Curador Oficial" state. Toggling the pill
+ * calls POST /api/posts/{id}/curator-pick.
+ *
+ * Visible ONLY when:
+ *   • Caller is logged in;
+ *   • Caller is NOT the post's author;
+ *   • Post is NOT already `is_official`;
+ *   • Caller has post.area in curator_areas (or is admin).
+ */
+async function renderCuratorPickAction(p) {
+  if (p.is_official) return;
+  // Publications only — recommendations already have their own affordances.
+  if (p.kind !== "publication") return;
+
+  // Wait for auth
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  const me = auth.currentUser;
+  if (!me) return;
+  if (me.uid === p.author_uid) return;
+
+  let profile;
+  try {
+    const r = await apiFetch("/users/me");
+    if (!r.ok) return;
+    profile = await r.json();
+  } catch { return; }
+  const isAdmin = !!profile.is_admin;
+  const areas = Array.isArray(profile.curator_areas) ? profile.curator_areas : [];
+  const isCuratorOfArea = !!profile.is_curator && areas.includes(p.area);
+  if (!isAdmin && !isCuratorOfArea) return;
+
+  const host = document.getElementById("post-owner-actions") || document.querySelector(".post-view__meta");
+  if (!host) return;
+
+  const pickedByMe = p.picked_by_uid === me.uid;
+  const pickedByOther = !!(p.picked_by_uid && p.picked_by_uid !== me.uid);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "post-view__pick-btn" + (pickedByMe ? " is-picked" : "");
+  btn.dataset.testid = "post-curator-pick-btn";
+  const label = pickedByMe
+    ? "✦ Destacado por você — clique para remover"
+    : pickedByOther
+      ? `✦ Já destacado por @${p.picked_by_username || "curador"} — clique para transferir`
+      : "✦ Selecionar como destaque editorial";
+  btn.innerHTML = `<span>${label}</span>`;
+  host.appendChild(btn);
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.textContent = "…";
+    try {
+      const r = await apiFetch(`/posts/${encodeURIComponent(p.id)}/curator-pick`, { method: "POST" });
+      if (!r.ok) {
+        btn.disabled = false;
+        btn.textContent = original;
+        const { alertDialog } = await import("./ui-modal.js");
+        await alertDialog({ title: "Não foi possível destacar", message: `Erro ${r.status}. Tente novamente.` });
+        return;
+      }
+      // Full page reload to re-render the seal on the fresh post payload —
+      // avoids intricate optimistic patching of the DOM (area seal, popover
+      // metadata, curator name, etc.).
+      window.location.reload();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  });
+}
 
 /**
  * mountVoteWidget — Reddit-style upvote/downvote UI for publications.

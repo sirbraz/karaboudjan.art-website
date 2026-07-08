@@ -34,6 +34,7 @@ const CLOSE_DELAY_MS = 180;
 
 const BADGE_SELECTOR = [
   ".post-view__official-seal",
+  ".post-view__pick-seal",
   ".verified-badge",
   ".curator-badge",
   ".karaboudjan-badge",
@@ -49,6 +50,14 @@ const TYPE_DEFAULTS = {
     footer: "Posts sem este selo são artigos comuns — qualquer usuário(a) pode publicá-los livremente no My Office.",
     ctaHref: "/pages/curators.html",
     ctaLabel: "Ver curadores oficiais →",
+  },
+  "curator-pick": {
+    eyebrow: "Escolha editorial",
+    title: "Selecionado por Curador Oficial",
+    desc: "Um(a) curador(a) oficial da Karaboudjan.art destacou este artigo — escrito por qualquer usuário(a) da comunidade — como leitura recomendada da área. Diferente da <em>curadoria oficial</em>, o(a) autor(a) do post não precisa ser curador; a promoção é feita por reconhecimento editorial.",
+    footer: "Curadores oficiais podem promover ou remover a promoção a qualquer momento. Um post pode ser 'selecionado' por um curador de cada vez.",
+    ctaHref: "/pages/curators.html",
+    ctaLabel: "Ver curadores →",
   },
   "verified": {
     eyebrow: "Selo de perfil",
@@ -98,6 +107,7 @@ let mounted = false;
 function detectType(el) {
   if (el.dataset && el.dataset.popoverType) return el.dataset.popoverType;
   if (el.classList.contains("post-view__official-seal")) return "official-post";
+  if (el.classList.contains("post-view__pick-seal")) return "curator-pick";
   if (el.classList.contains("verified-badge")) return "verified";
   if (el.classList.contains("curator-badge"))  return "curator";
   if (el.classList.contains("karaboudjan-badge")) return "achievement";
@@ -219,6 +229,7 @@ function positionPopover() {
 
 function glyphFor(type, anchor) {
   if (type === "official-post") return "◈";
+  if (type === "curator-pick")  return "✦";
   // Reuse the badge's own SVG so the popover header mirrors what the user tapped.
   const inner = anchor.querySelector("svg");
   return inner ? inner.outerHTML : "◈";
