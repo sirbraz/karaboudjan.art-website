@@ -96,7 +96,13 @@ class VoteIn(BaseModel):
 @votes_router.post("/posts/{post_id}/vote")
 async def cast_vote(post_id: str, body: VoteIn, request: Request):
     """Set the caller's vote on `post_id`. value=0 removes the vote.
-    Works both authenticated and anonymously (IP+UA fingerprint)."""
+    Works both authenticated and anonymously (IP+UA fingerprint).
+
+    Uses a Firestore transaction so double-taps and concurrent votes from
+    the same voter can't produce inconsistent counters:
+      - read vote doc → compute deltas → write vote + post counters
+      atomically as a single unit.
+    """
     post_ref = fs.collection(POSTS_COL).document(post_id)
     post_snap = post_ref.get()
     if not post_snap.exists:
@@ -108,50 +114,56 @@ async def cast_vote(post_id: str, body: VoteIn, request: Request):
     if voter_type == "user" and post_doc.get("author_uid") == voter_key:
         raise HTTPException(status_code=400, detail="cannot_vote_own_post")
 
-    # Anti-spam: throttle anonymous voters.
+    # Anti-spam: throttle anonymous voters (kept OUTSIDE the transaction —
+    # rate-limit is best-effort and shouldn't be retried).
     if voter_type == "anon":
         _check_anon_rate_limit(voter_key)
 
     vid = _vote_id(voter_key, post_id)
     vref = fs.collection(VOTES_COL).document(vid)
-    existing = vref.get()
-    prev_value = int((existing.to_dict() or {}).get("value") or 0) if existing.exists else 0
     new_value = body.value
+    author_uid = post_doc.get("author_uid")
 
-    if prev_value == new_value:
-        return _current_totals(post_id, new_value)
+    @firestore.transactional
+    def _txn(tx):
+        existing = vref.get(transaction=tx)
+        prev_value = int((existing.to_dict() or {}).get("value") or 0) if existing.exists else 0
+        if prev_value == new_value:
+            return prev_value, 0, 0, 0
+        up_delta = int(new_value == 1) - int(prev_value == 1)
+        down_delta = int(new_value == -1) - int(prev_value == -1)
+        score_delta = new_value - prev_value
 
-    up_delta = int(new_value == 1) - int(prev_value == 1)
-    down_delta = int(new_value == -1) - int(prev_value == -1)
-    score_delta = new_value - prev_value
+        if new_value == 0:
+            if existing.exists:
+                tx.delete(vref)
+        else:
+            tx.set(vref, {
+                "post_uid": post_id,
+                "voter_key": voter_key,
+                "voter_type": voter_type,
+                "author_uid": author_uid,
+                "value": new_value,
+                "updated_at": firestore.SERVER_TIMESTAMP,
+            }, merge=True)
 
-    if new_value == 0:
-        if existing.exists:
-            vref.delete()
-    else:
-        vref.set({
-            "post_uid": post_id,
-            "voter_key": voter_key,
-            "voter_type": voter_type,
-            "author_uid": post_doc.get("author_uid"),
-            "value": new_value,
-            "updated_at": firestore.SERVER_TIMESTAMP,
+        tx.set(post_ref, {
+            "vote_up_count":   firestore.Increment(up_delta),
+            "vote_down_count": firestore.Increment(down_delta),
+            "vote_score":      firestore.Increment(score_delta),
         }, merge=True)
 
-    post_ref.set({
-        "vote_up_count":   firestore.Increment(up_delta),
-        "vote_down_count": firestore.Increment(down_delta),
-        "vote_score":      firestore.Increment(score_delta),
-    }, merge=True)
+        # Only signed-in votes bump the author's aggregate popularity score
+        # (anonymous votes count for the POST but not for the AUTHOR ranking,
+        # to reduce ranking-manipulation surface).
+        if voter_type == "user" and author_uid:
+            tx.set(fs.collection(USERS_COL).document(author_uid), {
+                "author_vote_score": firestore.Increment(score_delta),
+            }, merge=True)
 
-    # Only signed-in votes bump the author's aggregate popularity score
-    # (anonymous votes count for the POST but not for the AUTHOR ranking,
-    # to reduce ranking-manipulation surface).
-    if voter_type == "user" and post_doc.get("author_uid"):
-        fs.collection(USERS_COL).document(post_doc["author_uid"]).set({
-            "author_vote_score": firestore.Increment(score_delta),
-        }, merge=True)
+        return prev_value, up_delta, down_delta, score_delta
 
+    _prev, _u, _d, _s = _txn(fs.transaction())
     return _current_totals(post_id, new_value)
 
 

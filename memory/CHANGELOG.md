@@ -1,5 +1,41 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 47 — Undo toast, soft-delete Reddit-style, OG streak, votes com transações (08 Jul 2026)
+
+### 🗑 Soft-delete Reddit/X style + Undo Toast (10s)
+- **Comentários**: `DELETE /api/comments/{id}` agora é soft-delete (stamp `deleted_at` + `deleted_by_role`), preservando body/autor no banco. A redação (esconder body/autor no output) acontece no `list_comments`. Árvore de respostas continua visível — cada comment vira placeholder `[Comentário excluído pelo autor]` / `[Comentário removido pela moderação]` no frontend.
+- **Publicações**: `DELETE /api/posts/{id}` universal (não só curadores). Post fica reachable via URL/permalink com placeholder "Esta publicação foi excluída pelo autor". Comentários e votos preservados. Feeds e busca continuam escondendo (via `archived=True`).
+- **Restore com janela de 10s** para o autor da ação:
+  - `POST /api/comments/{id}/restore`
+  - `POST /api/posts/{id}/restore-undo`
+- **Toast reutilizável** `undo-toast.js` com ring SVG de contagem regressiva + botão "Desfazer" — canto inferior direito no desktop, largura total em mobile. Empilha múltiplos undos.
+- **Serializer redação**: `_serialize_post` retorna title/body/blurb/cover vazios quando `deleted_at` set. `get_post` mantém tombstoned posts acessíveis mesmo com `archived`.
+
+### 🔥 Compartilhar minha ofensiva (OG PNG)
+- Novo endpoint `GET /api/users/{username}/access-streak-og.png` — PIL gera 1200×630 com gradiente laranja→vermelho, chama grande do streak atual + recorde + handle + URL.
+- Cache 5 min in-memory por uid. Cache-Control: 300s.
+- Botão `🔥 Compartilhar ofensiva` no perfil próprio (só aparece se `access_streak > 0`).
+- Modal `share-streak-modal.js` com preview + Web Share API (nativo mobile) + WhatsApp + X (logo SVG oficial monocromático) + copiar link + baixar PNG.
+
+### 🗳 Votes com Firestore Transactions
+- `cast_vote` refatorado usando `@firestore.transactional`: leitura do vote doc + write do vote + increment das 3 contadores do post + increment do `author_vote_score` do autor — tudo em 1 transação atômica.
+- Elimina races em double-tap / cliques concorrentes. Testado com 10 votos paralelos → score final estável em +1.
+
+### ✏ Copy update
+- Slogan da Home: `"Leia e descubra mais em um só app."` → `"O cantinho tranquilo dos leitores que preferem calma a algoritmo."`
+- Subtítulo reescrito para reforçar posicionamento anti-algoritmo, curadoria humana, sem pressa.
+
+### 🧪 Validação end-to-end
+- Curl scripts validando: soft-delete + restore imediato + restore após 11s (410 expired) + concorrência de votos + toast visual.
+- Lint JS + Python: 0 issues.
+
+### Arquivos modificados
+- Backend: `posts.py`, `comments.py`, `votes.py`, `curator_og.py`, `auth_firebase.py`, `moderation.py`, `access_streak.py`, `curators.py`, `server.py`
+- Frontend: `post.js`, `profile.js`, `profile.html`, `settings.js`, `settings.html`, `admin.js`, `admin.html`, `home-alerts.js`, `hall-of-fame.js`, `hall-of-fame.html`, `office.js`, `auth-lib.js`, `index.html`
+- Novos módulos: `report-modal.js`, `share-streak-modal.js`, `undo-toast.js`
+- CSS: `auth.css`, `admin.css`, `style.css`, `contact.css`, `post-editor.css`
+
+
 ## Iteração 46 — Access-streak visível, Modo Férias, Admin Reports UI, Hall 2 colunas (08 Jul 2026)
 
 ### 🔥 Ofensiva (Access Streak)
