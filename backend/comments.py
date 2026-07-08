@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
-from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user, _is_verified
+from auth_firebase import require_firebase_user, require_active_user, fs, USERS_COL, _serialize_user, _is_verified
 
 logger = logging.getLogger(__name__)
 COMMENT_COL = "post_comments"
@@ -70,7 +70,7 @@ def _now() -> str:
 async def create_comment(
     post_id: str,
     body: CommentIn,
-    user: dict = Depends(require_firebase_user),
+    user: dict = Depends(require_active_user),
 ):
     post_ref = fs.collection(POSTS_COL).document(post_id)
     post_snap = post_ref.get()

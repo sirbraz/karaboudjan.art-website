@@ -29,7 +29,7 @@ from firebase_admin import firestore
 from pydantic import BaseModel, Field
 
 from auth_firebase import (
-    require_firebase_user, fs, USERS_COL, _serialize_user, _is_verified,
+    require_firebase_user, require_active_user, fs, USERS_COL, _serialize_user, _is_verified,
 )
 
 logger = logging.getLogger(__name__)
@@ -167,7 +167,7 @@ def _attach_author(uid: str, profile: dict, payload: dict) -> dict:
 
 
 @posts_router.post("/posts/publications")
-async def create_publication(body: PublicationIn, user: dict = Depends(require_firebase_user)):
+async def create_publication(body: PublicationIn, user: dict = Depends(require_active_user)):
     profile, is_official = _load_author_for_post(user["uid"], body.area, bool(body.is_official))
     pid = uuid.uuid4().hex
     doc = {
@@ -189,7 +189,7 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
 
 
 @posts_router.patch("/posts/{post_id}")
-async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(require_firebase_user)):
+async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(require_active_user)):
     """Owner OR admin can edit. Sets `edited_at` when any content field changes.
     `archived` can be toggled independently and does NOT bump `edited_at`.
 
@@ -296,7 +296,7 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
 
 
 @posts_router.post("/posts/recommendations")
-async def create_recommendation(body: RecommendationIn, user: dict = Depends(require_firebase_user)):
+async def create_recommendation(body: RecommendationIn, user: dict = Depends(require_active_user)):
     profile, is_official = _load_author_for_post(user["uid"], body.area, bool(body.is_official))
     pid = uuid.uuid4().hex
     doc = {
@@ -756,7 +756,7 @@ async def admin_purge_expired(user: dict = Depends(require_firebase_user)):
 
 
 @posts_router.post("/posts/{post_id}/curator-pick")
-async def toggle_curator_pick(post_id: str, user: dict = Depends(require_firebase_user)):
+async def toggle_curator_pick(post_id: str, user: dict = Depends(require_active_user)):
     """Editorial highlight. An OFFICIAL curator of the post's area — or an
     admin — can promote a non-official post authored by SOMEONE ELSE to a
     'Selecionado por Curador Oficial' state.

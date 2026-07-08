@@ -79,7 +79,7 @@ mod_router = APIRouter(prefix="/api")
 
 REPORTS_COL = "moderation_reports"
 STRIKES_COL = "strikes"
-USERS_COL   = "users"
+USERS_COL   = "Users"   # matches auth_firebase.USERS_COL — capital U
 POSTS_COL   = "curator_posts"
 
 MAX_OPEN_REPORTS_PER_HOUR = 5

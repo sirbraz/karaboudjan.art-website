@@ -417,6 +417,33 @@ async def require_admin(user: dict = Depends(require_firebase_user)) -> dict:
     return user
 
 
+async def require_active_user(user: dict = Depends(require_firebase_user)) -> dict:
+    """Blocks banned or currently-suspended users from mutating actions.
+    Read endpoints keep using `require_firebase_user` so a suspended user
+    can still see WHY they're blocked (profile + strikes).
+    """
+    snap = fs.collection(USERS_COL).document(user["uid"]).get()
+    if not snap.exists:
+        return user
+    profile = snap.to_dict() or {}
+    if profile.get("banned"):
+        raise HTTPException(status_code=403, detail="banned")
+    suspended_until = profile.get("suspended_until")
+    if suspended_until:
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+            until = _dt.fromisoformat(suspended_until.replace("Z", "+00:00"))
+            if until > _dt.now(_tz.utc):
+                raise HTTPException(status_code=403, detail="suspended")
+        except HTTPException:
+            raise
+        except Exception:
+            # If the stored value is malformed, fail OPEN — don't lock a
+            # user out of the platform because of a formatting bug.
+            pass
+    return user
+
+
 class CuratorPatchIn(BaseModel):
     curator: bool
     areas: Optional[list[str]] = None

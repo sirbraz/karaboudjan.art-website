@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
 
 from auth_firebase import (
-    require_firebase_user, fs, USERS_COL, USERNAMES_COL,
+    require_firebase_user, require_active_user, fs, USERS_COL, USERNAMES_COL,
     normalize_username, is_valid_username, _serialize_user,
 )
 
@@ -69,7 +69,7 @@ async def _optional_firebase_user(request: Request):
 
 
 @follows_router.post("/follow/{username}")
-async def follow_user(username: str, user: dict = Depends(require_firebase_user)):
+async def follow_user(username: str, user: dict = Depends(require_active_user)):
     followee_uid = _resolve_uid_by_username(username)
     if not followee_uid:
         raise HTTPException(status_code=404, detail="user_not_found")

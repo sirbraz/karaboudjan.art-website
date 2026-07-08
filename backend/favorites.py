@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from auth_firebase import require_firebase_user, fs
+from auth_firebase import require_firebase_user, require_active_user, fs
 
 logger = logging.getLogger(__name__)
 FAV_COL = "post_favorites"
@@ -34,7 +34,7 @@ def _key(uid: str, post_id: str) -> str:
 
 
 @favorites_router.post("/favorites/{post_id}")
-async def add_favorite(post_id: str, user: dict = Depends(require_firebase_user)):
+async def add_favorite(post_id: str, user: dict = Depends(require_active_user)):
     from firebase_admin import firestore
     post_ref = fs.collection(POSTS_COL).document(post_id)
     post_snap = post_ref.get()

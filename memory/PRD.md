@@ -1825,3 +1825,49 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 **Files touched:**
 - Backend: `notifications.py` (2 producers viraram stubs, list + count filtram legacy), `posts.py` (`_fanout_new_post` stub), `favorite_collections.py` (`_fanout_new_item_notification` stub)
 
+
+---
+
+## Iteração 34 — Access Streak + Suspension Middleware (08 Jul 2026)
+
+**🔥 Access Streak (Reddit/Duolingo style):**
+- **`access_streak.py`** (novo módulo, ~150 linhas). Endpoints:
+  - `POST /api/users/me/ping-streak` — bump idempotente por dia UTC. Retorna `{current, longest, last_day, freeze_available, next_freeze_at, saved_by_freeze, unchanged}`.
+  - `GET  /api/users/me/streak` — snapshot sem mutação.
+- **Regras (spec do usuário)**:
+  - Um ping por dia UTC (idempotente).
+  - Consecutivo (`last_day == today - 1`) → `current += 1`; `longest = max(longest, current)`.
+  - Gap de 2 dias + freeze disponível → **auto-consume freeze**: `current += 1`, próximo freeze em now + 5 dias.
+  - Gap > 2 dias OU sem freeze → reset para 1.
+  - Freeze não usado fica "ready" indefinidamente até ser consumido.
+- **Badge milestones**: 7 → "Semana firme", 30 → "Mês devoto", 100 → "Centenário", 365 → "Ano inteiro". Grava em `badges` com doc_id determinístico (idempotente).
+- **Frontend**:
+  - `auth-lib.js` chama `POST /ping-streak` uma vez por sessão (via `sessionStorage`).
+  - Renderiza pill `🔥 N dias` no `.user-menu__meta` do dropdown.
+  - CSS: gradient dourado/laranja com animação `streakGlow` suave.
+
+**🛡️ Suspension middleware:**
+- **`require_active_user`** em `auth_firebase.py`:
+  - Verifica `banned` → 403 `banned`
+  - Verifica `suspended_until > now` → 403 `suspended`
+  - Malformação da data → **fail-open** (não trava user por bug de format).
+- **Aplicado nos write endpoints críticos**:
+  - `posts.py`: `create_publication`, `create_recommendation`, `edit_post`, `toggle_curator_pick`
+  - `comments.py`: `create_comment`, `react_to_comment`
+  - `favorites.py`: POST endpoints (add favorite)
+  - `follows.py`: `follow_user`
+- **Delete + Read endpoints continuam com `require_firebase_user`** para o usuário poder ver por que foi suspenso e limpar próprio conteúdo.
+
+**🐞 Bug encontrado durante testes**: `moderation.py` estava escrevendo em `USERS_COL = "users"` (minúsculo) enquanto `auth_firebase.USERS_COL = "Users"` (capital U). Isso fazia strikes atualizarem uma coleção paralela e o middleware nunca via `suspended_until`. Corrigido — `access_streak.py` também atualizado para consistência.
+
+**Testes end-to-end passando**:
+- ✅ ping-streak incrementa e é idempotente same-day
+- ✅ Alice aplica strike susp7 em Bob → Bob POST retorna **403 suspended**
+- ✅ Bob GET /users/me/strikes ainda funciona (para ver a razão)
+- ✅ Alice lift → Bob POST volta a 200
+
+**Files touched:**
+- Backend: `access_streak.py` (NEW), `auth_firebase.py` (`require_active_user`), `moderation.py` (USERS_COL fix), `posts.py`+`comments.py`+`favorites.py`+`follows.py` (require_active_user em POST), `server.py` (mount router)
+- Frontend JS: `auth-lib.js` (streak ping + pill)
+- Frontend CSS: `style.css` (~25 linhas — streak pill + glow animation)
+
