@@ -533,6 +533,81 @@
   60%  { background-color: rgba(241, 212, 138, 0.35); box-shadow: 0 0 0 4px rgba(241, 212, 138, 0.15); }
   100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
 }
+
+/* ============================================================
+   Comment reactions (❤️ 👏 😮 🤔 😂 🎯)
+   ============================================================ */
+.wall-item__reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 4px;
+}
+.wall-item__reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #6b7280;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.wall-item__reaction:hover:not(:disabled) {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  transform: translateY(-1px);
+}
+.wall-item__reaction.has-count {
+  background: #f4f4f5;
+  border-color: #e4e4e7;
+  padding: 3px 10px;
+}
+.wall-item__reaction.is-active {
+  /* Karaboudjan gold — the reaction the caller cast personally */
+  background: linear-gradient(135deg, rgba(241, 212, 138, 0.35), rgba(180, 140, 54, 0.15));
+  border-color: rgba(180, 140, 54, 0.5);
+  color: #7a5c1a;
+  font-weight: 700;
+}
+.wall-item__reaction.is-active:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(241, 212, 138, 0.5), rgba(180, 140, 54, 0.25));
+}
+.wall-item__reaction:disabled { opacity: 0.55; cursor: default; }
+.wall-item__reaction-emoji {
+  font-size: 1rem;
+  line-height: 1;
+  transform: translateY(0);
+  transition: transform 0.2s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+.wall-item__reaction:hover:not(:disabled) .wall-item__reaction-emoji {
+  transform: scale(1.18) rotate(-4deg);
+}
+.wall-item__reaction.is-active .wall-item__reaction-emoji {
+  animation: reaction-pop 0.32s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+@keyframes reaction-pop {
+  0%   { transform: scale(1); }
+  55%  { transform: scale(1.35) rotate(-8deg); }
+  100% { transform: scale(1); }
+}
+.wall-item__reaction-count {
+  font-family: "Poppins", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4b5563;
+  min-width: 1ch;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.wall-item__reaction.is-active .wall-item__reaction-count { color: #7a5c1a; }
 .wall-item__topic {
   font-family: "Libre Baskerville", Georgia, serif;
   font-size: 1.05rem;

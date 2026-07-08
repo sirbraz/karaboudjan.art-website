@@ -1,7 +1,17 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 49 — Reactions em comentários (08 Jul 2026)
+
+### 🎨 Emojis de reação — CSS finalizado
+- Backend + JS estavam 100% wired (endpoints `POST/DELETE /comments/{id}/reactions` + batch `myReactions`), só faltava CSS.
+- 6 emojis: ❤️ 👏 😮 🤔 😂 🎯 renderizados como pill-buttons discretos.
+- 4 estados visuais: `idle` (transparente), `has-count` (cinza claro), `is-active` (dourado da paleta site — `linear-gradient` com `#F1D48A` + borda `#B48C36`), `disabled`.
+- Micro-interações: `reaction-pop` (0.32s scale + rotate) na ativação; hover com scale 1.18 + rotate -4° no emoji; contador com `font-variant-numeric: tabular-nums`.
+- Consistente com o design system Karaboudjan (paleta dourada + serif quando aplicável).
+
 ## 📌 PRÓXIMA ITERAÇÃO — TOP OF QUEUE (aguardando aprovação do usuário)
-- **Reações emoji em comentários (P0)**: backend está PRONTO (`comments.py` já expõe `myReactions`, `renderReactionBar`, contadores). Só faltam os frontend hooks — bindar clicks nos emojis, chamar POST/DELETE do reactions endpoint, animar contadores. Escopo estimado: ~1h. Alto valor: vetor de engagement significativo em uma feature já ~90% implementada esperando UI.
+- **Redesign dos cards de Curadores em destaque (P1)**: visual polish nos cards que hoje aparecem no `/curators.html`. Objetivo: elevar a hierarquia visual dos badges/streaks já expostos, dar mais respiro ao layout e alinhar com o design system dourado/serif do site. Escopo estimado: 1-2h.
+- Reações emoji: **DONE** ✓
 
 ## Iteração 48 — Polimento pós-lançamento + tech debt (08 Jul 2026)
 
