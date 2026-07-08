@@ -33,15 +33,39 @@
           <span>Voltar</span>
         </a>
       </div>
-      <a class="followers-back" href="curators.html">← Voltar para Curadores</a>
       <section class="hof-hero">
         <div class="hof-hero__trophy" aria-hidden="true">🏆</div>
         <h1>Hall da fama</h1>
-        <p>Os curadores com as maiores sequências de publicação semanal de todos os tempos.</p>
+        <p>Duas trilhas de reconhecimento: quem é mais votado pela comunidade e quem mantém a maior sequência de publicações.</p>
       </section>
-      <ol class="hof-list" id="hof-list" data-testid="hof-list" aria-live="polite">
-        <li class="hof-empty">Carregando…</li>
-      </ol>
+
+      <div class="hof-columns" data-testid="hof-columns">
+        <section class="hof-column" data-testid="hof-column-votes">
+          <div class="hof-column__head">
+            <span class="hof-column__icon" aria-hidden="true">❤</span>
+            <div>
+              <h2>Mais votados</h2>
+              <p>Curadores com maior soma de upvotes recebidos nas publicações.</p>
+            </div>
+          </div>
+          <ol class="hof-list" id="hof-list-votes" data-testid="hof-list-votes" aria-live="polite">
+            <li class="hof-empty">Carregando…</li>
+          </ol>
+        </section>
+
+        <section class="hof-column" data-testid="hof-column-streak">
+          <div class="hof-column__head">
+            <span class="hof-column__icon" aria-hidden="true">🔥</span>
+            <div>
+              <h2>Maior ofensiva</h2>
+              <p>Curadores com as maiores sequências semanais de publicação.</p>
+            </div>
+          </div>
+          <ol class="hof-list" id="hof-list-streak" data-testid="hof-list-streak" aria-live="polite">
+            <li class="hof-empty">Carregando…</li>
+          </ol>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">

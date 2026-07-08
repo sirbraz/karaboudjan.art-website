@@ -672,3 +672,146 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
     border: 1px dashed #e5e7eb;
     border-radius: 10px;
 }
+
+
+/* ============================================================
+   Admin — Tabs + Reports queue
+   ============================================================ */
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 20px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.admin-tab {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 10px 18px 12px;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.9rem;
+  color: #6b7280;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-tab:hover { color: #24252A; }
+.admin-tab.is-active {
+  color: #24252A;
+  border-bottom-color: #B48C36;
+  font-weight: 600;
+}
+.admin-tab__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.admin-toolbar--reports {
+  gap: 10px;
+  align-items: center;
+}
+.admin-toolbar--reports label {
+  font-size: 0.85rem;
+  color: #4b5563;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.admin-toolbar--reports select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.reports-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.report-item {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #B48C36;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.report-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.report-item__kind {
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.report-item__reason {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.report-item__reason--hate,
+.report-item__reason--illegal,
+.report-item__reason--porn,
+.report-item__reason--harassment {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.report-item__date {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: 0.78rem;
+}
+.report-item__body {
+  font-size: 0.88rem;
+  color: #24252A;
+  display: grid;
+  gap: 4px;
+}
+.report-item__body a { color: #0088A9; }
+.report-item__notes {
+  background: #f9fafb;
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #4b5563;
+}
+.report-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed #e5e7eb;
+}
+.report-item__resolved {
+  font-size: 0.82rem;
+  color: #6b7280;
+  padding-top: 4px;
+  border-top: 1px dashed #e5e7eb;
+  font-style: italic;
+}

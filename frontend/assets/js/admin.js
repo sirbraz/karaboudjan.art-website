@@ -163,6 +163,146 @@ async function init() {
   loading.hidden = true;
   shell.hidden = false;
   loadUsers();
+  wireTabs();
+  loadReportsBadge();
+}
+
+// ---------- Tabs ----------
+function wireTabs() {
+  const tabs = document.querySelectorAll(".admin-tab");
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.tab;
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      document.querySelectorAll("[data-tab-panel]").forEach((p) => {
+        p.hidden = p.dataset.tabPanel !== target;
+      });
+      if (target === "reports") loadReports();
+    });
+  });
+  document.getElementById("reports-refresh").addEventListener("click", loadReports);
+  document.getElementById("reports-status-filter").addEventListener("change", loadReports);
+}
+
+async function loadReportsBadge() {
+  try {
+    const r = await apiFetch("/moderation/reports?status=open&limit=100");
+    if (!r.ok) return;
+    const { results } = await r.json();
+    const count = (results || []).length;
+    const badge = document.getElementById("reports-badge");
+    if (count > 0) {
+      badge.hidden = false;
+      badge.textContent = count > 99 ? "99+" : String(count);
+    } else {
+      badge.hidden = true;
+    }
+  } catch { /* silent */ }
+}
+
+const REASON_LABEL = {
+  spam: "Spam", harassment: "Assédio", hate: "Ódio", porn: "Sexual",
+  illegal: "Ilegal", misinfo: "Fake news", off_topic: "Fora do escopo", other: "Outro",
+};
+const KIND_LABEL = { post: "Publicação", comment: "Comentário", user: "Perfil" };
+
+function esc(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]));
+}
+
+function targetLink(r) {
+  if (r.target_kind === "post") return `/pages/post.html?id=${encodeURIComponent(r.target_id)}`;
+  if (r.target_kind === "user") return `/pages/profile.html?u=${encodeURIComponent(r.target_id)}`;
+  if (r.target_kind === "comment") {
+    const [pid] = String(r.target_id).split(":", 1);
+    return pid ? `/pages/post.html?id=${encodeURIComponent(pid)}#comments` : "#";
+  }
+  return "#";
+}
+
+function reportRow(r) {
+  const created = r.created_at ? new Date(r.created_at).toLocaleString("pt-BR") : "";
+  const isOpen = r.status === "open";
+  const actions = isOpen ? `
+    <div class="report-item__actions">
+      <button class="settings-action-btn settings-action-btn--secondary" data-role="dismiss" data-id="${r.id}" data-testid="report-dismiss-${r.id}">Dispensar</button>
+      <button class="settings-action-btn" data-role="strike" data-id="${r.id}" data-testid="report-strike-${r.id}">Aplicar strike</button>
+      ${r.target_kind === "post" ? `<button class="settings-action-btn danger-btn--solid" data-role="purge" data-id="${r.id}" data-testid="report-purge-${r.id}">Strike + apagar</button>` : ""}
+    </div>` : `<div class="report-item__resolved">Resolvida: ${esc(r.status.replace("resolved_", ""))} · ${r.resolved_at ? new Date(r.resolved_at).toLocaleString("pt-BR") : ""}</div>`;
+  return `
+    <article class="report-item" data-testid="report-item-${r.id}">
+      <div class="report-item__head">
+        <span class="report-item__kind">${esc(KIND_LABEL[r.target_kind] || r.target_kind)}</span>
+        <span class="report-item__reason report-item__reason--${esc(r.reason)}">${esc(REASON_LABEL[r.reason] || r.reason)}</span>
+        <span class="report-item__date">${esc(created)}</span>
+      </div>
+      <div class="report-item__body">
+        <div>
+          <strong>Denunciante:</strong> @${esc(r.reporter_username || r.reporter_uid)}
+        </div>
+        <div>
+          <strong>Alvo:</strong> <a href="${targetLink(r)}" target="_blank" rel="noopener">${esc(r.target_id)}</a>
+        </div>
+        ${r.details ? `<div class="report-item__notes"><em>${esc(r.details)}</em></div>` : ""}
+      </div>
+      ${actions}
+    </article>
+  `;
+}
+
+async function loadReports() {
+  const listEl = document.getElementById("reports-list");
+  const status = document.getElementById("reports-status-filter").value;
+  listEl.innerHTML = '<div class="admin-loading">Carregando…</div>';
+  try {
+    const r = await apiFetch(`/moderation/reports?status=${encodeURIComponent(status)}&limit=50`);
+    if (!r.ok) throw new Error(await r.text());
+    const { results } = await r.json();
+    if (!results || results.length === 0) {
+      listEl.innerHTML = '<div class="admin-loading" data-testid="admin-reports-empty">Nenhuma denúncia neste filtro.</div>';
+      return;
+    }
+    listEl.innerHTML = results.map(reportRow).join("");
+    wireReportActions(listEl);
+  } catch (e) {
+    listEl.innerHTML = `<div class="admin-loading">Erro: ${e.message}</div>`;
+  }
+}
+
+function wireReportActions(scope) {
+  scope.querySelectorAll("[data-role]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.role; // "dismiss" | "strike" | "purge"
+      const id = btn.dataset.id;
+      const { confirmDialog } = await import("./ui-modal.js");
+      const map = {
+        dismiss: { title: "Dispensar denúncia", msg: "A denúncia será marcada como sem ação.", confirmLabel: "Dispensar", danger: false },
+        strike:  { title: "Aplicar strike", msg: "Um strike vai ser adicionado ao autor. O sistema aplica automaticamente aviso→7d→30d→banimento conforme o histórico.", confirmLabel: "Aplicar strike", danger: true },
+        purge:   { title: "Strike + apagar publicação", msg: "Além do strike, esta publicação será apagada em definitivo. Ação irreversível.", confirmLabel: "Confirmar", danger: true },
+      };
+      const cfg = map[action];
+      const ok = await confirmDialog({ title: cfg.title, message: cfg.msg, confirmLabel: cfg.confirmLabel, cancelLabel: "Cancelar", danger: cfg.danger });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const r = await apiFetch(`/moderation/reports/${encodeURIComponent(id)}/resolve`, {
+          method: "POST",
+          body: JSON.stringify({ action }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        say(`Denúncia resolvida (${action}).`);
+        loadReports();
+        loadReportsBadge();
+      } catch (e) {
+        say(`Erro: ${e.message}`, true);
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 init();

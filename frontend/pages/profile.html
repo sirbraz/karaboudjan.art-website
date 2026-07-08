@@ -45,10 +45,33 @@
             <a class="profile-count-link" id="profile-followers-link" href="#" data-testid="profile-followers-link"><strong id="profile-followers" data-testid="profile-followers">0</strong>seguidores</a>
             <a class="profile-count-link" id="profile-following-link" href="#" data-testid="profile-following-link"><strong id="profile-following" data-testid="profile-following">0</strong>seguindo</a>
           </div>
+
+          <!-- Public stat pills: access streak (🔥), best posting streak (curators),
+               all-time upvotes received. Individually hidden when there's nothing
+               to show so anonymous / brand-new profiles stay clean. -->
+          <div class="profile-stats" id="profile-stats" data-testid="profile-stats" hidden>
+            <span class="profile-stat profile-stat--streak" id="profile-stat-streak" data-testid="profile-stat-streak" hidden title="Sequência de dias consecutivos acessando o Karaboudjan.art.">
+              <span class="profile-stat__icon" aria-hidden="true">🔥</span>
+              <span class="profile-stat__value" id="profile-stat-streak-value">0</span>
+              <span class="profile-stat__label" id="profile-stat-streak-label">dias</span>
+            </span>
+            <span class="profile-stat profile-stat--votes" id="profile-stat-votes" data-testid="profile-stat-votes" hidden title="Total de upvotes recebidos nas publicações.">
+              <span class="profile-stat__icon" aria-hidden="true">❤</span>
+              <span class="profile-stat__value" id="profile-stat-votes-value">0</span>
+              <span class="profile-stat__label">votos</span>
+            </span>
+            <a class="profile-stat profile-stat--posts-streak" id="profile-stat-posts-streak" data-testid="profile-stat-posts-streak" hidden href="#" title="Sequência atual de semanas publicando.">
+              <span class="profile-stat__icon" aria-hidden="true">📝</span>
+              <span class="profile-stat__value" id="profile-stat-posts-streak-value">0</span>
+              <span class="profile-stat__label" id="profile-stat-posts-streak-label">sem.</span>
+            </a>
+          </div>
+
           <div class="profile-milestone" id="profile-milestone" data-testid="profile-milestone" hidden></div>
           <div class="profile-actions" data-testid="profile-actions" hidden>
             <button class="follow-btn" id="follow-btn" data-testid="profile-follow-btn" hidden></button>
             <button class="follow-btn follow-btn--block" id="block-btn" data-testid="profile-block-btn" hidden>Bloquear</button>
+            <button class="follow-btn follow-btn--report" id="report-btn" data-testid="profile-report-btn" hidden aria-label="Denunciar perfil" title="Denunciar perfil">⚠ Denunciar</button>
             <a class="follow-btn follow-btn--edit" id="edit-profile-btn" href="/pages/settings.html" data-testid="profile-edit-btn" hidden>Editar perfil</a>
           </div>
           <p class="profile-bio" id="profile-bio" data-testid="profile-bio"></p>

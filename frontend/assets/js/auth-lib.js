@@ -150,34 +150,45 @@ export function mountAuthNav() {
     // Fire-and-forget streak ping — throttled to once per session so a user
     // clicking around doesn't spam the endpoint. The endpoint is itself
     // idempotent per calendar day, so the throttle is purely a Q-o-L.
+    // The 🔥 pill is rendered INSIDE the header (next to the avatar) so
+    // that it's visible without opening the dropdown.
+    const renderStreakPill = (s) => {
+      if (!s || s.current <= 0) return;
+      // If already painted, refresh instead of duplicating.
+      let pill = authArea.querySelector('[data-testid="header-streak-pill"]');
+      if (!pill) {
+        pill = document.createElement("a");
+        pill.href = "/pages/settings.html#streak";
+        pill.className = "header-streak-pill" + (s.on_vacation || s.vacation_active ? " header-streak-pill--vacation" : "");
+        pill.dataset.testid = "header-streak-pill";
+        // Insert BEFORE the user menu so the pill sits to the left of the avatar.
+        const menu = authArea.querySelector(".user-menu");
+        if (menu) authArea.insertBefore(pill, menu);
+        else authArea.appendChild(pill);
+      }
+      const onVac = !!(s.on_vacation || s.vacation_active);
+      pill.className = "header-streak-pill" + (onVac ? " header-streak-pill--vacation" : "");
+      pill.title = onVac
+        ? "Modo férias ativo — sua sequência está pausada."
+        : `Sua sequência de acesso ao Karaboudjan.art · recorde: ${s.longest} dias.`;
+      const icon = onVac ? "🌴" : "🔥";
+      const label = onVac ? "Férias" : `${s.current}`;
+      pill.innerHTML = `<span class="header-streak-pill__icon" aria-hidden="true">${icon}</span><span class="header-streak-pill__count">${label}</span>`;
+    };
     try {
-      if (!sessionStorage.getItem("kbr:streak_pinged")) {
+      // Fetch first so the pill paints even if the ping was already done
+      // this session (day-2+ visits within the same tab).
+      const alreadyPinged = sessionStorage.getItem("kbr:streak_pinged");
+      if (!alreadyPinged) {
         sessionStorage.setItem("kbr:streak_pinged", "1");
         apiFetch("/users/me/ping-streak", { method: "POST" })
           .then((r) => r.ok ? r.json() : null)
-          .then((s) => {
-            if (s && s.current > 0) {
-              // Render the "🔥 N" pill inside the user menu when the
-              // dropdown DOM is ready. Retry a couple of times if the
-              // menu hasn't rendered yet (async paint).
-              const paintStreak = (attempt = 0) => {
-                const host = document.querySelector('[data-testid="nav-user-menu"] .user-menu__meta') ||
-                             document.querySelector(".user-menu__meta");
-                if (!host) {
-                  if (attempt < 5) return setTimeout(() => paintStreak(attempt + 1), 200);
-                  return;
-                }
-                if (host.querySelector(".user-menu__streak")) return;
-                const pill = document.createElement("span");
-                pill.className = "user-menu__streak";
-                pill.dataset.testid = "user-menu-streak";
-                pill.title = `Sua sequência de acesso ao Karaboudjan.art (recorde: ${s.longest} dias).`;
-                pill.innerHTML = `<span aria-hidden="true">🔥</span> ${s.current} ${s.current === 1 ? "dia" : "dias"}`;
-                host.appendChild(pill);
-              };
-              paintStreak();
-            }
-          })
+          .then(renderStreakPill)
+          .catch(() => { /* silent */ });
+      } else {
+        apiFetch("/users/me/streak")
+          .then((r) => r.ok ? r.json() : null)
+          .then(renderStreakPill)
           .catch(() => { /* silent */ });
       }
     } catch { /* sessionStorage disabled — silent */ }

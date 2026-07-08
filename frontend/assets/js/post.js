@@ -818,6 +818,7 @@ function renderComment(c, byParent, depth, myReactions = {}) {
     isAdmin ||
     (currentPost && currentPost.author_uid === myUid)
   );
+  const canReport = myUid && c.author_uid && c.author_uid !== myUid;
   const av = c.author_image
     ? `<img class="wall-avatar" src="${c.author_image.startsWith('/api/') ? c.author_image : proxied(c.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
     : `<span class="wall-avatar wall-avatar--initial">${(c.author_name || c.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
@@ -825,6 +826,9 @@ function renderComment(c, byParent, depth, myReactions = {}) {
   const replies = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1, myReactions)).join("");
   const replyBtn = myUid && depth < 2
     ? `<button class="wall-item__reply-btn" data-reply="${c.id}" data-testid="comment-reply-${c.id}">Responder</button>`
+    : "";
+  const reportBtn = canReport
+    ? `<button class="wall-item__report-btn" data-report="${c.id}" data-post="${(currentPost && currentPost.id) || ''}" data-title="${esc2(c.body).slice(0,60)}" data-testid="comment-report-${c.id}" aria-label="Denunciar comentário" title="Denunciar comentário">⚠</button>`
     : "";
   return `
     <article class="wall-item ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
@@ -835,6 +839,7 @@ function renderComment(c, byParent, depth, myReactions = {}) {
           <span class="wall-item__handle">@${esc2(c.author_username || "")}</span>
           <span class="wall-item__dot">·</span>
           <time class="wall-item__time">${fmtRel(c.created_at)}</time>
+          ${reportBtn}
           ${canDelete ? `<button class="wall-item__delete" data-cid="${c.id}" data-testid="comment-delete-${c.id}" aria-label="Apagar">×</button>` : ""}
         </header>
         <p class="wall-item__text">${esc2(c.body).replace(/\n/g, "<br/>")}</p>
@@ -914,6 +919,16 @@ function wireReactionActions() {
 
 function wireCommentActions(postId) {
   const feed = document.getElementById("comments-feed");
+  feed.querySelectorAll(".wall-item__report-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const { openReportModal } = await import("./report-modal.js");
+      openReportModal({
+        target_kind: "comment",
+        target_id:   `${btn.dataset.post || postId}:${btn.dataset.report}`,
+        target_title: btn.dataset.title || "",
+      });
+    });
+  });
   feed.querySelectorAll(".wall-item__delete").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const { confirmDialog } = await import("./ui-modal.js");

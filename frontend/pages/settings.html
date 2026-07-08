@@ -40,6 +40,60 @@
       <div class="auth-error" id="err" data-testid="settings-error"></div>
       <div class="auth-info" id="info" data-testid="settings-info" hidden></div>
 
+      <section class="settings-section" data-testid="settings-activity" id="streak">
+        <h2>Minha atividade</h2>
+        <p class="section-desc">Sua sequência de acesso diário, sua reserva de freezes e strikes recebidos.</p>
+
+        <div class="activity-grid" data-testid="settings-activity-grid">
+          <div class="activity-card" data-testid="settings-activity-streak">
+            <div class="activity-card__icon" aria-hidden="true">🔥</div>
+            <div class="activity-card__body">
+              <div class="activity-card__label">Sequência atual</div>
+              <div class="activity-card__value" id="activity-streak-current" data-testid="activity-streak-current">—</div>
+              <div class="activity-card__hint" id="activity-streak-longest" data-testid="activity-streak-longest">Recorde: —</div>
+            </div>
+          </div>
+          <div class="activity-card" data-testid="settings-activity-freeze">
+            <div class="activity-card__icon" aria-hidden="true">❄️</div>
+            <div class="activity-card__body">
+              <div class="activity-card__label">Streak Freeze</div>
+              <div class="activity-card__value" id="activity-freeze-state" data-testid="activity-freeze-state">—</div>
+              <div class="activity-card__hint">Se você perder 1 dia, o freeze cobre. Recarrega a cada 5 dias.</div>
+            </div>
+          </div>
+          <div class="activity-card" data-testid="settings-activity-strikes">
+            <div class="activity-card__icon" aria-hidden="true">🛡️</div>
+            <div class="activity-card__body">
+              <div class="activity-card__label">Strikes ativos</div>
+              <div class="activity-card__value" id="activity-strikes-count" data-testid="activity-strikes-count">—</div>
+              <div class="activity-card__hint" id="activity-strikes-hint" data-testid="activity-strikes-hint">Sem strikes recentes. Continue assim.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="vacation-row" data-testid="settings-vacation">
+          <div class="vacation-row__head">
+            <div>
+              <div class="toggle-row__label">Modo férias</div>
+              <div class="toggle-row__desc">
+                Pausa sua sequência sem consumir freeze. Ideal para viagens ou pausas planejadas —
+                ao voltar, sua ofensiva continua exatamente de onde parou.
+              </div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="vacation-toggle" data-testid="settings-vacation-toggle" />
+              <span class="toggle__slider"></span>
+            </label>
+          </div>
+          <div class="vacation-row__date" id="vacation-date-row" hidden>
+            <label for="vacation-until">Volto em (opcional):</label>
+            <input type="date" id="vacation-until" data-testid="settings-vacation-until" />
+            <button type="button" class="settings-action-btn settings-action-btn--secondary" id="vacation-save-btn" data-testid="settings-vacation-save">Salvar data</button>
+            <span class="field-hint" id="vacation-status" data-testid="settings-vacation-status"></span>
+          </div>
+        </div>
+      </section>
+
       <section class="settings-section" data-testid="settings-profile">
         <h2>Perfil</h2>
         <p class="section-desc">Como você aparece publicamente. Seu nome de usuário é permanente.</p>

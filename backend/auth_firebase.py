@@ -205,6 +205,9 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
         "followers_private": bool(doc.get("followers_private") or False),
         "posts_streak_weeks": int(doc.get("posts_streak_weeks") or 0),
         "posts_streak_best":  int(doc.get("posts_streak_best")  or 0),
+        "access_streak_current": int(doc.get("access_streak_current") or 0),
+        "access_streak_longest": int(doc.get("access_streak_longest") or 0),
+        "author_vote_score": int(doc.get("author_vote_score") or 0),
         "favorite_score_total": int(doc.get("favorite_score_total") or 0),
         "displayed_badge": doc.get("displayed_badge") or None,
         "displayed_badges": [b for b in (doc.get("displayed_badges") or []) if isinstance(b, str) and b][:2] or (

@@ -36,21 +36,50 @@
 
     <main class="admin-shell" id="admin-shell" hidden>
       <h1>Painel Admin</h1>
-      <p class="admin-subtitle">Gerencie usuários, curadores e áreas de atuação.</p>
+      <p class="admin-subtitle">Gerencie usuários, curadores e denúncias.</p>
 
       <div class="auth-error" id="err" data-testid="admin-error"></div>
       <div class="auth-info" id="info" data-testid="admin-info" hidden></div>
 
-      <div class="admin-toolbar">
-        <input type="search" id="q" placeholder="Buscar por @username…" data-testid="admin-search-input" />
+      <div class="admin-tabs" role="tablist" data-testid="admin-tabs">
+        <button role="tab" class="admin-tab is-active" data-tab="users" data-testid="admin-tab-users" aria-selected="true">Usuários</button>
+        <button role="tab" class="admin-tab" data-tab="reports" data-testid="admin-tab-reports" aria-selected="false">
+          Denúncias
+          <span class="admin-tab__badge" id="reports-badge" data-testid="admin-reports-badge" hidden>0</span>
+        </button>
       </div>
 
-      <div class="admin-user-list" id="user-list" data-testid="admin-user-list"></div>
-      <nav class="admin-pager" data-testid="admin-pager" aria-label="Paginação">
-        <button id="admin-prev" class="admin-pager__btn" data-testid="admin-prev" disabled aria-label="Página anterior">←</button>
-        <span class="admin-pager__info" id="admin-pager-info" data-testid="admin-pager-info">1 / 1</span>
-        <button id="admin-next" class="admin-pager__btn" data-testid="admin-next" disabled aria-label="Próxima página">→</button>
-      </nav>
+      <section class="admin-panel" id="panel-users" data-tab-panel="users">
+        <div class="admin-toolbar">
+          <input type="search" id="q" placeholder="Buscar por @username…" data-testid="admin-search-input" />
+        </div>
+
+        <div class="admin-user-list" id="user-list" data-testid="admin-user-list"></div>
+        <nav class="admin-pager" data-testid="admin-pager" aria-label="Paginação">
+          <button id="admin-prev" class="admin-pager__btn" data-testid="admin-prev" disabled aria-label="Página anterior">←</button>
+          <span class="admin-pager__info" id="admin-pager-info" data-testid="admin-pager-info">1 / 1</span>
+          <button id="admin-next" class="admin-pager__btn" data-testid="admin-next" disabled aria-label="Próxima página">→</button>
+        </nav>
+      </section>
+
+      <section class="admin-panel" id="panel-reports" data-tab-panel="reports" hidden>
+        <div class="admin-toolbar admin-toolbar--reports">
+          <label>
+            Status:
+            <select id="reports-status-filter" data-testid="admin-reports-status">
+              <option value="open" selected>Abertas</option>
+              <option value="resolved_dismissed">Dispensadas</option>
+              <option value="resolved_strike">Com strike</option>
+              <option value="resolved_purged">Purgadas</option>
+              <option value="all">Todas</option>
+            </select>
+          </label>
+          <button type="button" class="settings-action-btn settings-action-btn--secondary" id="reports-refresh" data-testid="admin-reports-refresh">Atualizar</button>
+        </div>
+        <div id="reports-list" class="reports-list" data-testid="admin-reports-list">
+          <div class="admin-loading">Carregando…</div>
+        </div>
+      </section>
     </main>
 
     <main class="auth-shell" id="loading"><section class="auth-card"><h1>Carregando…</h1></section></main>

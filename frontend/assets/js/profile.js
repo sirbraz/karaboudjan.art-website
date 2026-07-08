@@ -140,15 +140,57 @@ function renderMilestone(p) {
     const year = new Date().getFullYear();
     parts.push(`${t.emoji} ${t.label} desde ${year}`);
   }
-  // Streak badge — only shown to curators (they're the ones who publish).
-  const streak = Number(p.posts_streak_weeks || 0);
-  if (p.is_curator && streak > 0) {
-    const label = streak === 1 ? "semana publicando" : "semanas publicando";
-    parts.push(`<a class="profile-streak-link" href="curator.html?u=${encodeURIComponent(p.username || '')}" data-testid="profile-streak-badge" title="Ver histórico semanal · melhor: ${p.posts_streak_best || streak}">🔥 ${streak} ${label}</a>`);
-  }
+  // Publication streak now lives in the profile-stats row (renderProfileStats),
+  // so we don't duplicate it here.
   if (parts.length === 0) { el.hidden = true; return; }
   el.innerHTML = parts.join(" &nbsp;·&nbsp; ");
   el.hidden = false;
+}
+
+/**
+ * Render the three public stat pills at the top of the profile:
+ *   🔥 streak de acesso · ❤ votos totais · 📝 semanas publicando (curador)
+ * Empty stats stay hidden so brand-new profiles look clean instead of
+ * a row of zeros.
+ */
+function renderProfileStats(p) {
+  const wrap = document.getElementById("profile-stats");
+  if (!wrap) return;
+  const streakEl = document.getElementById("profile-stat-streak");
+  const votesEl  = document.getElementById("profile-stat-votes");
+  const postsEl  = document.getElementById("profile-stat-posts-streak");
+
+  const streak = Number(p.access_streak_current || 0);
+  if (streak > 0) {
+    document.getElementById("profile-stat-streak-value").textContent = streak;
+    document.getElementById("profile-stat-streak-label").textContent = streak === 1 ? "dia" : "dias";
+    const best = Number(p.access_streak_longest || streak);
+    streakEl.title = `Sequência de acesso · recorde: ${best} ${best === 1 ? "dia" : "dias"}.`;
+    streakEl.hidden = false;
+  } else {
+    streakEl.hidden = true;
+  }
+
+  const votes = Number(p.author_vote_score || 0);
+  if (votes > 0) {
+    document.getElementById("profile-stat-votes-value").textContent = votes;
+    votesEl.hidden = false;
+  } else {
+    votesEl.hidden = true;
+  }
+
+  const postsStreak = Number(p.posts_streak_weeks || 0);
+  if (p.is_curator && postsStreak > 0) {
+    document.getElementById("profile-stat-posts-streak-value").textContent = postsStreak;
+    document.getElementById("profile-stat-posts-streak-label").textContent = postsStreak === 1 ? "sem." : "sem.";
+    postsEl.href = `curator.html?u=${encodeURIComponent(p.username || "")}`;
+    postsEl.title = `Sequência de publicação · melhor: ${p.posts_streak_best || postsStreak} semanas. Clique para ver o histórico.`;
+    postsEl.hidden = false;
+  } else {
+    postsEl.hidden = true;
+  }
+
+  wrap.hidden = streakEl.hidden && votesEl.hidden && postsEl.hidden;
 }
 
 
@@ -175,6 +217,20 @@ async function renderFollowActions(p, viewerUid) {
   followBtn.hidden = false;
   followBtn.disabled = true;
   followBtn.textContent = "…";
+
+  // Report profile button — logged-in and not own profile.
+  const reportBtn = document.getElementById("report-btn");
+  if (reportBtn) {
+    reportBtn.hidden = false;
+    reportBtn.addEventListener("click", async () => {
+      const { openReportModal } = await import("./report-modal.js");
+      openReportModal({
+        target_kind: "user",
+        target_id: p.uid,
+        target_title: `@${p.username}`,
+      });
+    });
+  }
 
   // Query current follow status
   try {
@@ -322,6 +378,7 @@ async function render() {
     document.getElementById("profile-followers").textContent = p.follower_count || 0;
     document.getElementById("profile-following").textContent = p.following_count || 0;
     renderMilestone(p);
+    renderProfileStats(p);
 
     const av = document.getElementById("profile-avatar");
     if (p.image) {

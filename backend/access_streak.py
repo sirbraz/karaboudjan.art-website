@@ -19,8 +19,10 @@ Rules
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from auth_firebase import fs, require_firebase_user
 
@@ -54,6 +56,26 @@ def _freeze_available(profile: dict, now: datetime) -> bool:
         return True
 
 
+def _vacation_active(profile: dict, now: datetime) -> bool:
+    """Modo Férias — pausa a streak sem consumir freeze.
+
+    Ativado quando:
+      - `vacation_active` == True (pausa manual, sem data limite), OU
+      - `vacation_until` é uma data ISO no futuro.
+    """
+    if profile.get("vacation_active"):
+        # Se houver data-limite e ela já passou, o modo desativa automaticamente.
+        until = profile.get("vacation_until")
+        if until:
+            try:
+                until_dt = datetime.fromisoformat(until.replace("Z", "+00:00"))
+                return until_dt > now
+            except ValueError:
+                return True
+        return True
+    return False
+
+
 def _snapshot_state(profile: dict) -> dict:
     now = datetime.now(timezone.utc)
     return {
@@ -62,6 +84,8 @@ def _snapshot_state(profile: dict) -> dict:
         "last_day": profile.get("access_streak_last_day") or None,
         "freeze_available": _freeze_available(profile, now),
         "next_freeze_at":   profile.get("access_streak_next_freeze_at") or None,
+        "vacation_active":  _vacation_active(profile, now),
+        "vacation_until":   profile.get("vacation_until") or None,
     }
 
 
@@ -76,6 +100,10 @@ async def ping_streak(user: dict = Depends(require_firebase_user)):
     last_day = profile.get("access_streak_last_day")
     current = int(profile.get("access_streak_current") or 0)
     longest = int(profile.get("access_streak_longest") or 0)
+
+    # Modo Férias — não incrementa, não reseta, não consome freeze.
+    if _vacation_active(profile, now):
+        return {"ok": True, "unchanged": True, "on_vacation": True, **_snapshot_state(profile)}
 
     saved_by_freeze = False
     if last_day == today:
@@ -126,6 +154,54 @@ async def get_streak(user: dict = Depends(require_firebase_user)):
     snap = fs.collection(USERS_COL).document(user["uid"]).get()
     profile = snap.to_dict() or {} if snap.exists else {}
     return _snapshot_state(profile)
+
+
+class VacationIn(BaseModel):
+    active: bool
+    until: Optional[str] = Field(default=None, description="ISO date/datetime UTC quando o modo desliga automaticamente. null = pausa manual sem prazo.")
+
+
+@streak_router.patch("/users/me/vacation")
+async def set_vacation(body: VacationIn, user: dict = Depends(require_firebase_user)):
+    """Liga/desliga o Modo Férias. Enquanto ativo, a streak fica congelada:
+    - não incrementa
+    - não zera
+    - não consome freeze
+    Pode ter uma data-limite opcional; após ela, o modo desativa sozinho no
+    próximo ping.
+    """
+    ref = fs.collection(USERS_COL).document(user["uid"])
+    until_iso: Optional[str] = None
+    if body.active and body.until:
+        s = body.until.strip()
+        # Aceita "YYYY-MM-DD" ou ISO datetime completa.
+        try:
+            if len(s) == 10 and s[4] == "-" and s[7] == "-":
+                dt = datetime.fromisoformat(s + "T23:59:59+00:00")
+            else:
+                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            until_iso = dt.astimezone(timezone.utc).isoformat()
+        except ValueError:
+            until_iso = None
+    updates = {
+        "vacation_active": bool(body.active),
+        "vacation_until":  until_iso if body.active else None,
+        "vacation_updated_at": _now_iso(),
+    }
+    ref.set(updates, merge=True)
+    snap = ref.get()
+    return {"ok": True, **_snapshot_state(snap.to_dict() or {})}
+
+
+@streak_router.get("/users/me/vacation")
+async def get_vacation(user: dict = Depends(require_firebase_user)):
+    snap = fs.collection(USERS_COL).document(user["uid"]).get()
+    profile = snap.to_dict() or {} if snap.exists else {}
+    now = datetime.now(timezone.utc)
+    return {
+        "vacation_active": _vacation_active(profile, now),
+        "vacation_until":  profile.get("vacation_until") or None,
+    }
 
 
 STREAK_BADGE_MILESTONES = [

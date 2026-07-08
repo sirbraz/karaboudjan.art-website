@@ -606,6 +606,7 @@ STREAK_REMINDER_CHECK_INTERVAL = 60 * 60  # hourly check; sends only on Sunday 2
 _popular_warmer_task: Optional[asyncio.Task] = None
 _streak_reminder_task: Optional[asyncio.Task] = None
 _streak_in_app_reminder_task: Optional[asyncio.Task] = None
+_auto_freeze_task: Optional[asyncio.Task] = None
 _streak_reminder_last_sent_iso_week: Optional[str] = None
 _streak_in_app_last_sent_iso_week: Optional[str] = None
 
@@ -743,20 +744,80 @@ async def _popular_cache_warmer():
             logger.warning("popular warmer error: %s", e)
 
 
+async def _auto_freeze_streaks():
+    """Every hour, for users whose last access was 2 days ago and who have
+    a freeze available, consume the freeze automatically so their streak
+    survives even if they don't come back today.
+
+    Roll-forward semantics: sets `access_streak_last_day = yesterday`
+    without bumping `current`, so when the user next opens the site the
+    normal ping (gap=1) increments the streak — feels like the freeze
+    "protected" the missed day silently.
+
+    Skipped for users in `vacation_active` mode.
+    """
+    initial_sleep = 60
+    interval = 60 * 60  # 1h
+    while True:
+        try:
+            await asyncio.sleep(initial_sleep)
+            initial_sleep = interval
+            from auth_firebase import fs
+            from access_streak import USERS_COL, FREEZE_INTERVAL_DAYS, _vacation_active, _freeze_available
+            from datetime import datetime, timedelta, timezone
+            now = datetime.now(timezone.utc)
+            today = now.date()
+            yesterday_iso = (today - timedelta(days=1)).isoformat()
+            two_days_ago_iso = (today - timedelta(days=2)).isoformat()
+
+            def _scan_and_apply() -> int:
+                applied = 0
+                # Firestore query on `access_streak_last_day == two_days_ago`
+                # limits the scan to just the eligible cohort.
+                q = fs.collection(USERS_COL).where(
+                    "access_streak_last_day", "==", two_days_ago_iso
+                ).limit(1000)
+                for snap in q.stream():
+                    d = snap.to_dict() or {}
+                    if _vacation_active(d, now):
+                        continue
+                    if int(d.get("access_streak_current") or 0) <= 0:
+                        continue
+                    if not _freeze_available(d, now):
+                        continue
+                    fs.collection(USERS_COL).document(snap.id).set({
+                        "access_streak_last_day": yesterday_iso,
+                        "access_streak_last_freeze_at": now.isoformat(),
+                        "access_streak_next_freeze_at": (now + timedelta(days=FREEZE_INTERVAL_DAYS)).isoformat(),
+                        "access_streak_auto_freeze_at": now.isoformat(),
+                    }, merge=True)
+                    applied += 1
+                return applied
+
+            applied = await asyncio.to_thread(_scan_and_apply)
+            if applied:
+                logger.info("auto-freeze applied to %d streak(s)", applied)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("auto-freeze error: %s", e)
+
+
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
     _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
     _streak_in_app_reminder_task = asyncio.create_task(_streak_at_risk_in_app_reminder())
+    _auto_freeze_task = asyncio.create_task(_auto_freeze_streaks())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task
-    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task):
         if t is not None:
             t.cancel()
             try:

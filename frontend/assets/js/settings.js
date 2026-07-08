@@ -391,6 +391,141 @@ pushToggle.addEventListener("change", async () => {
 init();
 
 // ---------------------------------------------------------------------------
+// Minha atividade — streak + freezes + strikes + Modo Férias
+// ---------------------------------------------------------------------------
+async function loadActivity() {
+  // Wait for Firebase auth so apiFetch attaches the Bearer token.
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  if (!auth.currentUser) return;
+  try {
+    const [sR, mR] = await Promise.all([
+      apiFetch("/users/me/streak"),
+      apiFetch("/users/me/strikes"),
+    ]);
+    if (sR.ok) {
+      const s = await sR.json();
+      const cur = Number(s.current || 0);
+      const longest = Number(s.longest || 0);
+      const curEl  = document.getElementById("activity-streak-current");
+      const longEl = document.getElementById("activity-streak-longest");
+      const frzEl  = document.getElementById("activity-freeze-state");
+      curEl.textContent  = `${cur} ${cur === 1 ? "dia" : "dias"}`;
+      longEl.textContent = `Recorde: ${longest} ${longest === 1 ? "dia" : "dias"}`;
+      if (s.freeze_available) {
+        frzEl.textContent = "1 disponível";
+      } else if (s.next_freeze_at) {
+        const nextDt = new Date(s.next_freeze_at);
+        const now = new Date();
+        const diffDays = Math.max(0, Math.ceil((nextDt - now) / 86400000));
+        frzEl.textContent = diffDays > 0 ? `0 · recarrega em ${diffDays}d` : "Recarregando…";
+      } else {
+        frzEl.textContent = "1 disponível";
+      }
+
+      // Sync vacation-mode UI
+      const vt = document.getElementById("vacation-toggle");
+      const dateRow = document.getElementById("vacation-date-row");
+      const dateInput = document.getElementById("vacation-until");
+      const statusEl = document.getElementById("vacation-status");
+      vt.checked = !!s.vacation_active;
+      dateRow.hidden = !s.vacation_active;
+      if (s.vacation_until) {
+        try { dateInput.value = s.vacation_until.slice(0, 10); } catch { void 0; }
+        statusEl.textContent = `Volta automaticamente em ${new Date(s.vacation_until).toLocaleDateString("pt-BR")}.`;
+      } else {
+        statusEl.textContent = s.vacation_active ? "Sem data limite — desligue manualmente quando voltar." : "";
+      }
+    }
+    if (mR.ok) {
+      const m = await mR.json();
+      const count = Number(m.strikes_count || 0);
+      const el = document.getElementById("activity-strikes-count");
+      const hint = document.getElementById("activity-strikes-hint");
+      el.textContent = count;
+      if (m.banned) {
+        hint.textContent = "⚠ Sua conta está banida. Ações limitadas.";
+      } else if (m.suspended_until) {
+        const untilTxt = new Date(m.suspended_until).toLocaleDateString("pt-BR");
+        hint.textContent = `⚠ Conta suspensa até ${untilTxt}.`;
+      } else if (count === 0) {
+        hint.textContent = "Sem strikes recentes. Continue assim.";
+      } else if (count === 1) {
+        hint.textContent = "1 aviso. Ao 2º strike, sua conta é suspensa por 7 dias.";
+      } else if (count === 2) {
+        hint.textContent = "2 strikes. O próximo suspende sua conta por 30 dias.";
+      } else {
+        hint.textContent = `${count} strikes. Sua conta está em risco de banimento.`;
+      }
+    }
+  } catch (e) {
+    console.warn("activity load failed", e);
+  }
+}
+
+async function wireVacation() {
+  // Wait for auth so the PATCH request has the Bearer token too.
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  if (!auth.currentUser) return;
+  const toggle = document.getElementById("vacation-toggle");
+  const dateRow = document.getElementById("vacation-date-row");
+  const dateInput = document.getElementById("vacation-until");
+  const saveBtn = document.getElementById("vacation-save-btn");
+  const statusEl = document.getElementById("vacation-status");
+  if (!toggle) return;
+
+  toggle.addEventListener("change", async () => {
+    const active = toggle.checked;
+    toggle.disabled = true;
+    try {
+      const r = await apiFetch("/users/me/vacation", {
+        method: "PATCH",
+        body: JSON.stringify({ active, until: active ? (dateInput.value || null) : null }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json();
+      dateRow.hidden = !active;
+      if (active) {
+        statusEl.textContent = d.vacation_until
+          ? `Volta automaticamente em ${new Date(d.vacation_until).toLocaleDateString("pt-BR")}.`
+          : "Sem data limite — desligue manualmente quando voltar.";
+        say("Modo férias ativado. Sua ofensiva está pausada. 🌴");
+      } else {
+        dateInput.value = "";
+        statusEl.textContent = "";
+        say("Modo férias desligado. Sua ofensiva voltou a contar.");
+      }
+      // Repaint header pill on next navigation.
+      try { sessionStorage.removeItem("kbr:streak_pinged"); } catch { void 0; }
+    } catch (e) {
+      toggle.checked = !active;
+      say(`Não foi possível salvar: ${e.message}`, true);
+    } finally { toggle.disabled = false; }
+  });
+
+  saveBtn.addEventListener("click", async () => {
+    if (!toggle.checked) return;
+    saveBtn.disabled = true;
+    try {
+      const r = await apiFetch("/users/me/vacation", {
+        method: "PATCH",
+        body: JSON.stringify({ active: true, until: dateInput.value || null }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json();
+      statusEl.textContent = d.vacation_until
+        ? `Volta automaticamente em ${new Date(d.vacation_until).toLocaleDateString("pt-BR")}.`
+        : "Sem data limite — desligue manualmente quando voltar.";
+      say("Data de retorno atualizada.");
+    } catch (e) {
+      say(`Não foi possível salvar: ${e.message}`, true);
+    } finally { saveBtn.disabled = false; }
+  });
+}
+
+// Fire after init() promises the profile is loaded (so apiFetch has token).
+setTimeout(() => { loadActivity(); wireVacation(); }, 400);
+
+// ---------------------------------------------------------------------------
 // Danger Zone — deactivate & delete-with-7-day-grace flows
 // ---------------------------------------------------------------------------
 const deactivateBtn = document.getElementById("deactivate-btn");
