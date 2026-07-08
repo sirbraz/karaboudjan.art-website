@@ -45,7 +45,12 @@ let lastSelectedBid = null;
 
 // Pagination
 const PAGE_SIZE = 9;
-let currentPage = 1;
+// Read initial page from URL (`?page=N`) so deep-links and bookmarks work.
+// Falls back to 1 for missing/invalid values.
+let currentPage = (() => {
+  const raw = parseInt(params.get("page") || "1", 10);
+  return Number.isFinite(raw) && raw >= 1 ? raw : 1;
+})();
 
 const totalPages = () => Math.max(1, Math.ceil(currentOrder.length / PAGE_SIZE));
 const pageSlice  = () => {
@@ -114,8 +119,12 @@ function renderGrid() {
 
   // Clamp page after mutations (e.g. bulk-remove that shrinks the list).
   const pages = totalPages();
+  const before = currentPage;
   if (currentPage > pages) currentPage = pages;
   if (currentPage < 1) currentPage = 1;
+  // If the clamp changed the page, silently update the URL (replaceState so
+  // we don't pollute the history stack with side-effects of mutations).
+  if (before !== currentPage) syncUrlToPage({ push: false });
 
   T("rl-grid").innerHTML = pageSlice().map((bid) => bookCardHTML(bid)).join("");
 
@@ -214,43 +223,42 @@ function wireCards() {
   grid.querySelectorAll(".rl-card").forEach((card) => {
     const bid = card.dataset.bookId;
 
-    // Selection checkbox — supports Shift+click for OS-like range selection.
-    const checkbox = card.querySelector('[data-role="select"]');
-    if (checkbox) {
-      checkbox.addEventListener("click", (e) => {
+    // Selection — we listen on the LABEL and preventDefault, which stops
+    // the browser from forwarding a synthetic click to the inner <input>.
+    // This eliminates a subtle race where the label's default action would
+    // toggle the checkbox back AFTER our range logic ran, causing the last
+    // shift-clicked card to appear unselected (bug reported by the user).
+    const label = card.querySelector('.rl-card__checkbox');
+    if (label) {
+      label.addEventListener("click", (e) => {
         e.stopPropagation();
+        e.preventDefault();
+
         if (e.shiftKey && lastSelectedBid && lastSelectedBid !== bid) {
-          // Range-select between last anchor and this card in the full
-          // ordered list (crosses page boundaries intentionally so power
-          // users can span a big range with two clicks).
           const from = currentOrder.indexOf(lastSelectedBid);
           const to   = currentOrder.indexOf(bid);
           if (from >= 0 && to >= 0) {
             const [lo, hi] = from < to ? [from, to] : [to, from];
-            // Determine target state from the anchor: if anchor is selected,
-            // select the range; otherwise deselect.
             const wantOn = selected.has(lastSelectedBid);
             for (let i = lo; i <= hi; i++) {
               const rb = currentOrder[i];
               if (wantOn) selected.add(rb); else selected.delete(rb);
             }
-            // Prevent the default toggle so the click doesn't double-flip.
-            e.preventDefault();
+            lastSelectedBid = bid;
             reflectSelectionOnCards();
             updateSelectionUI();
-            lastSelectedBid = bid;
             return;
           }
         }
-      });
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) {
+
+        // Regular click → toggle just this book.
+        if (selected.has(bid)) {
+          selected.delete(bid);
+        } else {
           selected.add(bid);
           lastSelectedBid = bid;
-        } else {
-          selected.delete(bid);
         }
-        card.classList.toggle("is-selected", checkbox.checked);
+        reflectSelectionOnCards();
         updateSelectionUI();
       });
     }
@@ -550,7 +558,7 @@ function wirePagination() {
     if (currentPage > 1) {
       currentPage -= 1;
       renderGrid();
-      // Scroll grid into view smoothly for quick re-orientation
+      syncUrlToPage({ push: true });
       T("rl-grid").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
@@ -558,9 +566,34 @@ function wirePagination() {
     if (currentPage < totalPages()) {
       currentPage += 1;
       renderGrid();
+      syncUrlToPage({ push: true });
       T("rl-grid").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
+
+  // Browser back/forward should revisit paginated slices without a full
+  // page reload. Only the grid re-renders; the URL is the source of truth.
+  window.addEventListener("popstate", () => {
+    const url = new URL(location.href);
+    const raw = parseInt(url.searchParams.get("page") || "1", 10);
+    const next = Number.isFinite(raw) && raw >= 1 ? raw : 1;
+    if (next !== currentPage) {
+      currentPage = next;
+      renderGrid();
+    }
+  });
+}
+
+// Keep the URL query param in sync with the current page. `push:true` adds
+// a new history entry (so back/forward buttons work); `push:false` uses
+// replaceState (used for clamping after mutations that shrink the list —
+// we don't want those to pollute the history stack).
+function syncUrlToPage({ push = false } = {}) {
+  const url = new URL(location.href);
+  if (currentPage <= 1) url.searchParams.delete("page");
+  else url.searchParams.set("page", String(currentPage));
+  const method = push ? "pushState" : "replaceState";
+  history[method]({ page: currentPage }, "", url.toString());
 }
 
 function wireKeyboardShortcuts() {
