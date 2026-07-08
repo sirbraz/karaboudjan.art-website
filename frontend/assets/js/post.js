@@ -7,7 +7,7 @@ import { proxied } from "./proxied.js";
 import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
 import { openCropModal } from "./crop-lib.js";
 
-const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const PLACEHOLDER_PALETTE = [
   ["#24252A", "#8B2325"], ["#0f172a", "#0088A9"], ["#7c2d12", "#f59e0b"],
   ["#064e3b", "#10b981"], ["#4c1d95", "#8b5cf6"], ["#831843", "#ec4899"],

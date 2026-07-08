@@ -14,7 +14,7 @@ const loading   = document.getElementById("loading");
 const denied    = document.getElementById("denied");
 const areasInfo = document.getElementById("areas-info");
 
-const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
+const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const OFFICE_PAGE_SIZE = 5;
 let allowedAreas = [];
 // Per-kind pagination + full list cache (loaded once, paginated client-side)

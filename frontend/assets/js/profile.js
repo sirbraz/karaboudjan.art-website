@@ -488,7 +488,7 @@ function _renderArticlesPage() {
         <a class="office-item__cover" href="post.html?id=${encodeURIComponent(p.id)}" style="${_articleCoverStyle(p)}"></a>
         <div class="office-item__body">
           <div class="office-item__meta">
-            <span class="office-item__area">${{ books:"Livros", films:"Filmes", series:"Séries" }[p.area] || p.area}</span>
+            <span class="office-item__area">${{ books:"Livros", films:"Filmes", series:"Séries", people:"Pessoas" }[p.area] || p.area}</span>
             <time>${_articlesFmtDate(p.created_at)}</time>
             ${p.edited_at ? `<span class="post-view__edited">· editado</span>` : ""}
           </div>
