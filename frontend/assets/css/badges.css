@@ -68,6 +68,92 @@
   color: rgba(231, 225, 210, 0.55);
   font-style: italic;
 }
+
+/* ---------------------------------------------------------------- */
+/* Reorder tray — mini drag-and-drop for the (up to 2) displayed     */
+/* badges. Sits under the note when >=2 badges are on display.       */
+/* ---------------------------------------------------------------- */
+.kb-order-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  background: rgba(184, 134, 11, 0.06);
+  border: 1px dashed rgba(184, 134, 11, 0.35);
+  border-radius: 10px;
+}
+.kb-order-tray__label {
+  font-size: 0.75rem;
+  color: #E7C866;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.kb-order-tray__items {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kb-order-tray__hint {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: rgba(231, 225, 210, 0.45);
+  font-style: italic;
+}
+.kb-order-tray__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  background: rgba(36, 37, 42, 0.8);
+  border: 1px solid rgba(184, 134, 11, 0.35);
+  border-radius: 999px;
+  color: #E7E1D2;
+  font-size: 0.82rem;
+  cursor: grab;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+.kb-order-tray__item:hover {
+  border-color: #B8860B;
+  background: rgba(46, 40, 30, 0.9);
+  transform: translateY(-1px);
+}
+.kb-order-tray__item.is-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+.kb-order-tray__item.is-drop-target {
+  border-color: #E7C866;
+  box-shadow: 0 0 0 3px rgba(231, 200, 102, 0.22);
+  transform: translateY(-2px);
+}
+.kb-order-tray__handle {
+  color: rgba(184, 134, 11, 0.75);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: grab;
+}
+.kb-order-tray__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px; height: 20px;
+  color: #E7C866;
+}
+.kb-order-tray__icon svg {
+  width: 16px; height: 16px;
+}
+.kb-order-tray__name {
+  white-space: nowrap;
+  font-family: "Libre Baskerville", Georgia, serif;
+}
+@media (max-width: 640px) {
+  .kb-order-tray__hint { display: none; }
+  .kb-order-tray { padding: 10px 12px; }
+}
 .karaboudjan-badges__loading,
 .karaboudjan-badges__empty {
   padding: 40px 0;

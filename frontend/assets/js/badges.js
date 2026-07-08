@@ -151,6 +151,12 @@ function renderPanel() {
     ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Você pode escolher até <strong>2 conquistas</strong> para exibir junto do seu nome. Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada.</p>`
     : "";
 
+  // Reorder tray — only when self, expanded, and >=2 badges are on display.
+  // Lets the user drag-swap the order the chips appear next to @username.
+  const orderTray = (isSelf && expanded && _state.displayedOrder.length >= 2)
+    ? renderOrderTray(_state.displayedOrder, catalog)
+    : "";
+
   const arrowSvg = expanded
     ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>`
     : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
@@ -165,11 +171,95 @@ function renderPanel() {
         <span class="karaboudjan-badges__chevron" aria-hidden="true">${arrowSvg}</span>
       </button>
       ${displayNote}
+      ${orderTray}
       <div class="karaboudjan-badges__grid" data-testid="badges-grid">${cards}</div>
       ${pageInfo}
     </div>`;
 
   wireInteractions();
+}
+
+function renderOrderTray(displayedOrder, catalog) {
+  const catalogById = Object.fromEntries(catalog.map((b) => [b.id, b]));
+  const items = displayedOrder.map((bid, idx) => {
+    const b = catalogById[bid];
+    if (!b) return "";
+    const iconSvg = bid === "verified" ? VERIFIED_SVG
+                  : bid === "curator"  ? CURATOR_SVG
+                  : (SVG[b.icon] || SVG.bookmark);
+    return `
+      <div class="kb-order-tray__item" draggable="true" data-bid="${bid}" data-idx="${idx}" data-testid="badge-order-item-${bid}">
+        <span class="kb-order-tray__handle" aria-hidden="true">☰</span>
+        <span class="kb-order-tray__icon" aria-hidden="true">${iconSvg}</span>
+        <span class="kb-order-tray__name">${escapeHTML(b.name)}</span>
+      </div>`;
+  }).join("");
+  return `
+    <div class="kb-order-tray" data-testid="badge-order-tray">
+      <span class="kb-order-tray__label">Ordem de exibição:</span>
+      <div class="kb-order-tray__items">${items}</div>
+      <span class="kb-order-tray__hint" aria-hidden="true">arraste para reordenar</span>
+    </div>`;
+}
+
+function wireOrderTray() {
+  const { container, isSelf } = _state;
+  if (!isSelf) return;
+  const tray = container.querySelector('[data-testid="badge-order-tray"]');
+  if (!tray) return;
+  const items = tray.querySelectorAll(".kb-order-tray__item");
+  let draggedBid = null;
+
+  items.forEach((item) => {
+    item.addEventListener("dragstart", (e) => {
+      draggedBid = item.dataset.bid;
+      item.classList.add("is-dragging");
+      try {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", draggedBid);
+      } catch { /* noop */ }
+    });
+    item.addEventListener("dragend", () => {
+      item.classList.remove("is-dragging");
+      items.forEach((t) => t.classList.remove("is-drop-target"));
+      draggedBid = null;
+    });
+    item.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (!draggedBid || item.dataset.bid === draggedBid) return;
+      item.classList.add("is-drop-target");
+    });
+    item.addEventListener("dragleave", () => item.classList.remove("is-drop-target"));
+    item.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      item.classList.remove("is-drop-target");
+      const targetBid = item.dataset.bid;
+      if (!draggedBid || targetBid === draggedBid) return;
+
+      const order = [..._state.displayedOrder];
+      const from = order.indexOf(draggedBid);
+      const to = order.indexOf(targetBid);
+      if (from < 0 || to < 0) return;
+      order.splice(from, 1);
+      order.splice(to, 0, draggedBid);
+
+      // Optimistic update
+      const prev = _state.displayedOrder;
+      _state.displayed = new Set(order);
+      _state.displayedOrder = order;
+      renderPanel();
+
+      const r = await apiFetch("/badges/display", {
+        method: "POST",
+        body: JSON.stringify({ mode: "set", badge_ids: order }),
+      });
+      if (!r.ok) {
+        _state.displayed = new Set(prev);
+        _state.displayedOrder = prev;
+        renderPanel();
+      }
+    });
+  });
 }
 
 function wireInteractions() {
@@ -190,7 +280,10 @@ function wireInteractions() {
     _state.page = _state.page + 1;
     renderPanel();
   }));
-  if (isSelf) wireDisplayButtons();
+  if (isSelf) {
+    wireDisplayButtons();
+    wireOrderTray();
+  }
 }
 
 /**
