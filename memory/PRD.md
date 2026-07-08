@@ -1697,3 +1697,41 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Frontend JS: `editor-lib.js` (draft JSON + attachDraftInput), `office.js` (wire title/area/cover), `fuzzy-search.js` (NEW), `search-lib.js` (gatherSuggestions), `home-search.js` (typo hints)
 - Frontend CSS: `style.css` (~50 linhas — `.suggestion-heading--typo`, `.suggestion-item--typo*`)
 
+
+---
+
+## Iteração 31 — Draft History + Live Preview + Mobile Audit (08 Jul 2026)
+
+**📚 Histórico de Rascunhos (undo discard):**
+- Chave `<draftKey>:history` em localStorage — array de `{payload, discardedAt}`, máximo 3 entradas.
+- Ao clicar "descartar", o payload atual é empurrado no histórico ANTES da limpeza.
+- UI `.rich-editor__history` — chips clicáveis com timestamp + preview 42-char do body. Click restaura o payload (e envia o CURRENT para history — recursão-friendly).
+- Renderiza sempre no mount, mesmo sem draft ativo (rascunhos descartados em sessões anteriores continuam recuperáveis).
+
+**👁 Live Preview (Ghost/Notion style):**
+- Botão `👁 Preview` no toolbar do editor. `aria-pressed` + `.is-active` styling.
+- Painel `.rich-editor__preview` com classe `post-view__body` — herda o CSS EXATO do artigo publicado.
+- **Desktop (≥900px)**: split-pane 50/50 lado-a-lado; editor com borda tracejada divisora.
+- **Mobile (<900px)**: swap panes — editor OU preview, um por vez (não split de tela phone).
+- Debounce 120ms nos updates; sanitize + scrubInlineColors respeitados.
+- Preferência persistida em `localStorage`: `karaboudjan:editor:preview`.
+- Empty-state placeholder quando não há conteúdo.
+
+**📱 Auditoria Mobile — Gallery + Profile:**
+- **`gallery.css`** (`@media max-width: 640px`):
+  - `.gallery-shell` padding 32/14/60 (era 60/24/100)
+  - Hero H1 3rem → 2.05rem; parágrafo 1.05rem → 0.94rem
+  - Cards art height 220px → 150px; meta padding e h2 downscaled
+  - Trending grid 1-col; items compactos (avatar 36px, gap 10px)
+  - `@media max-width: 380px`: hero 1.75rem, cards 130px
+- **`auth.css`** (`.profile-*` `@media max-width: 640px`):
+  - Header `flex-direction: column`, avatar 78x78 (era 96)
+  - H1 1.4rem, bio 0.88rem com `word-break: break-word`
+  - Tabs (Já li/Lendo/etc) com `overflow-x: auto` + scrollbar hidden — não wrap
+  - Books grid 3-col em <640px, 2-col em <380px
+  - `.pager-btn` menor
+
+**Files touched:**
+- Frontend JS: `editor-lib.js` (history + preview)
+- Frontend CSS: `post-editor.css` (~180 linhas — history chips, preview split-pane), `gallery.css` (~65 linhas — mobile), `auth.css` (~80 linhas — profile mobile)
+

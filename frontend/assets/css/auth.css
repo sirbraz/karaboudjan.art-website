@@ -1296,3 +1296,83 @@
 .deletion-export-status--error { border-left: 3px solid #7F1D1D; background: #FEF2F2; }
 .deletion-export-note { color: #6B7280; font-size: 0.78rem; margin-top: 6px !important; }
 
+
+/* ============================================================
+   Profile page — mobile audit (Iteração 31).
+   Stack header vertically, tighten spacing, allow horizontal
+   scroll on the list tabs, downscale headings.
+   ============================================================ */
+@media (max-width: 640px) {
+  .profile-shell {
+    padding: 0 14px;
+    margin: 24px auto 40px;
+  }
+  .profile-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px 0 22px;
+    margin-bottom: 22px;
+    text-align: left;
+  }
+  .profile-avatar {
+    width: 78px;
+    height: 78px;
+    font-size: 1.8rem;
+  }
+  .profile-info h1 {
+    font-size: 1.4rem;
+    word-break: break-word;
+    line-height: 1.2;
+  }
+  .profile-info .profile-handle {
+    font-size: 0.88rem;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    word-break: break-word;
+  }
+  .profile-info .profile-bio {
+    font-size: 0.88rem;
+    line-height: 1.45;
+    max-width: 100%;
+  }
+  /* Tabs — allow horizontal scroll instead of wrap, so counts stay
+     inline and readable on a narrow screen. Hide scrollbar visually. */
+  .profile-lists-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 6px;
+    gap: 6px;
+  }
+  .profile-lists-tabs::-webkit-scrollbar { display: none; }
+  .profile-lists-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.86rem;
+    padding: 8px 10px;
+  }
+  .profile-books {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .profile-book__cover {
+    aspect-ratio: 2 / 3;
+  }
+  .profile-book__title {
+    font-size: 0.72rem;
+  }
+  .profile-books__pager {
+    margin-top: 16px;
+    gap: 10px;
+  }
+  .profile-books__pager .pager-btn {
+    padding: 6px 12px;
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 380px) {
+  .profile-books { grid-template-columns: repeat(2, 1fr); }
+  .profile-info h1 { font-size: 1.25rem; }
+  .profile-avatar { width: 66px; height: 66px; font-size: 1.5rem; }
+}

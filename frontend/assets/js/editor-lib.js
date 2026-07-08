@@ -14,6 +14,14 @@ const ALLOWED_TAGS = new Set([
   "UL", "OL", "LI",
   "SPAN", "DIV",
 ]);
+
+// Local HTML escape — used by the draft-history preview chips and any
+// other spot that inlines untrusted text into innerHTML.
+function escapeHtml(s) {
+  return (s == null ? "" : String(s)).replace(/[<>&"']/g, (m) => ({
+    "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;",
+  }[m]));
+}
 const ALLOWED_ATTRS = {
   A:   ["href", "title", "target", "rel"],
   IMG: ["src", "alt", "title"],
@@ -169,11 +177,18 @@ export function mountRichEditor(host, opts = {}) {
       <button type="button" data-cmd="link"        title="Adicionar link"    data-testid="rich-link">🔗</button>
       <button type="button" data-cmd="image"       title="Inserir imagem"    data-testid="rich-image">🖼</button>
       <button type="button" data-cmd="clear"       title="Limpar formatação" data-testid="rich-clear">✕</button>
+      <span class="rich-editor__sep" aria-hidden="true"></span>
+      <button type="button" data-cmd="preview"     class="rich-editor__preview-toggle" title="Alternar preview lado a lado" data-testid="rich-preview-toggle" aria-pressed="false">
+        <span aria-hidden="true">👁</span> <span class="rich-editor__preview-label">Preview</span>
+      </button>
     </div>
-    <div class="rich-editor__surface" contenteditable="true" role="textbox"
-         aria-multiline="true" spellcheck="true"
-         data-placeholder="${placeholder}"
-         data-testid="${opts.testid || 'rich-surface'}"></div>
+    <div class="rich-editor__pane">
+      <div class="rich-editor__surface" contenteditable="true" role="textbox"
+           aria-multiline="true" spellcheck="true"
+           data-placeholder="${placeholder}"
+           data-testid="${opts.testid || 'rich-surface'}"></div>
+      <div class="rich-editor__preview post-view__body" data-role="preview" data-testid="rich-preview" hidden></div>
+    </div>
   `;
 
   const surface = host.querySelector(".rich-editor__surface");
@@ -195,6 +210,37 @@ export function mountRichEditor(host, opts = {}) {
   // is { key -> HTMLInputElement }; the value is `.value` on save, and
   // written back on restore.
   const extraInputs = new Map();
+  // Draft history — keep the last N discarded payloads so the user can
+  // undo an accidental "descartar" click. Stored as a JSON array under a
+  // sibling localStorage key. Bounded to HISTORY_MAX to cap footprint.
+  const HISTORY_MAX = 3;
+  const historyKey = draftKey ? `${draftKey}:history` : null;
+
+  const readHistory = () => {
+    if (!historyKey) return [];
+    try {
+      const raw = localStorage.getItem(historyKey);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.slice(0, HISTORY_MAX) : [];
+    } catch { return []; }
+  };
+  const writeHistory = (arr) => {
+    if (!historyKey) return;
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(arr.slice(0, HISTORY_MAX)));
+    } catch { /* quota exceeded — silent */ }
+  };
+  const pushHistory = (payload) => {
+    if (!historyKey || !payload) return;
+    // Ignore empty snapshots — no point offering to restore nothing.
+    const bodyText = (payload.body || "").replace(/<[^>]+>/g, "").trim();
+    const extraNonEmpty = Object.values(payload.extra || {}).some((v) => String(v || "").trim());
+    if (!bodyText && !extraNonEmpty) return;
+    const entry = { payload, discardedAt: new Date().toISOString() };
+    const hist = [entry, ...readHistory()].slice(0, HISTORY_MAX);
+    writeHistory(hist);
+  };
 
   const buildDraftPayload = () => {
     const extra = {};
@@ -250,6 +296,123 @@ export function mountRichEditor(host, opts = {}) {
     } catch { return null; }
   };
 
+  const applyPayload = (payload) => {
+    if (!payload) return;
+    surface.innerHTML = sanitizeHtml(payload.body || "");
+    for (const [key, el] of extraInputs) {
+      if (!el || !("value" in el)) continue;
+      const v = (payload.extra && Object.prototype.hasOwnProperty.call(payload.extra, key)) ? payload.extra[key] : "";
+      el.value = typeof v === "string" ? v : "";
+    }
+    schedulePreview();
+  };
+
+  // ---- Live preview (Ghost/Notion style) ---------------------------------
+  // The preview panel mirrors the editor's sanitised HTML, styled with the
+  // same `.post-view__body` CSS as the public article view. On desktop we
+  // show editor + preview side-by-side (split-pane); on mobile the toggle
+  // swaps the visible pane (editor OR preview) so we don't split a phone
+  // screen into unreadable halves. A 120ms debounce keeps typing snappy.
+  const preview = host.querySelector('[data-role="preview"]');
+  const pane = host.querySelector(".rich-editor__pane");
+  const previewBtn = host.querySelector('[data-cmd="preview"]');
+  let previewTimer = null;
+
+  const isPreviewOn = () => host.classList.contains("rich-editor--preview");
+  const renderPreview = () => {
+    if (!preview) return;
+    const html = sanitizeHtml(surface.innerHTML);
+    // Render an empty-state placeholder when there's no content — pure
+    // whitespace looks bugged.
+    if (!html.replace(/<[^>]+>/g, "").trim()) {
+      preview.innerHTML = `<p class="rich-editor__preview-empty">O preview aparecerá aqui conforme você escreve…</p>`;
+      return;
+    }
+    preview.innerHTML = html;
+  };
+  const schedulePreview = () => {
+    if (!preview) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 120);
+  };
+  const setPreview = (on) => {
+    host.classList.toggle("rich-editor--preview", !!on);
+    if (previewBtn) {
+      previewBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      previewBtn.classList.toggle("is-active", !!on);
+    }
+    if (preview) preview.hidden = !on;
+    if (on) renderPreview();
+    // Persist the user's preference so they don't have to re-toggle every
+    // time they open a form. Fails silently in private mode.
+    try {
+      if (on) localStorage.setItem("karaboudjan:editor:preview", "1");
+      else    localStorage.removeItem("karaboudjan:editor:preview");
+    } catch { /* ignore */ }
+  };
+  if (previewBtn) {
+    previewBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      setPreview(!isPreviewOn());
+    });
+  }
+  // Restore the preview preference on mount (silent if quota-restricted).
+  try {
+    if (localStorage.getItem("karaboudjan:editor:preview") === "1") setPreview(true);
+  } catch { /* ignore */ }
+  void pane;
+
+  const renderHistoryBar = () => {
+    const hist = readHistory();
+    if (!hist.length || !historyKey) {
+      const existing = host.querySelector(".rich-editor__history");
+      if (existing) existing.remove();
+      return;
+    }
+    let bar = host.querySelector(".rich-editor__history");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "rich-editor__history";
+      bar.dataset.testid = "rich-draft-history";
+      draftBar.insertAdjacentElement("afterend", bar);
+    }
+    // Render up to HISTORY_MAX entries with timestamp + first 40 chars of the
+    // discarded body. Click a chip to restore it (and push the CURRENT
+    // payload to history so the user can bounce back and forth).
+    bar.innerHTML = `<span class="rich-editor__history-label">Descartados recentemente:</span>` +
+      hist.map((h, i) => {
+        const preview = (h.payload && h.payload.body ? h.payload.body : "")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 42) || "(sem corpo)";
+        const when = h.discardedAt ? new Date(h.discardedAt) : null;
+        const stamp = when ? when.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+        return `<button type="button" class="rich-editor__history-chip" data-idx="${i}" data-testid="rich-draft-history-chip-${i}" title="Restaurar rascunho descartado às ${stamp}">
+                  <span class="rich-editor__history-chip-time">${stamp}</span>
+                  <span class="rich-editor__history-chip-preview">${escapeHtml(preview)}</span>
+                </button>`;
+      }).join("");
+    bar.querySelectorAll(".rich-editor__history-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.idx || "0");
+        const hist2 = readHistory();
+        const entry = hist2[idx];
+        if (!entry) return;
+        // Snapshot the CURRENT payload before overwriting so a mistaken
+        // restore is itself undoable.
+        pushHistory(buildDraftPayload());
+        applyPayload(entry.payload);
+        // Remove this entry from the history — user just consumed it.
+        const remaining = hist2.filter((_, j) => j !== idx);
+        writeHistory(remaining);
+        // Persist as the active draft.
+        saveDraft();
+        renderHistoryBar();
+      });
+    });
+  };
+
   const savedDraft = (!initial) ? readSavedDraft() : null;
   if (savedDraft && (savedDraft.body.trim() || Object.values(savedDraft.extra).some((v) => String(v || "").trim()))) {
     surface.innerHTML = sanitizeHtml(savedDraft.body || "");
@@ -257,15 +420,21 @@ export function mountRichEditor(host, opts = {}) {
     draftBar.innerHTML = `Rascunho recuperado · <button type="button" class="rich-editor__draft-discard" data-testid="rich-draft-discard">descartar</button>`;
     const discardBtn = draftBar.querySelector(".rich-editor__draft-discard");
     discardBtn.addEventListener("click", () => {
+      // Push the current payload into history BEFORE wiping so it can be
+      // recovered via the history chips.
+      pushHistory(buildDraftPayload());
       surface.innerHTML = "";
-      // Also clear any restored extra fields.
       for (const [, el] of extraInputs) {
         if (el && "value" in el) el.value = "";
       }
       try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
       draftBar.hidden = true;
+      renderHistoryBar();
     });
   }
+  // Always render the history bar on mount — even without an active draft,
+  // discarded ones from prior sessions should still be one click away.
+  renderHistoryBar();
 
   surface.addEventListener("input", () => {
     // Any typing / paste / drop can also introduce Chrome's white-text
@@ -274,6 +443,7 @@ export function mountRichEditor(host, opts = {}) {
     // is always readable.
     scrubInlineColors(surface);
     scheduleSave();
+    schedulePreview();
   });
 
   const exec = (cmd, val = null) => {
@@ -288,12 +458,16 @@ export function mountRichEditor(host, opts = {}) {
     // Rewrite the surface through the sanitizer to strip those inline
     // colors on the spot. We preserve caret via saveSelection/restore.
     scrubInlineColors(surface);
+    schedulePreview();
   };
 
   host.querySelectorAll(".rich-editor__toolbar button").forEach((btn) => {
     btn.addEventListener("click", (e) => {
-      e.preventDefault();
       const cmd = btn.dataset.cmd;
+      // Preview toggle has its own handler above — don't run execCommand
+      // and don't preventDefault twice.
+      if (cmd === "preview") return;
+      e.preventDefault();
       switch (cmd) {
         case "bold":      exec("bold"); break;
         case "italic":    exec("italic"); break;
@@ -333,6 +507,7 @@ export function mountRichEditor(host, opts = {}) {
     setHtml(v) {
       surface.innerHTML = sanitizeHtml(v || "");
       if (draftTimer) clearTimeout(draftTimer);
+      schedulePreview();
     },
     focus() { surface.focus(); },
     isEmpty() { return !surface.textContent.trim(); },

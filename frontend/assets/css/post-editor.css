@@ -114,6 +114,62 @@
 }
 .rich-editor__draft-discard:hover { color: #4a0c0e; }
 
+/* --- Draft history chips (undo discard) -------------------------------- */
+.rich-editor__history {
+  padding: 8px 14px;
+  border-top: 1px dashed #d4a54a;
+  background: rgba(241, 212, 138, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rich-editor__history-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8B6914;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.rich-editor__history-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffef8;
+  border: 1px solid rgba(180, 140, 54, 0.30);
+  color: #24252A;
+  font-size: 0.75rem;
+  cursor: pointer;
+  max-width: 260px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  font-family: inherit;
+}
+.rich-editor__history-chip:hover {
+  border-color: rgba(180, 140, 54, 0.70);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px -3px rgba(180, 140, 54, 0.35);
+}
+.rich-editor__history-chip-time {
+  color: #B48C36;
+  font-weight: 700;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+.rich-editor__history-chip-preview {
+  color: #4b5563;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+@media (max-width: 640px) {
+  .rich-editor__history-chip { max-width: 100%; }
+  .rich-editor__history-chip-preview { max-width: 140px; }
+}
+
 /* --- Collection area toggle (radio pills) ---------------------------- */
 .collection-area-toggle {
   display: flex;
@@ -978,3 +1034,65 @@
   margin-right: auto;
 }
 
+
+/* --- Live Preview split-pane (Ghost/Notion-style) ----------------------- */
+.rich-editor__pane {
+  display: block;
+  position: relative;
+}
+.rich-editor__preview {
+  padding: 16px 20px;
+  border-top: 1px solid #e5e7eb;
+  background: #FDFBF5;
+  min-height: 140px;
+  font-family: "Libre Baskerville", Georgia, serif;
+  color: #24252A;
+  line-height: 1.6;
+  animation: previewFadeIn 0.22s ease;
+}
+@keyframes previewFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.rich-editor__preview-empty {
+  color: #94A3B8;
+  font-style: italic;
+  margin: 0;
+  font-family: "Poppins", sans-serif;
+  font-size: 0.88rem;
+}
+.rich-editor__preview-toggle.is-active {
+  background: linear-gradient(135deg, #F1D48A 0%, #B48C36 100%) !important;
+  color: #24252A !important;
+  border-color: rgba(180, 140, 54, 0.55) !important;
+  font-weight: 600;
+}
+.rich-editor__preview-label { font-size: 0.78rem; }
+
+/* Desktop / tablet: side-by-side split when preview is on. */
+@media (min-width: 900px) {
+  .rich-editor.rich-editor--preview .rich-editor__pane {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+  .rich-editor.rich-editor--preview .rich-editor__surface {
+    border-right: 1px dashed #d4d4d8;
+    min-height: 320px;
+  }
+  .rich-editor.rich-editor--preview .rich-editor__preview {
+    border-top: none;
+    border-left: none;
+    min-height: 320px;
+    overflow-y: auto;
+    max-height: 640px;
+  }
+}
+
+/* Mobile: swap panes instead of splitting a phone screen. Editor hides
+   when preview is on; toggle button switches between them. */
+@media (max-width: 899px) {
+  .rich-editor.rich-editor--preview .rich-editor__surface { display: none; }
+  .rich-editor.rich-editor--preview .rich-editor__preview  { min-height: 220px; }
+  .rich-editor__preview-label { display: none; }
+}
