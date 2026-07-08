@@ -258,3 +258,125 @@ async def curator_streak_og(
 
 
 __all__ = ["curator_og_router"]
+
+
+# ---------------------------------------------------------------------------
+# Access-streak OG image — "Compartilhar minha ofensiva"
+# ---------------------------------------------------------------------------
+_STREAK_OG_CACHE: dict[str, tuple[bytes, float]] = {}
+_STREAK_OG_TTL   = 5 * 60  # 5 min — user pings might bump values quickly
+
+
+def _render_streak_png(profile: dict, username: str) -> bytes:
+    W, H = 1200, 630
+    current = int(profile.get("access_streak_current") or 0)
+    longest = int(profile.get("access_streak_longest") or 0)
+    name = str(profile.get("name") or username)
+
+    # Background — dark warm gradient (orange top → deep red bottom) so the
+    # 🔥 metaphor lands even before the eyes catch the text.
+    img = Image.new("RGB", (W, H), (18, 18, 24))
+    top    = Image.new("RGB", (W, H), (255, 132, 61))   # ff843d
+    bottom = Image.new("RGB", (W, H), (76, 22, 24))     # 4C1618
+    mask   = Image.new("L", (W, H), 0)
+    md = ImageDraw.Draw(mask)
+    for y in range(H):
+        md.line([(0, y), (W, y)], fill=int(255 * (y / H)))
+    img.paste(top, (0, 0))
+    img.paste(bottom, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+
+    # Subtle overlay to darken bottom for text readability
+    dark = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(dark)
+    for y in range(H):
+        alpha = int(80 * (y / H))
+        dd.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
+    img.paste(dark, (0, 0), dark)
+    d = ImageDraw.Draw(img)
+
+    # Left column — flame + big number
+    flame_x, flame_y = 90, 200
+    # Draw a stylised flame using triangles (avoids emoji font issues).
+    d.polygon([(flame_x + 60, flame_y),  (flame_x + 120, flame_y + 130),
+               (flame_x + 100, flame_y + 200), (flame_x + 60, flame_y + 170),
+               (flame_x + 20, flame_y + 200), (flame_x, flame_y + 130)],
+              fill=(255, 210, 100))
+    d.polygon([(flame_x + 60, flame_y + 60), (flame_x + 90, flame_y + 130),
+               (flame_x + 80, flame_y + 170), (flame_x + 60, flame_y + 155),
+               (flame_x + 40, flame_y + 170), (flame_x + 30, flame_y + 130)],
+              fill=(255, 120, 40))
+
+    # Big number
+    num_font = _font(FONT_BOLD_PATH, 260)
+    d.text((240, 155), str(current), font=num_font, fill=FG)
+    label_font = _font(FONT_BOLD_PATH, 48)
+    unit = "dia" if current == 1 else "dias"
+    d.text((240, 430), f"{unit} de ofensiva", font=label_font, fill=(255, 210, 130))
+
+    # Right column — record + user handle
+    right_x = 720
+    d.text((right_x, 155),
+           "RECORDE PESSOAL",
+           font=_font(FONT_BOLD_PATH, 26), fill=(255, 200, 140))
+    d.text((right_x, 195),
+           f"{longest}", font=_font(FONT_BOLD_PATH, 140), fill=FG)
+    d.text((right_x, 350),
+           f"{'dia' if longest == 1 else 'dias'} consecutivos",
+           font=_font(FONT_REG_PATH, 32), fill=MUTED)
+
+    # Divider
+    d.line([(right_x, 415), (right_x + 380, 415)], fill=(255, 255, 255, 60), width=2)
+    d.text((right_x, 435),
+           name if len(name) <= 22 else name[:20] + "…",
+           font=_font(FONT_BOLD_PATH, 38), fill=FG)
+    d.text((right_x, 490),
+           f"@{username}", font=_font(FONT_REG_PATH, 26), fill=(255, 210, 140))
+
+    # Footer
+    d.text((90, H - 60),
+           "karaboudjan.art", font=_font(FONT_BOLD_PATH, 24), fill=FG)
+    d.text((W - 360, H - 58),
+           "Junte-se à leitura diária.",
+           font=_font(FONT_REG_PATH, 22), fill=(255, 220, 180))
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+@curator_og_router.get("/users/{username}/access-streak-og.png")
+async def user_access_streak_og(username: str):
+    """PNG 1200x630 com a ofensiva atual + recorde do usuário.
+    Cache 5 min por username."""
+    uid = _resolve_uid(username)
+    if not uid:
+        raise HTTPException(status_code=404, detail="not_found")
+    snap = fs.collection(USERS_COL).document(uid).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    profile = snap.to_dict() or {}
+
+    now = time.time()
+    hit = _STREAK_OG_CACHE.get(uid)
+    if hit and (now - hit[1]) < _STREAK_OG_TTL:
+        png = hit[0]
+    else:
+        try:
+            png = _render_streak_png(profile, profile.get("username") or username)
+        except Exception as e:
+            logger.exception("access-streak-og render failed: %s", e)
+            raise HTTPException(status_code=500, detail="render_failed")
+        _STREAK_OG_CACHE[uid] = (png, now)
+        if len(_STREAK_OG_CACHE) > 200:
+            oldest = min(_STREAK_OG_CACHE.items(), key=lambda kv: kv[1][1])[0]
+            _STREAK_OG_CACHE.pop(oldest, None)
+
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "public, max-age=300",
+            "Content-Disposition": f'inline; filename="{username}-ofensiva.png"',
+        },
+    )

@@ -209,11 +209,33 @@ async function renderFollowActions(p, viewerUid) {
   if (!viewerUid) { actions.hidden = true; return; }
   actions.hidden = false;
 
-  // Own profile → show "Editar perfil"
+  // Own profile → show "Editar perfil" + "Compartilhar ofensiva" (if streak)
   if (viewerUid === p.uid) {
     editBtn.hidden = false;
     followBtn.hidden = true;
     if (blockBtn) blockBtn.hidden = true;
+    // Inject the "Compartilhar minha ofensiva" button, but only when there
+    // IS a streak worth bragging about. Zero-day profiles stay clean.
+    if (Number(p.access_streak_current || 0) > 0 || Number(p.access_streak_longest || 0) > 0) {
+      let shareBtn = document.getElementById("share-streak-btn");
+      if (!shareBtn) {
+        shareBtn = document.createElement("button");
+        shareBtn.type = "button";
+        shareBtn.id = "share-streak-btn";
+        shareBtn.className = "follow-btn follow-btn--share-streak";
+        shareBtn.dataset.testid = "profile-share-streak-btn";
+        shareBtn.innerHTML = `<span aria-hidden="true">🔥</span> Compartilhar ofensiva`;
+        editBtn.parentElement.insertBefore(shareBtn, editBtn);
+        shareBtn.addEventListener("click", async () => {
+          const { openShareStreakModal } = await import("./share-streak-modal.js");
+          openShareStreakModal({
+            username: p.username,
+            current: p.access_streak_current || 0,
+            longest: p.access_streak_longest || 0,
+          });
+        });
+      }
+    }
     return;
   }
 

@@ -99,18 +99,22 @@ class RecommendationIn(BaseModel):
 
 
 def _serialize_post(doc: dict) -> dict:
+    # When soft-deleted, redact body/blurb/cover — the post exists for
+    # the comments/vote history but its content is tombstoned. The
+    # frontend uses `deleted_at`/`deleted_by_role` to render a placeholder.
+    is_deleted = bool(doc.get("deleted_at"))
     # Ensure minimal shape
     return {
         "id": doc.get("id"),
         "kind": doc.get("kind"),
         "area": doc.get("area"),
-        "title": doc.get("title"),
-        "body": doc.get("body", ""),
-        "blurb": doc.get("blurb", ""),
-        "book_id": doc.get("book_id"),
-        "cover_image": doc.get("cover_image") or "",
-        "cover_seed": doc.get("cover_seed") or "",
-        "is_official": bool(doc.get("is_official") or False),
+        "title":  "" if is_deleted else doc.get("title"),
+        "body":   "" if is_deleted else doc.get("body", ""),
+        "blurb":  "" if is_deleted else doc.get("blurb", ""),
+        "book_id": None if is_deleted else doc.get("book_id"),
+        "cover_image": "" if is_deleted else (doc.get("cover_image") or ""),
+        "cover_seed":  "" if is_deleted else (doc.get("cover_seed")  or ""),
+        "is_official": bool(doc.get("is_official") or False) and not is_deleted,
         # Curator Pick — an OFFICIAL curator (of the post's area or admin)
         # can promote another user's non-official post to a highlighted
         # "Selecionado por Curador Oficial" state. Distinct from is_official.
@@ -138,6 +142,8 @@ def _serialize_post(doc: dict) -> dict:
         "vote_score": int(doc.get("vote_score") or 0),
         "pending_delete_at": doc.get("pending_delete_at") or None,
         "pending_delete_by": doc.get("pending_delete_by") or None,
+        "deleted_at":       doc.get("deleted_at") or None,
+        "deleted_by_role":  doc.get("deleted_by_role") or None,
     }
 
 
@@ -410,6 +416,11 @@ async def get_post(post_id: str, request: Request):
     doc = snap.to_dict() or {}
 
     if doc.get("archived"):
+        # Soft-deleted posts (tombstoned) stay universally reachable — their
+        # body is redacted by `_serialize_post` and the frontend renders
+        # "[Publicação excluída pelo autor]". The comment thread lives on.
+        if doc.get("deleted_at"):
+            return _serialize_post(doc)
         # Optional Firebase ID token identifies the caller.
         caller_uid = None
         auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
@@ -490,47 +501,94 @@ async def register_share(post_id: str, user: dict = Depends(require_firebase_use
 
 @posts_router.delete("/posts/{post_id}")
 async def delete_post(post_id: str, user: dict = Depends(require_firebase_user)):
-    """Delete a post.
+    """Soft-delete universal (estilo Reddit/X).
 
-    For **curator** authors: **soft delete** — the post is flagged with
-    `pending_delete_at` (7-day grace window). It disappears from the public
-    feeds immediately but stays queryable by admins in the Fiscalização tab.
-    A subsequent DELETE by the same admin OR an explicit
-    `POST /admin/posts/{id}/purge` performs the hard delete. Any admin can also
-    restore a pending-deleted post via `POST /admin/posts/{id}/restore`.
+    O post permanece no banco com `deleted_at` setado — a página `/post?id=…`
+    continua acessível, mas o corpo/mídia é ocultado no frontend com uma
+    placeholder `[Esta publicação foi excluída pelo autor]`. Comentários e
+    votos ficam preservados.
 
-    For **non-curator** authors and **admins acting on non-curators**: hard
-    delete immediately (backwards-compatible with the old behaviour).
+    Para **autores curadores**, adicionalmente marcamos `pending_delete_at`
+    para o auto-purge de 7 dias e `archived=True` para sumir dos feeds. Isso
+    mantém compatibilidade com a Fiscalização/restore existente.
+
+    Admins podem ainda purgar em definitivo via `POST /admin/posts/{id}/purge`.
     """
     ref = fs.collection(POSTS_COL).document(post_id)
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
+    if doc.get("deleted_at"):
+        return {"ok": True, "already_deleted": True}
     caller = fs.collection(USERS_COL).document(user["uid"]).get()
     caller_doc = caller.to_dict() if caller.exists else {}
     is_admin = bool(_is_verified(caller_doc.get("admin")))
-    if doc.get("author_uid") != user["uid"] and not is_admin:
+    is_self  = doc.get("author_uid") == user["uid"]
+    if not (is_self or is_admin):
         raise HTTPException(status_code=403, detail="forbidden")
 
-    # Is the AUTHOR of the post a verified curator? (not the caller — the caller
-    # may be an admin cleaning up a curator's work.)
+    role = "self" if is_self else "mod"
+
     author_snap = fs.collection(USERS_COL).document(doc.get("author_uid", "")).get()
     author_doc = author_snap.to_dict() if author_snap.exists else {}
     author_is_curator = bool(_is_verified(author_doc.get("curator")))
 
+    updates = {
+        "deleted_at":      _now(),
+        "deleted_by_role": role,
+        "deleted_by_uid":  user["uid"],
+        "archived":        True,  # hide from public feeds
+    }
     if author_is_curator:
-        # Soft delete: 7-day trash grace window
-        ref.set({
-            "pending_delete_at": _now(),
-            "pending_delete_by": user["uid"],
-            "archived": True,  # also hide from public feeds
-        }, merge=True)
-        return {"ok": True, "soft_deleted": True, "grace_days": 7}
+        # Curator posts: 7-day grace window before hard purge, restorable
+        # from the Fiscalização panel.
+        updates["pending_delete_at"] = _now()
+        updates["pending_delete_by"] = user["uid"]
+    ref.set(updates, merge=True)
+    return {
+        "ok": True,
+        "soft_deleted": True,
+        "grace_days": 7 if author_is_curator else None,
+        "undo_seconds": 10,
+    }
 
-    # Non-curator author → hard delete immediately
-    ref.delete()
-    return {"ok": True, "soft_deleted": False}
+
+UNDO_WINDOW_SEC = 10
+
+
+@posts_router.post("/posts/{post_id}/restore-undo")
+async def restore_post_undo(post_id: str, user: dict = Depends(require_firebase_user)):
+    """Undo do soft-delete via toast — janela de 10s. Só quem apagou pode
+    desfazer. Distinto do `/admin/posts/{id}/restore` (admin/curador,
+    janela de 7 dias)."""
+    ref = fs.collection(POSTS_COL).document(post_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    deleted_at = doc.get("deleted_at")
+    if not deleted_at:
+        return {"ok": True, "already_active": True}
+    if doc.get("deleted_by_uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="not_your_delete")
+    try:
+        from datetime import datetime, timezone
+        dt = datetime.fromisoformat(str(deleted_at).replace("Z", "+00:00"))
+        age = (datetime.now(timezone.utc) - dt).total_seconds()
+    except ValueError:
+        age = UNDO_WINDOW_SEC + 1
+    if age > UNDO_WINDOW_SEC:
+        raise HTTPException(status_code=410, detail="undo_window_expired")
+    ref.set({
+        "deleted_at":       None,
+        "deleted_by_role":  None,
+        "deleted_by_uid":   None,
+        "pending_delete_at": None,
+        "pending_delete_by": None,
+        "archived":         False,
+    }, merge=True)
+    return {"ok": True, "restored": True}
 
 
 @posts_router.get("/posts")

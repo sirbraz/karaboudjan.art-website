@@ -503,6 +503,24 @@
   background: #FEE2E2;
   color: #DC2626;
 }
+
+/* Soft-deleted comment placeholder (Reddit/X style tombstone) */
+.wall-item--deleted {
+  opacity: 0.85;
+}
+.wall-avatar--ghost {
+  background: #E5E7EB !important;
+  color: #9CA3AF !important;
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.2rem;
+}
+.wall-item__deleted {
+  color: #9CA3AF;
+  font-style: italic;
+  font-size: 0.88rem;
+  padding: 6px 0 2px;
+  margin: 0;
+}
 .wall-item__topic {
   font-family: "Libre Baskerville", Georgia, serif;
   font-size: 1.05rem;

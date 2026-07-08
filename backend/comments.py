@@ -180,35 +180,100 @@ async def list_comments(post_id: str, request: Request, limit: int = Query(50, g
 
     if hidden:
         items = [i for i in items if i.get("author_uid") not in hidden]
+    # Redact tombstoned comments in the response so the placeholder can be
+    # rendered client-side while the doc keeps its original data for undo.
+    for it in items:
+        if it.get("deleted_at"):
+            it["body"] = ""
+            it["author_uid"] = ""
+            it["author_username"] = ""
+            it["author_name"] = ""
+            it["author_image"] = ""
     return {"results": items[:limit]}
 
 
 @comments_router.delete("/comments/{comment_id}")
 async def delete_comment(comment_id: str, user: dict = Depends(require_firebase_user)):
+    """Soft delete — Reddit/X style COM janela de undo de 10s.
+
+    O comentário permanece no banco (mantendo a árvore de respostas visível),
+    mas os dados de autor e corpo NÃO são apagados — apenas marcados com
+    `deleted_at` + `deleted_by_role`. A redação da resposta acontece no
+    endpoint de listagem, que só aceita mostrar dados originais quando o
+    caller invoca /restore dentro dos 10 segundos permitidos.
+    """
     ref = fs.collection(COMMENT_COL).document(comment_id)
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
     doc = snap.to_dict() or {}
+    if doc.get("deleted_at"):
+        return {"ok": True, "already_deleted": True}
     uid = user["uid"]
     caller = fs.collection(USERS_COL).document(uid).get()
     is_admin = bool(caller.exists and _is_verified((caller.to_dict() or {}).get("admin")))
-    # Owner of comment, admin, or post owner can delete
     post_snap = fs.collection(POSTS_COL).document(doc.get("post_id", "")).get()
     is_post_owner = bool(
         post_snap.exists and (post_snap.to_dict() or {}).get("author_uid") == uid
     )
-    if doc.get("author_uid") != uid and not is_admin and not is_post_owner:
+    is_self = doc.get("author_uid") == uid
+    if not (is_self or is_admin or is_post_owner):
         raise HTTPException(status_code=403, detail="forbidden")
-    ref.delete()
-    # Decrement counter (never below zero)
+
+    role = "self" if is_self else ("mod" if is_admin else "post_owner")
+    ref.set({
+        "deleted_at":      _now(),
+        "deleted_by_role": role,
+        "deleted_by_uid":  uid,
+    }, merge=True)
+    # Decrement counter — the comment no longer counts for engagement,
+    # but the doc lives on for its replies.
     if post_snap.exists:
         cur = int((post_snap.to_dict() or {}).get("comment_count") or 0)
         if cur > 0:
             fs.collection(POSTS_COL).document(doc["post_id"]).set(
                 {"comment_count": firestore.Increment(-1)}, merge=True
             )
-    return {"ok": True}
+    return {"ok": True, "soft_deleted": True, "role": role, "undo_seconds": 10}
+
+
+UNDO_WINDOW_SEC = 10
+
+
+@comments_router.post("/comments/{comment_id}/restore")
+async def restore_comment(comment_id: str, user: dict = Depends(require_firebase_user)):
+    """Undo comment deletion — allowed to whoever deleted it, within 10s."""
+    ref = fs.collection(COMMENT_COL).document(comment_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    doc = snap.to_dict() or {}
+    deleted_at = doc.get("deleted_at")
+    if not deleted_at:
+        return {"ok": True, "already_active": True}
+    if doc.get("deleted_by_uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="not_your_delete")
+    try:
+        from datetime import datetime
+        dt = datetime.fromisoformat(str(deleted_at).replace("Z", "+00:00"))
+        from datetime import timezone
+        age = (datetime.now(timezone.utc) - dt).total_seconds()
+    except ValueError:
+        age = UNDO_WINDOW_SEC + 1
+    if age > UNDO_WINDOW_SEC:
+        raise HTTPException(status_code=410, detail="undo_window_expired")
+    # Clear tombstone + restore counter.
+    ref.set({
+        "deleted_at":      None,
+        "deleted_by_role": None,
+        "deleted_by_uid":  None,
+    }, merge=True)
+    post_id = doc.get("post_id")
+    if post_id:
+        fs.collection(POSTS_COL).document(post_id).set(
+            {"comment_count": firestore.Increment(1)}, merge=True
+        )
+    return {"ok": True, "restored": True}
 
 
 __all__ = ["comments_router"]

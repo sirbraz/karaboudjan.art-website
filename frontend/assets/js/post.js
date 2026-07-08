@@ -132,12 +132,14 @@ async function render() {
         }
       }
     }
-    document.getElementById("post-title").textContent = p.title || "";
+    document.getElementById("post-title").textContent = p.title || (p.deleted_at ? "Publicação excluída" : "");
 
-    // Cover (image or placeholder) — publications only
+    // Cover (image or placeholder) — publications only. Skipped when tombstoned.
     const coverEl = document.getElementById("post-cover");
     if (coverEl) {
-      if (p.kind === "publication") {
+      if (p.deleted_at) {
+        coverEl.hidden = true;
+      } else if (p.kind === "publication") {
         coverEl.hidden = false;
         if (p.cover_image) {
           const src = p.cover_image.startsWith("/api/") ? p.cover_image : proxied(p.cover_image, { w: 1200, q: 82 });
@@ -156,8 +158,21 @@ async function render() {
       }
     }
 
-    // Body / blurb
-    if (p.kind === "recommendation") {
+    // Body / blurb — replaced by placeholder when tombstoned.
+    if (p.deleted_at) {
+      const roleLabel = p.deleted_by_role === "mod"
+        ? "Esta publicação foi removida pela moderação."
+        : "Esta publicação foi excluída pelo autor.";
+      document.getElementById("post-blurb").hidden = true;
+      document.getElementById("post-body").innerHTML = `
+        <div class="post-view__deleted-notice" data-testid="post-deleted-notice">
+          <div class="post-view__deleted-notice__icon" aria-hidden="true">🗑</div>
+          <div>
+            <div class="post-view__deleted-notice__title">${roleLabel}</div>
+            <div class="post-view__deleted-notice__sub">O conteúdo original não está mais disponível, mas os comentários abaixo foram preservados.</div>
+          </div>
+        </div>`;
+    } else if (p.kind === "recommendation") {
       const blurb = document.getElementById("post-blurb");
       blurb.hidden = false;
       blurb.textContent = p.blurb || "";
@@ -174,11 +189,14 @@ async function render() {
     const shrIcon = document.querySelector('[data-role="share-icon"]');
     if (shrIcon) shrIcon.innerHTML = SHARE_SVG;
 
-    // Owner actions (Edit / Archive / Delete) — visible to author OR admin
-    await renderOwnerActions(p);
-    await renderCuratorPickAction(p);
-    await renderReportAction(p);
-    await mountVoteWidget(p);
+    // Owner actions (Edit / Archive / Delete) — visible to author OR admin.
+    // Skipped entirely when tombstoned: no more edits/archives/reports.
+    if (!p.deleted_at) {
+      await renderOwnerActions(p);
+      await renderCuratorPickAction(p);
+      await renderReportAction(p);
+      await mountVoteWidget(p);
+    }
 
     // Archived banner
     if (p.archived) {
@@ -187,7 +205,7 @@ async function render() {
     }
 
     // Share
-    document.title = `${p.title} — Karaboudjan.art`;
+    document.title = `${p.deleted_at ? "Publicação excluída" : p.title} — Karaboudjan.art`;
     document.getElementById("post-share-btn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       const url = window.location.href;
@@ -306,13 +324,26 @@ async function renderOwnerActions(p) {
     const { confirmDialog } = await import("./ui-modal.js");
     const ok = await confirmDialog({
       title: "Apagar publicação",
-      message: "Esta ação não pode ser desfeita. Comentários e itens salvos também serão perdidos.",
+      message: "A publicação será removida (comentários e votos permanecem). Você terá 10 segundos para desfazer.",
       confirmLabel: "Apagar",
       danger: true,
     });
     if (!ok) return;
     const r = await apiFetch(`/posts/${p.id}`, { method: "DELETE" });
-    if (r.ok) window.location.href = "/pages/office.html";
+    if (!r.ok) return;
+    // Show undo toast BEFORE navigating away. If not undone, redirect to
+    // My Office on expiration. Undo → soft-restore and reload the page.
+    const { showUndoToast } = await import("./undo-toast.js");
+    showUndoToast({
+      message: "Publicação excluída",
+      seconds: 10,
+      onUndo: async () => {
+        const rr = await apiFetch(`/posts/${p.id}/restore-undo`, { method: "POST" });
+        if (!rr.ok) throw new Error("undo failed");
+        window.location.reload();
+      },
+      onExpire: () => { window.location.href = "/pages/office.html"; },
+    });
   });
 }
 
@@ -832,6 +863,25 @@ function renderReactionBar(commentId, reactions, mine) {
 }
 
 function renderComment(c, byParent, depth, myReactions = {}) {
+  // Tombstoned comment (soft-deleted) — render minimal placeholder but
+  // keep the replies tree intact, Reddit/X style.
+  if (c.deleted_at) {
+    const roleLabel = c.deleted_by_role === "mod"
+      ? "[Comentário removido pela moderação]"
+      : c.deleted_by_role === "post_owner"
+        ? "[Comentário removido pelo autor da publicação]"
+        : "[Comentário excluído pelo autor]";
+    const repliesDeleted = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1, myReactions)).join("");
+    return `
+      <article class="wall-item wall-item--deleted ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
+        <span class="wall-avatar wall-avatar--initial wall-avatar--ghost" aria-hidden="true">·</span>
+        <div class="wall-item__body">
+          <p class="wall-item__deleted">${roleLabel}</p>
+          <div class="wall-item__reply-slot" data-slot="${c.id}"></div>
+        </div>
+      </article>
+      ${repliesDeleted}`;
+  }
   const canDelete = myUid && (
     c.author_uid === myUid ||
     isAdmin ||
@@ -953,19 +1003,34 @@ function wireCommentActions(postId) {
       const { confirmDialog } = await import("./ui-modal.js");
       const ok = await confirmDialog({
         title: "Apagar comentário",
-        message: "Este comentário será removido permanentemente.",
+        message: "O comentário será marcado como excluído. Você terá 10 segundos para desfazer.",
         confirmLabel: "Apagar",
         cancelLabel: "Cancelar",
         danger: true,
       });
       if (!ok) return;
-      const r = await apiFetch(`/comments/${btn.dataset.cid}`, { method: "DELETE" });
-      if (r.ok) {
-        await loadComments(postId);
-        const el = document.getElementById("post-cmt-count");
-        const cur = parseInt(el.textContent, 10) || 0;
-        el.textContent = Math.max(0, cur - 1);
-      }
+      const cid = btn.dataset.cid;
+      const r = await apiFetch(`/comments/${cid}`, { method: "DELETE" });
+      if (!r.ok) return;
+      await loadComments(postId);
+      const el = document.getElementById("post-cmt-count");
+      const cur = parseInt(el.textContent, 10) || 0;
+      el.textContent = Math.max(0, cur - 1);
+
+      // Undo toast — 10s to restore.
+      const { showUndoToast } = await import("./undo-toast.js");
+      showUndoToast({
+        message: "Comentário excluído",
+        seconds: 10,
+        onUndo: async () => {
+          const rr = await apiFetch(`/comments/${cid}/restore`, { method: "POST" });
+          if (!rr.ok) throw new Error("undo failed");
+          await loadComments(postId);
+          const el2 = document.getElementById("post-cmt-count");
+          const cur2 = parseInt(el2.textContent, 10) || 0;
+          el2.textContent = cur2 + 1;
+        },
+      });
     });
   });
   feed.querySelectorAll(".wall-item__reply-btn").forEach((btn) => {

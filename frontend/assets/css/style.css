@@ -5118,6 +5118,229 @@ body > #app-footer.app-footer {
     border-color: #ef4444;
 }
 
+/* ============================================================
+   Tombstone: publicação excluída
+   ============================================================ */
+.post-view__deleted-notice {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 20px 22px;
+    margin: 12px 0 20px;
+    background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
+    border: 1px dashed #d1d5db;
+    border-radius: 12px;
+    color: #6b7280;
+}
+.post-view__deleted-notice__icon {
+    font-size: 1.7rem;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.post-view__deleted-notice__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.05rem;
+    color: #374151;
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+.post-view__deleted-notice__sub {
+    font-size: 0.85rem;
+    color: #6b7280;
+    line-height: 1.4;
+}
+
+/* ============================================================
+   Share streak modal
+   ============================================================ */
+.share-streak-modal__panel {
+    max-width: 560px;
+    padding: 22px 24px 24px;
+}
+.share-streak-modal__preview {
+    margin: 12px 0 18px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px -12px rgba(0,0,0,0.35);
+    background: #24252A;
+    aspect-ratio: 1200 / 630;
+}
+.share-streak-modal__preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.share-streak-modal__actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+}
+.share-streak-modal__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    color: #24252A;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.share-streak-modal__btn:hover {
+    transform: translateY(-1px);
+    border-color: #9ca3af;
+    background: #f9fafb;
+}
+.share-streak-modal__btn--primary {
+    background: #24252A;
+    color: #fff;
+    border-color: #24252A;
+}
+.share-streak-modal__btn--primary:hover { background: #000; color: #fff; }
+.share-streak-modal__btn--wa {
+    background: #25D366; color: #fff; border-color: #25D366;
+}
+.share-streak-modal__btn--wa:hover { background: #128C7E; color: #fff; border-color: #128C7E; }
+.share-streak-modal__btn--x {
+    background: #000; color: #fff; border-color: #000;
+}
+.share-streak-modal__btn--x:hover { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.share-streak-modal__btn--dl {
+    background: #B48C36; color: #fff; border-color: #B48C36;
+}
+.share-streak-modal__btn--dl:hover { background: #8B6913; color: #fff; border-color: #8B6913; }
+.share-streak-modal__hint {
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #ECFDF5;
+    color: #065F46;
+    font-size: 0.82rem;
+    text-align: center;
+}
+.share-streak-modal__hint[data-kind="err"] {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+/* ============================================================
+   Undo Toast — canto inferior direito, empilhável
+   ============================================================ */
+.undo-toast-stack {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 9999;
+    pointer-events: none;
+    max-width: min(420px, calc(100vw - 32px));
+}
+.undo-toast {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #24252A;
+    color: #f9fafb;
+    padding: 12px 14px 12px 12px;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px -8px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.2);
+    pointer-events: auto;
+    animation: undo-toast-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    border: 1px solid rgba(255,255,255,0.06);
+}
+.undo-toast--leaving { animation: undo-toast-out 0.2s ease-in forwards; }
+.undo-toast--error { border-color: #DC2626; }
+@keyframes undo-toast-in {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+}
+@keyframes undo-toast-out {
+    from { transform: translateY(0);    opacity: 1; }
+    to   { transform: translateY(12px); opacity: 0; }
+}
+.undo-toast__ring {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+}
+.undo-toast__ring svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.undo-toast__ring-bg { stroke: rgba(255,255,255,0.15); }
+.undo-toast__ring-fg { stroke: #F5A623; transition: stroke-dashoffset 0.08s linear; }
+.undo-toast__ring-num {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    color: #F5A623;
+}
+.undo-toast__body {
+    flex: 1;
+    min-width: 0;
+}
+.undo-toast__msg {
+    font-family: "Poppins", sans-serif;
+    font-size: 0.9rem;
+    color: #f9fafb;
+    line-height: 1.35;
+}
+.undo-toast__undo {
+    background: transparent;
+    border: 1px solid rgba(245, 166, 35, 0.6);
+    color: #F5A623;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: "Poppins", sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.undo-toast__undo:hover:not(:disabled) {
+    background: #F5A623;
+    color: #24252A;
+}
+.undo-toast__undo:disabled { opacity: 0.6; cursor: default; }
+.undo-toast__close {
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.4);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+    transition: color 0.15s ease;
+}
+.undo-toast__close:hover { color: #fff; }
+@media (max-width: 640px) {
+    .undo-toast-stack {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        max-width: none;
+    }
+    .undo-toast__msg { font-size: 0.85rem; }
+}
+
 .report-modal__panel {
     max-width: 480px;
 }
