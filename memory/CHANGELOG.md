@@ -1,5 +1,41 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 52 — Compartilhar conquista + Confete + Responsividade (08 Jul 2026)
+
+### 🎉 Confete no `.is-newly-unlocked`
+- 8 partículas douradas em `<span class="kb-badge__confetti">` — CSS-only, cada uma com `--i` de 0-7 usado para computar ângulo (`calc(var(--i) * 45deg)`) via `cos()`/`sin()`.
+- Fallback via `@supports not` para browsers antigos (Safari < 16.4): usa offsets fixos.
+- 3 gradientes dourados alternando (`nth-child(2n)`, `nth-child(3n)`) → efeito confete real.
+- Stagger de 45ms entre partículas + 1.4s de duração → some suave.
+- `pointer-events: none` + `aria-hidden` — puro efeito visual, não polui semântica.
+- `@media (prefers-reduced-motion: reduce)` esconde tudo com `display: none`.
+- Mobile: origem shrink para caber nos cards de coluna única.
+
+### 🔗 Botão "Compartilhar" nos badges desbloqueados (só isSelf)
+- **Reaproveita** endpoint já existente `GET /api/users/{username}/badges/{badge_id}/trophy-og.png` (PNG 1200×630 do troféu, com cache 1h).
+- Ícone SVG discreto (share/nós conectados) ao lado do "Exibir", mesma altura, mesma paleta dourada.
+- Novo módulo `frontend/assets/js/share-badge-modal.js` — abre modal com preview + WhatsApp + X + copiar link + baixar PNG + Web Share API nativa (mobile).
+- **Reaproveita** as classes `.share-streak-modal__…` (mesmo estilo visual + mesma responsividade validada).
+- `data-badge-name` e `data-badge-desc` nos cards passam contexto pro modal sem refetch.
+
+### 📱 Responsividade audit (desktop → iPhone SE 320px)
+- **Modal de share** (`.share-streak-modal` reutilizado): grid `repeat(auto-fit, minmax(140px, 1fr))` reflexivo por padrão. Novos breakpoints:
+  - `≤640px`: buttons 42px altura + `minmax(110px, 1fr)` + `max-height: calc(100dvh - 24px)` com scroll interno (evita clipping em orientação landscape).
+  - `≤380px` (iPhone SE 1ª geração): força `grid-template-columns: repeat(2, 1fr)` + padding menor.
+  - `max-height: 520px landscape`: preview reduz para `220px` altura + `object-fit: contain` — nada some.
+- **Card `.kb-badge`**: novo container `.kb-badge__actions` alinha Exibir + Share juntos verticalmente. Tap target 30×30px em `≤640px`.
+- Testado em: desktop 1440, tablet 768, mobile 390, iPhone SE 320. Screenshots confirmam alinhamento em todos.
+
+### 🐛 Bug fix — pop/count-up não re-dispara em paginação
+- **Antes**: após primeira animação, `_state.prevCounts = null` e `_state.prevUnlocked = null` → paginar/expand fazia `wasUnlocked = undefined` → `isNewlyUnlocked = true` para TUDO → todo unlock re-poppava.
+- **Depois**: prev* apontam para uma cópia do estado atual → diff = 0 → nada dispara. Verificado em screenshot post-expand.
+
+### Files touched
+- `frontend/assets/js/badges.js` (+ 35 linhas: markup do share button + confete + wire + bugfix prev*)
+- `frontend/assets/js/share-badge-modal.js` (NEW, ~115 linhas)
+- `frontend/assets/css/badges.css` (+ 90 linhas: `.kb-badge__actions`, `.kb-badge__share`, confete keyframes, mobile overrides)
+- `frontend/assets/css/style.css` (+ 40 linhas: responsividade do share modal em ≤640px, ≤380px, landscape)
+
 ## Iteração 51 — Count-up animation nos badges (08 Jul 2026)
 
 ### 🎯 Momento dopamina no `/badges/me`

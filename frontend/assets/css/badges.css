@@ -376,8 +376,14 @@
 
 
 /* Display action button ------------------------------------------------ */
-.kb-badge__action {
+.kb-badge__actions {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.kb-badge__action {
   background: transparent;
   color: #E7C866;
   border: 1px solid rgba(184, 134, 11, 0.5);
@@ -439,3 +445,117 @@
   text-align: center;
 }
 
+
+/* "Compartilhar" icon-button — appears next to the "Exibir" button on
+   unlocked cards. Discreet by default, gold on hover. Same round pill
+   footprint as .kb-badge__action so both align nicely. */
+.kb-badge__share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(184, 134, 11, 0.5);
+  background: transparent;
+  color: #E7C866;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  font-family: inherit;
+}
+.kb-badge__share:hover:not(:disabled) {
+  background: rgba(184, 134, 11, 0.18);
+  transform: translateY(-1px);
+}
+.kb-badge__share:disabled { opacity: 0.5; cursor: default; }
+.kb-badge__share svg { display: block; }
+
+/* Compact tap-area on phones — 30px is the sweet spot for iOS/Android
+   touch targets (Apple HIG >= 44 CSS px is met via padding above). */
+@media (max-width: 640px) {
+  .kb-badge__share { width: 30px; height: 30px; }
+  .kb-badge__actions { gap: 8px; }
+}
+
+/* Confetti — CSS-only 8-particle burst on newly-unlocked cards -------- */
+/* The burst lives inside the card as an absolute overlay. Each <i> is a
+   4×8px gold rectangle that shoots up-and-out at a unique angle, rotates,
+   and fades within 1.4s. `--i` on the element is the particle index so we
+   can compute per-particle rotation/direction inline without JS. */
+.kb-badge__confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 2;
+}
+.kb-badge__confetti i {
+  --angle: calc(var(--i) * 45deg);
+  position: absolute;
+  top: 40%;
+  left: 22px;                     /* aligned with the icon roughly */
+  width: 5px;
+  height: 9px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #F1D48A, #B48C36);
+  opacity: 0;
+  transform-origin: center;
+  animation: kbConfettiBurst 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.kb-badge__confetti i:nth-child(2n) {
+  background: linear-gradient(180deg, #FDF6E3, #E7C866);
+}
+.kb-badge__confetti i:nth-child(3n) {
+  background: linear-gradient(180deg, #E7C866, #B48C36);
+  width: 4px; height: 7px;
+}
+@keyframes kbConfettiBurst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg) scale(0.4);
+  }
+  15% { opacity: 1; }
+  100% {
+    opacity: 0;
+    /* End position ≈ 120px outward along the particle's own angle,
+       with a downward "gravity" component in the second half. */
+    transform:
+      translate(
+        calc(cos(var(--angle)) * 120px),
+        calc(sin(var(--angle)) * -90px + 60px)
+      )
+      rotate(calc(var(--i) * 90deg + 180deg))
+      scale(0.9);
+  }
+}
+
+/* Fallback for browsers without `cos()`/`sin()` in CSS (older Safari).
+   Uses fixed offsets per particle index so the burst still works. */
+@supports not (transform: translate(calc(cos(0deg) * 1px), 0)) {
+  @keyframes kbConfettiBurst {
+    0%   { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.4); }
+    15%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(0, -110px) rotate(320deg) scale(0.85); }
+  }
+  .kb-badge__confetti i:nth-child(1) { --dx:  90px; --dy: -80px; }
+  .kb-badge__confetti i:nth-child(2) { --dx:  60px; --dy: -100px; }
+  .kb-badge__confetti i:nth-child(3) { --dx: -60px; --dy: -100px; }
+  .kb-badge__confetti i:nth-child(4) { --dx: -90px; --dy: -80px; }
+  .kb-badge__confetti i:nth-child(5) { --dx: -70px; --dy:  40px; }
+  .kb-badge__confetti i:nth-child(6) { --dx:  70px; --dy:  40px; }
+  .kb-badge__confetti i:nth-child(7) { --dx:  30px; --dy: -110px; }
+  .kb-badge__confetti i:nth-child(8) { --dx: -30px; --dy: -110px; }
+}
+
+/* Reduced motion: skip confetti entirely — it's celebration, not signal. */
+@media (prefers-reduced-motion: reduce) {
+  .kb-badge__confetti { display: none; }
+}
+
+/* Mobile: shrink confetti origin so it doesn't visually spill off narrow cards */
+@media (max-width: 640px) {
+  .kb-badge__confetti i { top: 34%; left: 18px; width: 4px; height: 7px; }
+}

@@ -103,6 +103,21 @@ function badgeCardHTML(b, state) {
   const actionBtn = state.isSelf && isUnlocked
     ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
     : "";
+  // "Compartilhar" só aparece em conquistas próprias E desbloqueadas. Fica
+  // sutil ao lado do "Exibir" — a conquista já é o herói do card.
+  const shareBtn = state.isSelf && isUnlocked
+    ? `<button type="button" class="kb-badge__share" data-badge-id="${b.id}" data-testid="badge-share-${b.id}" aria-label="Compartilhar conquista ${escapeHTML(b.name)}" title="Compartilhar">
+         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98"/><path d="M15.41 6.51L8.59 10.49"/></svg>
+       </button>`
+    : "";
+  // Confete: renderizado como camada absoluta sobre o card recém-desbloqueado.
+  // 8 partículas douradas em ângulos distintos — CSS-only via keyframes com
+  // delay staggered. Some após 1.6s. `aria-hidden` porque é puro efeito visual.
+  const confetti = isNewlyUnlocked
+    ? `<span class="kb-badge__confetti" aria-hidden="true">
+         ${Array.from({ length: 8 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}
+       </span>`
+    : "";
   // Rare pill — only shown when unlocked so it's a reward reveal, not a spoiler.
   const rarePill = isRare && isUnlocked
     ? `<span class="kb-badge__rare-pill" data-testid="badge-rare-pill-${b.id}" aria-label="Conquista rara">RARO</span>`
@@ -111,7 +126,8 @@ function badgeCardHTML(b, state) {
     ? `<span class="kb-badge__shine" aria-hidden="true"></span>`
     : "";
   return `
-    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''} ${isRare ? 'is-rare' : ''} ${isNewlyUnlocked ? 'is-newly-unlocked' : ''}" data-testid="badge-card-${b.id}">
+    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''} ${isRare ? 'is-rare' : ''} ${isNewlyUnlocked ? 'is-newly-unlocked' : ''}" data-testid="badge-card-${b.id}" data-badge-name="${escapeHTML(b.name)}" data-badge-desc="${escapeHTML(b.desc)}">
+      ${confetti}
       ${rareShine}
       ${rarePill}
       <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
@@ -120,7 +136,10 @@ function badgeCardHTML(b, state) {
         <p class="kb-badge__desc">${escapeHTML(b.desc)}</p>
         ${progress}
       </div>
-      ${actionBtn}
+      <div class="kb-badge__actions">
+        ${actionBtn}
+        ${shareBtn}
+      </div>
     </article>`;
 }
 
@@ -366,7 +385,28 @@ function wireInteractions() {
   if (isSelf) {
     wireDisplayButtons();
     wireOrderTray();
+    wireShareButtons();
   }
+}
+
+function wireShareButtons() {
+  const { container, username } = _state;
+  container.querySelectorAll(".kb-badge__share").forEach((btn) => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const bid = btn.dataset.badgeId;
+      const card = btn.closest(".kb-badge");
+      const badgeName = card?.dataset.badgeName || bid;
+      const badgeDesc = card?.dataset.badgeDesc || "";
+      btn.disabled = true;
+      try {
+        const { openShareBadgeModal } = await import("./share-badge-modal.js");
+        await openShareBadgeModal({ username, badgeId: bid, badgeName, badgeDesc });
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 /**
@@ -425,10 +465,12 @@ export async function mountBadgesSection(container, username, isSelf) {
     runCountUps();
     // Persist the fresh snapshot so the NEXT visit can diff against it.
     saveSnapshot(username, _state.counts, _state.unlocked);
-    // Clear the diff so subsequent renders (pagination / expand-collapse)
-    // don't re-fire the animation — the reward moment is a first-render event.
-    _state.prevCounts = null;
-    _state.prevUnlocked = null;
+    // Point prev* to the CURRENT state so subsequent renders (pagination /
+    // expand-collapse) see nothing changed → confetti + count-up + pop
+    // won't re-fire during this session. The animations are a first-render
+    // reward event, not perpetual.
+    _state.prevCounts = { ..._state.counts };
+    _state.prevUnlocked = new Set(_state.unlocked);
   }
 }
 

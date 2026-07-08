@@ -1912,3 +1912,28 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 
 **Backlog pendente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter no backlog caso apareçam dados legados novos sem esse campo. Script existente: `/app/backend/scripts/backfill_denormalised.py`.
+
+
+## Iteração 52 — Compartilhar conquista + Confete + Responsividade (08 Jul 2026)
+
+**Contexto**: fecha a "trilha de reward" iniciada na iter 50 (cache instant) + 51 (count-up + pop). Agora o usuário além de ver o número subir, tem confete real ao desbloquear + pode compartilhar em WhatsApp/X.
+
+**Implementado**:
+- **Confete CSS-only** (`.kb-badge__confetti`): 8 partículas douradas com ângulos via `cos()`/`sin()` do CSS. Fallback `@supports not` para Safari antigo. `prefers-reduced-motion: reduce` desativa.
+- **Botão "Compartilhar" no card** (só isSelf + unlocked): ícone SVG discreto na `.kb-badge__actions` ao lado do "Exibir".
+- **Modal de share** (`share-badge-modal.js`): reaproveita endpoint `GET /users/{username}/badges/{badge_id}/trophy-og.png` (já existia com cache 1h) + reaproveita CSS `.share-streak-modal__…`. Preview PNG 1200×630 + WhatsApp/X/copy/download/Web Share API nativa.
+- **Responsividade audit** (testado desktop 1440 → iPad 768 → iPhone 12 390 → iPhone SE 320):
+  - `.kb-badge__actions` container agrupa Exibir+Share verticalmente
+  - Tap targets 30×30px em ≤640px
+  - Share modal: grid reflow → 2 cols em ≤380px + max-height + scroll interno em landscape
+  - Confete origin shrink em mobile para não sair do card
+- **Bug fix**: `prev*` state agora aponta pra cópia do current após primeiro render — paginação/expand não re-dispara animação (era `null` → todo unlocked virava "newly").
+
+**Files**:
+- `frontend/assets/js/badges.js` (+35 linhas)
+- `frontend/assets/js/share-badge-modal.js` (NEW, 115 linhas)
+- `frontend/assets/css/badges.css` (+90 linhas)
+- `frontend/assets/css/style.css` (+40 linhas responsividade share modal)
+
+**Backlog remanescente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.

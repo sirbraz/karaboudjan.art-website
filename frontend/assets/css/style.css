@@ -5284,6 +5284,52 @@ body > #app-footer.app-footer {
     background: #FEE2E2;
     color: #991B1B;
 }
+/* --- Mobile / tablet polish for the share modal (streak + badge) --- */
+/* On narrow phones the modal takes almost the full viewport. Give it a
+   little breathing room, allow the actions grid to reflow to 2 cols, and
+   keep the preview image proportional. */
+@media (max-width: 640px) {
+    .share-streak-modal { padding: 12px; }
+    .share-streak-modal__panel {
+        padding: 20px 18px 20px;
+        border-radius: 14px;
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .share-streak-modal__preview { margin: 10px 0 14px; border-radius: 10px; }
+    /* Auto-fit already reflows — just narrow the minmax so we get 2 cols
+       instead of a single wide button on ~360px phones. */
+    .share-streak-modal__actions {
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 6px;
+    }
+    .share-streak-modal__btn {
+        padding: 10px 8px;
+        font-size: 0.8rem;
+        min-height: 42px;
+    }
+}
+/* Very narrow phones (iPhone SE 1st gen ≈ 320px) — force 2 cols and
+   trim padding so nothing clips */
+@media (max-width: 380px) {
+    .share-streak-modal__panel { padding: 18px 14px; }
+    .share-streak-modal__actions { grid-template-columns: repeat(2, 1fr); }
+    .share-streak-modal__btn { font-size: 0.78rem; }
+}
+/* Landscape phones — modal was overflowing vertically. Cap the preview
+   height so the actions row stays visible without scroll. */
+@media (max-height: 520px) and (orientation: landscape) {
+    .share-streak-modal__panel { padding: 14px 20px; max-height: 92dvh; overflow-y: auto; }
+    .share-streak-modal__preview {
+        max-height: 220px;
+        aspect-ratio: auto;
+    }
+    .share-streak-modal__preview img {
+        max-height: 220px;
+        object-fit: contain;
+    }
+}
 
 /* ============================================================
    Undo Toast — canto inferior direito, empilhável
