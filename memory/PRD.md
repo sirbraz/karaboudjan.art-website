@@ -1450,3 +1450,59 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 ## 💡 Ideias arquivadas (para depois)
 - **Badge Trophy Card OG**: ao clicar num badge no perfil, gerar imagem 1200x630 com selo + nome + username + gradient Karaboudjan (backend endpoint `/api/badges/{bid}/og.png` renderizando via Pillow/canvas). Ideal pra compartilhamento viral no Twitter/Instagram — meta OG tag no `<head>` de `profile.html`. Alavanca visibility + reforça identidade.
 
+
+---
+
+## Iteração 25 — My Office aberto a todos + Selo "◈ Curadoria Oficial" + Popover universal (08 Jul 2026)
+
+**🔴 Paradigma novo — My Office democratizado:**
+- `/pages/office.html`: gate `is_curator` removido. QUALQUER usuário logado pode publicar em QUALQUER área (books/films/series/people).
+- `allowedAreas` fixo em `["books","films","series","people"]` no `office.js`; `officialAreas` (Set) = `curator_areas` do usuário + todas as áreas se `is_admin`.
+- Toggle **"◈ Marcar como Artigo Oficial"** aparece SOMENTE quando a área selecionada está em `officialAreas` — nos formulários de criação (`renderPane` publication + recommendation) e nos DOIS modais de edição (`office.js openEditModal` e `post.js openEditModal`).
+- Textos ajustados: subtítulo "Bem-vindo(a) ao seu escritório. Publique artigos… curadores oficiais têm o poder extra…". `denied` agora fala "Entre para publicar" em vez de "Só curadores".
+
+**Backend `posts.py`:**
+- `_require_curator_for_area` → REMOVIDO. Substituído por `_load_author_for_post(uid, area, want_official) -> (profile, is_official)` que soft-denies (coerce False) se o usuário não é curador oficial daquela área. Admins ganham official em todas as áreas automaticamente.
+- `PublicationIn`, `PublicationEditIn`, `RecommendationIn` agora aceitam `is_official: Optional[bool]`.
+- `_serialize_post` inclui `is_official: bool`.
+- PATCH `/posts/{id}`: `is_official=true` re-valida contra `curator_areas` do AUTOR do post (não do editor admin, para evitar escalation).
+
+**Frontend — selo dourado condicional:**
+- `post.js`: antes o `.post-view__official-seal` era renderizado via heurística (fetch /users/{u} e checar curator_areas). Agora é renderizado APENAS se `p.is_official === true`. Muito mais simples e correto.
+
+**🎨 Popover universal (estilo X/Twitter) em TODOS os selos:**
+- Novo módulo `/app/frontend/assets/js/badge-popover.js` — sistema de popover por **event delegation**. Um único elemento global reutilizado, posicionado via JS (`getBoundingClientRect` + flip vertical se overflow).
+- Seletor universal: `.post-view__official-seal, .verified-badge, .curator-badge, .karaboudjan-badge`. Detecta tipo via classes, resolve copy no catálogo `TYPE_DEFAULTS` + `ACHIEVEMENT_COPY` (11 IDs de badges).
+- Desktop: hover-in com delay 120ms; grace 180ms no mouseleave; focus/blur pro teclado.
+- Mobile: tap para abrir/fechar. Tap-outside/Escape/✕ fecha.
+- Upgrade lazy: transforma `<span>` inerte em `role="button" tabindex="0"` no primeiro contato — só o que interage é modificado.
+- Import side-effect via `notifications.js` (que já é carregado em toda página com header) — zero mudanças nos 32 HTMLs.
+- Compat: `official-popover.js` virou shim reexportando o novo API.
+
+**🎨 Switch moderno (iOS-style) para "Artigo Oficial":**
+- Antes: `<input type="checkbox">` bruto.
+- Agora: `.office-official-switch` + `.office-official-switch__slider` — knob 20px, slider dourado gradient (`#F1D48A → #B48C36`) quando `:checked`, cubic-bezier bouncy nas transições, focus-visible ring.
+- Container `.office-official-toggle` com `:has(input:checked)` muda bg + border para reforço visual.
+
+**📱 UI + UX:**
+- **Notificações mobile**: `.notif-panel` no mobile agora `max-height: min(60vh, 460px)` (era `calc(100vh - 84px)`). O painel não devora mais a tela toda.
+- **7-day TTL em notificações**: `list_my_notifications` e `unread_count` filtram por `created_at >= now - 7 dias`. Itens antigos somem silenciosamente.
+- **"Hall of Fame" → "Hall da fama"**: renomeado em `curators.html` (trophy link), `hall-of-fame.html` (`<title>` + `<h1>`), `hall-of-fame.js` (erro state).
+- **"◈ N áreas oficiais"** debaixo do @handle nos cards de `/pages/curators.html` — `data-testid=curator-official-count-<username>`.
+- **Bug corrigido**: subtítulo do modal "Refine seu artigo" tinha frase truncada "…um registro *editado em*." — reescrito para "…A data da última alteração aparece publicamente no artigo."
+
+**Files touched:**
+- Backend: `posts.py`, `notifications.py`
+- Frontend JS: `office.js`, `post.js`, `curators.js`, `hall-of-fame.js`, `notifications.js`, `official-popover.js` (shim), `badge-popover.js` (NEW)
+- Frontend HTML: `office.html`, `curators.html`, `hall-of-fame.html`
+- CSS: `style.css` (novos ~350 linhas — `.badge-popover*`, `.office-official-switch*`, `.office-official-toggle*`, `.curator-card__official-count*`, `.notif-panel` mobile)
+
+**Testes iteração 25**: 9/9 backend (`test_iter40_office_official.py`) + 100% frontend via testing agent.
+
+## 🟠 Backlog atualizado
+- Search bar + paginação para Séries/Filmes/Pessoas/Coleções (P0)
+- Live Preview no editor estilo Ghost/Notion (P1)
+- Case-insensitive search para books/films/series (requer campo `name_lower` indexado)
+- Auditoria mobile completa (Gallery, Profile) (P2)
+- Fase 5 Moderação (denúncias + 3-strikes + suspensões)
+- Tech debt: denormalizar counters, transactions em votes, cron purge_expired
