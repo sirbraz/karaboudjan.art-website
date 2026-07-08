@@ -103,7 +103,21 @@ export function showUndoToast({ message, seconds = 10, onUndo, onExpire }) {
       setTimeout(dismiss, 1500);
     }
   });
-  toast.querySelector('[data-role="dismiss"]').addEventListener("click", dismiss);
+  // Close button — global rule: "×" = "skip the countdown, apply the deletion
+  // right now". Fires onExpire (the same callback the natural timeout runs)
+  // and then dismisses the toast. If the caller has no onExpire (e.g. the
+  // delete was already applied server-side and the toast only offers undo),
+  // it's a plain dismiss with no side effect.
+  toast.querySelector('[data-role="dismiss"]').addEventListener("click", async () => {
+    if (done || dismissed) { dismiss(); return; }
+    dismissed = true;
+    cancelAnimationFrame(raf);
+    try {
+      if (typeof onExpire === "function") await onExpire();
+    } finally {
+      dismiss();
+    }
+  });
 
   return { dismiss };
 }
