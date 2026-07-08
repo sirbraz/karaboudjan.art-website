@@ -863,7 +863,7 @@ document.addEventListener("click", async (e) => {
   if (role === "fisc-prev") { fiscPage = Math.max(1, fiscPage - 1); renderFiscList(); return; }
   if (role === "fisc-next") { fiscPage += 1; renderFiscList(); return; }
 
-  if (role === "fisc-bulk-archive" || role === "fisc-bulk-unarchive" || role === "fisc-bulk-delete") {
+  if (role === "fisc-bulk-archive" || role === "fisc-bulk-unarchive" || role === "fisc-bulk-delete" || role === "fisc-bulk-purge") {
     if (fiscSelected.size === 0) return;
     const ids = [...fiscSelected];
     if (role === "fisc-bulk-delete") {
@@ -875,6 +875,15 @@ document.addEventListener("click", async (e) => {
         danger: true,
       });
       if (!ok) return;
+    } else if (role === "fisc-bulk-purge") {
+      const ok = await confirmDialog({
+        title: "⚠️ Purgar permanentemente?",
+        message: `Você está prestes a APAGAR PERMANENTEMENTE ${ids.length} publicaç${ids.length === 1 ? "ão" : "ões"} do banco de dados AGORA. Esta ação NÃO PODE ser desfeita, os posts não irão para a lixeira. Comentários, votos e itens em coleções também serão perdidos. Tem certeza absoluta que deseja continuar?`,
+        confirmLabel: `Purgar ${ids.length} definitivamente`,
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;  // Selection is preserved on cancel by design.
     }
     roleBtn.disabled = true;
     const archivedFlag = role === "fisc-bulk-archive";
@@ -882,6 +891,9 @@ document.addEventListener("click", async (e) => {
       const tasks = ids.map((pid) => {
         if (role === "fisc-bulk-delete") {
           return apiFetch(`/posts/${encodeURIComponent(pid)}`, { method: "DELETE" });
+        }
+        if (role === "fisc-bulk-purge") {
+          return apiFetch(`/admin/posts/${encodeURIComponent(pid)}/purge`, { method: "POST" });
         }
         return apiFetch(`/posts/${encodeURIComponent(pid)}`, {
           method: "PATCH",

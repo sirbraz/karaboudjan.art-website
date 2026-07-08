@@ -86,7 +86,7 @@ function badgeCardHTML(b, state) {
   const progress = thr > 0
     ? `<div class="kb-badge__progress"><span>${Math.min(cur, thr)} / ${thr}</span></div>`
     : "";
-  const actionBtn = state.isSelf && isUnlocked && b.kind !== "auto"
+  const actionBtn = state.isSelf && isUnlocked
     ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
     : "";
   return `

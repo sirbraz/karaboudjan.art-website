@@ -299,15 +299,18 @@ async function render() {
     if (followingLink) followingLink.href = `followers.html?u=${encodeURIComponent(p.username)}&mode=following`;
 
     const handleEl = document.getElementById("profile-handle");
-    const badges = [
-      p.verified   ? `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>` : "",
-      p.is_curator ? `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>` : "",
-      // Custom user-selected badge (skip verified/curator, already shown)
-      (p.displayed_badge && p.displayed_badge !== "verified" && p.displayed_badge !== "curator")
-        ? badgeInlineHTML(p.displayed_badge)
-        : "",
-    ].filter(Boolean).join(" ");
-    handleEl.innerHTML = `@${p.username}${badges ? " " + badges : ""}`;
+    // Show ONLY the badge the user has chosen to display (single-badge policy).
+    // If they picked verified/curator, we render that one; if they picked another,
+    // we render that; if nothing selected, no chip appears.
+    let chipHTML = "";
+    if (p.displayed_badge === "verified" && p.verified) {
+      chipHTML = `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>`;
+    } else if (p.displayed_badge === "curator" && p.is_curator) {
+      chipHTML = `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>`;
+    } else if (p.displayed_badge) {
+      chipHTML = badgeInlineHTML(p.displayed_badge);
+    }
+    handleEl.innerHTML = `@${p.username}${chipHTML ? " " + chipHTML : ""}`;
 
     document.getElementById("profile-bio").textContent = p.userbio || "";
     document.getElementById("profile-followers").textContent = p.follower_count || 0;
