@@ -153,7 +153,9 @@ function collectionCardHTML(c) {
 function bookCardHTML(bookId, listKey) {
   const snap = bookSnapshots[bookId] || {};
   const title = snap.name || "Livro";
-  const year = (snap.date || "").slice(0, 4);
+  // Extract 4-digit year from any date-like string (accepts ISO or PT-BR).
+  const yearMatch = String(snap.date || "").match(/\d{4}/);
+  const year = yearMatch ? yearMatch[0] : "";
   const coverUrl = snap.cover_image || "";
   const coverStyle = coverUrl
     ? `style="background-image:url('${coverUrl.startsWith('/api/') ? coverUrl : proxied(coverUrl, {w:400,q:82})}')"`

@@ -78,8 +78,17 @@
 
 .karaboudjan-badges__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
+  /* Web/desktop: exactly 2 columns — cards get more breathing room. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+/* Tablet ~ small laptop: keep 2 columns but tighten gap */
+@media (max-width: 900px) {
+  .karaboudjan-badges__grid { gap: 12px; }
+}
+/* Mobile: collapse to 1 column so cards stay readable */
+@media (max-width: 640px) {
+  .karaboudjan-badges__grid { grid-template-columns: 1fr; }
 }
 
 /* Individual card ------------------------------------------------------ */

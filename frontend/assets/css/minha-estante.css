@@ -446,59 +446,113 @@
     .shelf-title { font-size: 1.7rem; }
 }
 
-/* Livros → reading list sub-shelves (Já li / Lendo / Quero ler / Parei de ler) */
+/* ================================================================== */
+/* Livros → reading list sub-shelves (Já li / Lendo / Quero ler /      */
+/* Parei de ler). Editorial library aesthetic: cream "card" paper,     */
+/* left accent stripe per state, thin gold shelf-line under the books. */
+/* ================================================================== */
 .shelf-sublists {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    margin-top: 10px;
+    gap: 28px;
+    margin-top: 14px;
 }
 .shelf-sublist {
-    background: rgba(24, 26, 30, 0.4);
-    border: 1px solid rgba(255,255,255,0.05);
-    border-radius: 10px;
-    padding: 14px 16px;
+    position: relative;
+    background:
+        radial-gradient(140% 80% at 0% 0%, rgba(176, 141, 87, 0.06) 0%, transparent 55%),
+        linear-gradient(180deg, #FAF6ED 0%, #F3ECDD 100%);
+    border: 1px solid rgba(36, 37, 42, 0.08);
+    border-left-width: 4px;
+    border-radius: 12px;
+    padding: 22px 24px 26px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.6) inset,
+        0 8px 20px -12px rgba(36, 37, 42, 0.18);
+    overflow: hidden;
 }
+/* Per-state left accent stripe + faint corner tint */
+.shelf-sublist[data-list="read"]    { border-left-color: #4CAF50; }
+.shelf-sublist[data-list="reading"] { border-left-color: #0088A9; }
+.shelf-sublist[data-list="want"]    { border-left-color: #B08D57; }
+.shelf-sublist[data-list="dropped"] { border-left-color: #8B8580; }
+
+/* Decorative serif corner label (state emoji sits smaller, cleaner) */
+.shelf-sublist::before {
+    content: "";
+    position: absolute;
+    top: 0; right: 0;
+    width: 140px;
+    height: 60px;
+    background: radial-gradient(80% 100% at 100% 0%, rgba(176,141,87,0.08) 0%, transparent 70%);
+    pointer-events: none;
+}
+
 .shelf-sublist__head {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding-bottom: 8px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    gap: 14px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(36, 37, 42, 0.08);
+    position: relative;
+    z-index: 1;
+}
+.shelf-sublist__head::after {
+    /* Thin gold accent under the title, magazine-style */
+    content: "";
+    position: absolute;
+    left: 0; bottom: -1px;
+    width: 44px;
+    height: 2px;
+    background: linear-gradient(90deg, #B08D57, transparent);
 }
 .shelf-sublist__head h3 {
     margin: 0;
     flex: 1;
-    font-family: "Libre Baskerville", serif;
-    font-size: 1.05rem;
-    color: #E7E1D2;
-    letter-spacing: 0.01em;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 1.15rem;
+    color: #24252A;
+    letter-spacing: 0.005em;
 }
 .shelf-sublist__count {
-    font-size: 0.75rem;
-    color: #B8860B;
-    background: rgba(184, 134, 11, 0.12);
-    padding: 2px 8px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #7A5A1F;
+    background: rgba(176, 141, 87, 0.14);
+    padding: 3px 10px;
     border-radius: 999px;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 .shelf-sublist__nav {
     display: flex;
     gap: 6px;
 }
 .shelf-nav-btn--sm {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     font-size: 0.9rem;
+    background: #FAF6ED;
+    border: 1px solid rgba(36, 37, 42, 0.15);
+    color: #24252A;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.shelf-nav-btn--sm:hover {
+    background: #24252A;
+    color: #FAF6ED;
+    border-color: #24252A;
 }
 .shelf-sublist__empty {
-    padding: 24px 12px;
+    padding: 32px 12px;
     text-align: center;
-    color: rgba(231, 225, 210, 0.4);
-    font-size: 0.85rem;
+    color: rgba(36, 37, 42, 0.45);
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.9rem;
     font-style: italic;
     grid-column: 1 / -1;
+    letter-spacing: 0.01em;
 }
 
 
@@ -512,14 +566,44 @@
     /* Slightly larger auto-columns on the book track so covers breathe. */
 }
 .shelf-sublist .shelf-carousel__track {
-    grid-auto-columns: 170px;
-    gap: 22px;
-    padding: 10px 4px 14px;
+    grid-auto-columns: 158px;
+    gap: 26px;
+    padding: 8px 4px 26px;
+    position: relative;
+}
+/* Wooden shelf hairline under each book row — a subtle 3-stop gradient   */
+/* that reads as a shelf edge without being literal. Kept low-contrast to */
+/* avoid competing with the covers.                                       */
+.shelf-sublist .shelf-carousel {
+    position: relative;
+}
+.shelf-sublist .shelf-carousel::after {
+    content: "";
+    position: absolute;
+    left: 4px; right: 4px; bottom: 12px;
+    height: 2px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(176, 141, 87, 0.35) 12%,
+        rgba(176, 141, 87, 0.55) 50%,
+        rgba(176, 141, 87, 0.35) 88%,
+        transparent 100%);
+    border-radius: 2px;
+    pointer-events: none;
+}
+.shelf-sublist .shelf-carousel::before {
+    /* Soft glow above the shelf line — books "rest" on it */
+    content: "";
+    position: absolute;
+    left: 4px; right: 4px; bottom: 14px;
+    height: 18px;
+    background: linear-gradient(180deg, transparent 0%, rgba(36, 37, 42, 0.08) 100%);
+    pointer-events: none;
 }
 
 .shelf-book {
     position: relative;
-    padding: 4px;
+    padding: 0;
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -531,9 +615,9 @@
     display: block;
     text-decoration: none;
     color: inherit;
-    transition: transform 0.18s ease;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.shelf-book:hover .shelf-book__link { transform: translateY(-3px); }
+.shelf-book:hover .shelf-book__link { transform: translateY(-6px); }
 
 .shelf-book__cover {
     position: relative;
@@ -542,16 +626,25 @@
     background: linear-gradient(135deg, #2f2b2b 0%, #4a3b34 100%);
     background-size: cover;
     background-position: center;
-    border-radius: 4px;
+    border-radius: 3px;
     box-shadow:
-        0 1px 0 rgba(255,255,255,0.06) inset,
-        -4px 0 6px -4px rgba(0,0,0,0.55) inset,   /* hardcover spine */
-        0 18px 30px -18px rgba(0,0,0,0.7);
+        0 1px 0 rgba(255, 255, 255, 0.08) inset,
+        -4px 0 6px -4px rgba(0, 0, 0, 0.55) inset,   /* hardcover spine */
+        0 14px 24px -14px rgba(36, 37, 42, 0.55),
+        0 3px 8px -4px rgba(36, 37, 42, 0.25);
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: 0 auto 12px;
+    margin: 0 auto 14px;
+    transition: box-shadow 0.22s ease;
+}
+.shelf-book:hover .shelf-book__cover {
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.08) inset,
+        -4px 0 6px -4px rgba(0, 0, 0, 0.55) inset,
+        0 22px 32px -14px rgba(36, 37, 42, 0.55),
+        0 6px 12px -4px rgba(36, 37, 42, 0.3);
 }
 .shelf-book__cover::before {
     /* Subtle vertical spine highlight — cheap hardcover illusion. */
@@ -559,28 +652,49 @@
     position: absolute;
     left: 4px; top: 0; bottom: 0;
     width: 2px;
-    background: linear-gradient(to right, rgba(255,255,255,0.10), rgba(0,0,0,0));
+    background: linear-gradient(to right, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0));
+    pointer-events: none;
+}
+.shelf-book__cover::after {
+    /* Warm gold sheen top-left — like light catching the cover */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 60% at 0% 0%, rgba(255, 240, 210, 0.14) 0%, transparent 55%);
     pointer-events: none;
 }
 .shelf-book__cover-initial {
     font-family: "Libre Baskerville", Georgia, serif;
-    font-size: 3rem;
-    color: rgba(255, 255, 255, 0.5);
+    font-size: 2.6rem;
+    color: rgba(255, 255, 255, 0.55);
     font-weight: 700;
+    letter-spacing: 0.02em;
 }
 
 .shelf-book__title {
     font-family: "Libre Baskerville", Georgia, serif;
-    font-size: 0.95rem;
-    color: #E7E1D2;
-    margin: 8px 0 2px;
+    font-size: 0.9rem;
+    color: #24252A;
+    margin: 10px 4px 2px;
     line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.005em;
+    /* Clamp to two lines for a tidy magazine grid */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.4em;
 }
 .shelf-book__year {
-    color: rgba(231, 225, 210, 0.5);
-    font-size: 0.78rem;
+    color: rgba(36, 37, 42, 0.45);
+    font-size: 0.72rem;
     margin: 0;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
 }
 
 /* Bookmark ribbon (top-right, colored by reading list) --------------- */
@@ -588,16 +702,16 @@
     position: absolute;
     top: -2px;
     right: 12px;
-    width: 12px;
-    height: 26px;
+    width: 14px;
+    height: 30px;
     z-index: 2;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
 }
-.shelf-book__ribbon--read    { background: #4CAF50; }  /* Já li — verde */
-.shelf-book__ribbon--reading { background: #0088A9; }  /* Lendo — azul */
-.shelf-book__ribbon--want    { background: #B8860B; }  /* Quero ler — dourado */
-.shelf-book__ribbon--dropped { background: #6B7280; }  /* Parei — cinza */
+.shelf-book__ribbon--read    { background: linear-gradient(180deg, #5EC062, #3D9440); }
+.shelf-book__ribbon--reading { background: linear-gradient(180deg, #0EA3C4, #006D89); }
+.shelf-book__ribbon--want    { background: linear-gradient(180deg, #C9A063, #8B6B33); }
+.shelf-book__ribbon--dropped { background: linear-gradient(180deg, #9A938D, #6B6560); }
 
 /* Remove button — only visible on hover, top-left corner ------------- */
 .shelf-book__remove {
