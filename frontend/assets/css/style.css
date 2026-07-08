@@ -1861,6 +1861,7 @@ img.notif-avatar { object-fit: cover; }
     display: flex; justify-content: flex-end;
     gap: 10px;
     margin-top: 8px;
+    flex-wrap: wrap;
 }
 .col-edit-modal__btn {
     padding: 9px 18px;
@@ -1880,6 +1881,20 @@ img.notif-avatar { object-fit: cover; }
     background: #fff; color: #24252A; border-color: #E5E7EB;
 }
 .col-edit-modal__btn--secondary:hover { border-color: #9CA3AF; }
+.col-edit-modal__btn--danger {
+    background: #fff;
+    color: #991B1B;
+    border-color: rgba(153, 27, 27, 0.35);
+    /* Push it to the far left, separating "destructive" from "confirm"
+       actions visually — matches the pattern used in the settings and
+       admin panels. */
+    margin-right: auto;
+}
+.col-edit-modal__btn--danger:hover {
+    background: #FEE2E2;
+    color: #7f1d1d;
+    border-color: #EF4444;
+}
 
 /* ============================================================
    Owner-only: collection item management (add/remove items)

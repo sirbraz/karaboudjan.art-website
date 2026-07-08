@@ -891,6 +891,7 @@ function openEditCollectionModal(colId, collection) {
       </div>
       <span class="auth-error" id="col-edit-err" data-testid="collection-edit-err"></span>
       <div class="col-edit-modal__actions">
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--danger" id="col-edit-delete" data-testid="collection-edit-delete">Excluir coleção</button>
         <button type="button" class="col-edit-modal__btn col-edit-modal__btn--secondary" data-close data-testid="collection-edit-cancel">Cancelar</button>
         <button type="button" class="col-edit-modal__btn col-edit-modal__btn--primary" id="col-edit-save" data-testid="collection-edit-save">Salvar alterações</button>
       </div>
@@ -959,6 +960,47 @@ function openEditCollectionModal(colId, collection) {
     } catch (e) {
       err.textContent = `Erro: ${e.message}`;
     }
+  });
+
+  modal.querySelector("#col-edit-delete").addEventListener("click", async () => {
+    const proceed = await confirmDialog({
+      title: "Excluir esta coleção?",
+      message: `A coleção "${collection.name || ''}" e todos os itens dentro dela serão removidos. Você terá 10 segundos para desfazer.`,
+      confirmLabel: "Excluir",
+      cancelLabel: "Cancelar",
+      danger: true,
+    });
+    if (!proceed) return;
+    close();
+
+    // Deferred hard-delete pattern (à la Gmail undo-send): the toast holds
+    // the intention for 10s. If the user clicks "Desfazer" we simply cancel
+    // — nothing was ever sent to the backend. If the timer expires we fire
+    // the real DELETE and redirect to the user's collections listing.
+    const { showUndoToast } = await import("./undo-toast.js");
+    // Hide the collection from the UI immediately so the deletion feels
+    // instant. The redirect happens only after the 10s window expires.
+    document.body.style.opacity = "0.4";
+    document.body.style.pointerEvents = "none";
+
+    const restore = () => {
+      document.body.style.opacity = "";
+      document.body.style.pointerEvents = "";
+    };
+
+    showUndoToast({
+      message: "Coleção excluída",
+      seconds: 10,
+      onUndo: async () => { restore(); },
+      onExpire: async () => {
+        try {
+          const r = await apiFetch(`/collections/${encodeURIComponent(colId)}`, { method: "DELETE" });
+          if (!r.ok) { restore(); return; }
+        } catch { restore(); return; }
+        // Redirect to the owner's collections list (favorites/my area).
+        window.location.href = "/pages/favorites.html";
+      },
+    });
   });
 }
 
