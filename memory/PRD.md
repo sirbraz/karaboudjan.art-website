@@ -1581,3 +1581,37 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Frontend HTML: `collection.html`, `post.html`, `hall-of-fame.html`, `reading-list.html`, `collection-new.html`, `collection-followers.html`, `followers.html`, `favorites.html`, `curator.html`, `blocked.html`, `moderation-report.html`
 - Frontend CSS: `style.css` (~90 linhas — `.back-nav-btn*`, `.back-nav-row`, mobile media query)
 
+
+---
+
+## Iteração 28 — details mobile + estante paginada + menu My Office (08 Jul 2026)
+
+**🔴 Fixes:**
+- **Menu "My Office" agora aparece para TODOS os usuários logados** (não só curadores). O bug estava em `auth-lib.js` onde `curatorLink` era gerado só quando `isCurator===true`. Renomeado para `officeLink` e sempre incluído; curadores mantêm o styling dourado `user-menu__item--curator`.
+- **details.css `.book-details` mobile**: a base em flex estava DECLARADA DEPOIS da media query — a cascata do CSS fazia o mobile herdar a flex desktop. Movi as declarações base para ANTES da @media, e agora o mobile efetivamente vê `grid-template-columns: 1fr 1fr` (2x2).
+
+**🟡 Estante paginada (P0):**
+- **Filmes / Séries / Pessoas / Coleções** agora usam `wirePaginatedSection` em vez de `wireCarousel`:
+  - Input de busca inline por seção (case-insensitive; matches title/blurb/author/name/description/items).
+  - Debounce 180ms.
+  - Prev/next PAGE arrows + indicador `n/m`.
+  - 8 items/página desktop, 4/página mobile — adapta ao viewport via `matchMedia` + resize handler.
+  - Empty state (`.shelf-empty-filter`) quando filtro não bate.
+  - `.shelf-carousel__track` usa `:has(.shelf-page-indicator)` para virar grid wrap.
+- **Livros** mantém carousel (sub-shelves Já li/Lendo/etc. usam `wireCarousel`).
+
+**🟢 Case-insensitive search (name_lower) — PENDENTE:**
+- O usuário pediu para adicionar campo `name_lower` a todos itens do Firestore e criar um padrão para futuros. Isso requer:
+  1. Backfill script para percorrer collections `books`, `films`, `series`, `people` e escrever `name_lower = doc.name.lower()`.
+  2. Update de todos os endpoints de escrita para setar automaticamente `name_lower`.
+  3. Update de `search-lib.js` para usar `name_lower` em vez de `name`.
+- Não implementado nesta iteração — deferido para próxima sessão para não introduzir migration Firestore mal testada.
+
+**Files touched:**
+- `/app/frontend/assets/js/auth-lib.js` — officeLink universal
+- `/app/frontend/assets/css/details.css` — cascata mobile
+- `/app/frontend/pages/details.html` — back button
+- `/app/frontend/pages/favorites.html` — toolbars nas 4 seções
+- `/app/frontend/assets/js/favorites.js` — wirePaginatedSection + matches
+- `/app/frontend/assets/css/minha-estante.css` — toolbar/search/page-indicator/grid override
+- 11 páginas — botões "Voltar" padronizados

@@ -175,6 +175,38 @@ body > footer p {
     opacity: 0.8;
 }
 
+/* Base styles for the book-details grid (Gênero / Lançado / Páginas / Editora).
+   These MUST live BEFORE the mobile media query below so responsive rules
+   can override them; otherwise the CSS cascade lets the desktop-flex layout
+   win on phones and the columns get clipped horizontally. */
+.book-details {
+  display: flex;
+  justify-content: space-around;
+  padding: 20px;
+  border-top: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  margin-top: 20px;
+}
+.detail-item {
+  text-align: center;
+  padding: 0 15px;
+  flex: 1;
+}
+.detail-item h3 {
+  font-size: 0.9em;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+.detail-item p {
+  font-size: 1.2em;
+  margin: 0;
+}
+.detail-item:not(:last-child) {
+  border-right: 1px solid #ddd;
+}
+
 /* Responsividade para a seção de detalhes */
 @media (max-width: 768px) {
     /* Reduce the aggressive 5%/10% padding so the content fits comfortably
@@ -271,38 +303,9 @@ body > footer p {
 /* .search-container / #search-input / .suggestions-list — provided by
    style.css. Local overrides removed to match the standardised header. */
 
-/* Estilos adicionais para a seção de detalhes do livro */
-.book-details {
-  display: flex;
-  justify-content: space-around;
-  padding: 20px;
-  border-top: 1px solid #ddd;
-  border-bottom: 1px solid #ddd;
-  margin-top: 20px;
-}
-
-.detail-item {
-  text-align: center;
-  padding: 0 15px;
-  flex: 1;
-}
-
-.detail-item h3 {
-  font-size: 0.9em;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 5px;
-  text-transform: uppercase;
-}
-
-.detail-item p {
-  font-size: 1.2em;
-  margin: 0;
-}
-
-.detail-item:not(:last-child) {
-  border-right: 1px solid #ddd;
-}
+/* Estilos adicionais para a seção de detalhes do livro
+   NOTA: definidos ANTES da media query mobile para que as regras responsivas
+   possam sobrescrevê-los corretamente. */
 
 /* Seção de mais livros */
 .more-books {

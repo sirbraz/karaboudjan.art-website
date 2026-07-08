@@ -154,8 +154,10 @@ export function mountAuthNav() {
     ].filter(Boolean).join(" ");
     const adminLink = isAdmin
       ? `<a href="/pages/admin.html" class="user-menu__item user-menu__item--admin" data-testid="nav-admin">Painel Admin</a>` : "";
-    const curatorLink = isCurator
-      ? `<a href="/pages/office.html" class="user-menu__item user-menu__item--curator" data-testid="nav-my-office">My Office</a>` : "";
+    // My Office is open to ALL logged-in users (any user can publish posts,
+    // recommendations, etc.). The old rule that gated it behind `is_curator`
+    // was left over from before we democratised the editor.
+    const officeLink = `<a href="/pages/office.html" class="user-menu__item${isCurator ? " user-menu__item--curator" : ""}" data-testid="nav-my-office">My Office</a>`;
     authArea.innerHTML = `
       <div class="user-menu" data-testid="user-menu">
         <button class="user-menu__trigger" data-testid="user-menu-trigger" aria-expanded="false">
@@ -168,7 +170,7 @@ export function mountAuthNav() {
           </div>
           <a href="/pages/profile.html${username ? `?u=${encodeURIComponent(username)}` : ""}" class="user-menu__item" data-testid="nav-my-profile">Meu perfil</a>
           <a href="/pages/favorites.html" class="user-menu__item" data-testid="nav-my-shelf">Minha Estante</a>
-          ${curatorLink}
+          ${officeLink}
           ${adminLink}
           <a href="/pages/settings.html" class="user-menu__item" data-testid="nav-settings">Configurações</a>
           <button class="user-menu__item user-menu__item--danger" data-testid="nav-logout" id="logout-btn">Sair</button>
