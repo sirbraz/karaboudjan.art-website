@@ -25,10 +25,33 @@ if (container) {
       const r = await apiFetch("/me/warnings");
       if (r.ok) {
         const { warnings } = await r.json();
-        (warnings || []).forEach(renderWarningBanner);
+        renderWarnings(warnings || []);
       }
     } catch { /* endpoint may not exist yet — silent */ }
   });
+}
+
+/** Render warnings with a compact 3-max view. If there are more, show a
+ *  "Ver os outros N avisos" toggle that expands the full list. */
+function renderWarnings(list) {
+  if (!list.length) return;
+  const MAX = 3;
+  const first = list.slice(0, MAX);
+  const rest  = list.slice(MAX);
+
+  first.forEach(renderWarningBanner);
+  if (rest.length === 0) return;
+
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "home-alerts__more";
+  more.dataset.testid = "home-alerts-more";
+  more.textContent = `Ver os outros ${rest.length} avisos`;
+  more.addEventListener("click", () => {
+    more.remove();
+    rest.forEach(renderWarningBanner);
+  });
+  container.appendChild(more);
 }
 
 function renderVerifyBanner(user) {

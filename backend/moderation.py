@@ -379,4 +379,60 @@ async def lift_suspension(body: LiftIn, _: dict = Depends(require_admin)):
     return {"ok": True, "action": body.action}
 
 
+# ---------- Warnings (Home banners for 3-strike system) ----------
+SEVERITY_COPY = {
+    "warn":   {"title": "Você recebeu um aviso da moderação",
+               "message": "Nossa moderação analisou uma denúncia sobre uma publicação sua e considerou procedente. Este é um aviso — não há restrições na sua conta ainda."},
+    "susp7":  {"title": "Sua conta está suspensa por 7 dias",
+               "message": "Este é o 2º strike. Você pode ler o site normalmente, mas ações de escrita (publicar, comentar, seguir, salvar) estão bloqueadas até a data indicada."},
+    "susp30": {"title": "Sua conta está suspensa por 30 dias",
+               "message": "Este é o 3º strike. Ações de escrita estão bloqueadas. O próximo strike bane sua conta permanentemente."},
+    "perma":  {"title": "Sua conta foi banida",
+               "message": "Você acumulou 4+ strikes. Sua conta está permanentemente banida das ações de escrita. Para contestar, escreva para moderacao@karaboudjan.art."},
+}
+
+
+@mod_router.get("/me/warnings")
+async def my_warnings(user: dict = Depends(require_firebase_user)):
+    """Retorna avisos ativos da moderação para o usuário logado — cada strike
+    não-lido vira 1 banner na Home. `POST /me/warnings/{id}/ack` marca o
+    strike como visto para que não reapareça no próximo login.
+    """
+    q = fs.collection(STRIKES_COL).where(
+        filter=firestore.FieldFilter("user_uid", "==", user["uid"])
+    ).limit(50)
+    items = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if d.get("acked_by_user_at"):
+            continue
+        sev = d.get("severity") or "warn"
+        copy = SEVERITY_COPY.get(sev, SEVERITY_COPY["warn"])
+        items.append({
+            "id":       d.get("id") or snap.id,
+            "severity": sev,
+            "created_at": d.get("created_at"),
+            "expires_at": d.get("expires_at"),
+            "title":    copy["title"],
+            "message":  copy["message"],
+        })
+    items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    return {"warnings": items}
+
+
+@mod_router.post("/me/warnings/{strike_id}/ack")
+async def ack_warning(strike_id: str, user: dict = Depends(require_firebase_user)):
+    """Marca o strike como lido pelo usuário. Idempotente. Não desfaz o
+    strike — só some com o banner."""
+    ref = fs.collection(STRIKES_COL).document(strike_id)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    d = snap.to_dict() or {}
+    if d.get("user_uid") != user["uid"]:
+        raise HTTPException(status_code=403, detail="not_your_strike")
+    ref.set({"acked_by_user_at": _now_iso()}, merge=True)
+    return {"ok": True}
+
+
 __all__ = ["mod_router"]

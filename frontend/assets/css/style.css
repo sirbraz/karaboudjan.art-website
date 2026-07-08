@@ -4052,6 +4052,21 @@ main .feed:not(#library-grid) {
    Home post-login alerts (verify email, moderation warnings, etc.)
    ========================================================================== */
 .home-alerts { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 24px; }
+.home-alerts__more {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px dashed #B91C1C;
+  color: #B91C1C;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.home-alerts__more:hover {
+  background: #FEE2E2;
+}
 .home-alert {
   display: flex; align-items: flex-start; gap: 14px;
   padding: 14px 18px;
