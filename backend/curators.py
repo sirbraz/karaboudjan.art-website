@@ -174,8 +174,11 @@ HOF_CACHE_DOC = ("system", "hall_of_fame_cache")
 
 @curators_router.get("/curators/hall-of-fame")
 async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
-    """Public — top curators by all-time best publication streak.
-    Cached 15 min in Firestore to avoid rescanning 1000 users each request."""
+    """Public — top users by all-time longest ACCESS streak (daily login streak).
+    Cached 15 min in Firestore to avoid rescanning 1000 users each request.
+
+    (Nome mantido para retrocompatibilidade — anteriormente ranqueava por
+    `posts_streak_best`.)"""
     cache_ref = fs.collection(HOF_CACHE_DOC[0]).document(HOF_CACHE_DOC[1])
     cache_snap = cache_ref.get()
     cache = cache_snap.to_dict() if cache_snap.exists else None
@@ -188,13 +191,13 @@ async def curators_hall_of_fame(limit: int = Query(10, ge=1, le=20)):
     results = []
     for snap in fs.collection(USERS_COL).limit(1000).stream():
         d = snap.to_dict() or {}
-        best = int(d.get("posts_streak_best") or 0)
+        best = int(d.get("access_streak_longest") or 0)
         if best <= 0:
             continue
         results.append({
             "curator": _serialize_user(snap.id, d),
-            "streak_best": best,
-            "streak_current": int(d.get("posts_streak_weeks") or 0),
+            "streak_best":    best,
+            "streak_current": int(d.get("access_streak_current") or 0),
         })
     results.sort(key=lambda r: (r["streak_best"], r["streak_current"]), reverse=True)
     results = results[:20]  # cache the top 20 so different limits hit cache

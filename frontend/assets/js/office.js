@@ -694,6 +694,11 @@ const FISC_PAGE_SIZE = 20;
 let fiscPage = 1;
 let fiscSelectionMode = false;
 const fiscSelected = new Set();
+// Última linha clicada — usada para shift+click range-select.
+let fiscLastSelectedId = null;
+// Snapshot da lista visível atual (pós-filtros + pós-paginação) para o
+// range-select saber qual é a ordem "de cima pra baixo" na tela.
+let fiscVisibleOrder = [];
 
 async function loadFiscalization() {
   const listEl = document.getElementById("fisc-list");
@@ -814,15 +819,13 @@ function renderFiscList() {
       statusPill = `<span class="fisc-status fisc-status--published" data-testid="fisc-status-${p.id}">✅ Publicado</span>`;
       actions = `<a class="fisc-btn" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="fisc-open-${p.id}">Abrir</a>`;
     }
-    const checkbox = fiscSelectionMode
-      ? `<label class="fisc-item__check">
+    const checkbox = `<label class="fisc-item__check" data-role="fisc-check-label">
            <input type="checkbox" data-role="fisc-row-check" data-post="${p.id}"
                   ${fiscSelected.has(p.id) ? 'checked' : ''}
                   data-testid="fisc-row-check-${p.id}" />
-         </label>`
-      : "";
+         </label>`;
     return `
-      <article class="fisc-item ${fiscSelectionMode ? 'fisc-item--selectable' : ''} ${fiscSelected.has(p.id) ? 'is-selected' : ''}" data-testid="fisc-item-${p.id}" data-post="${p.id}">
+      <article class="fisc-item fisc-item--selectable ${fiscSelected.has(p.id) ? 'is-selected' : ''}" data-testid="fisc-item-${p.id}" data-post="${p.id}">
         ${checkbox}
         <div class="fisc-item__meta">
           <strong class="fisc-item__title">${escapeHtml(p.title || "(sem título)")}</strong>
@@ -832,6 +835,10 @@ function renderFiscList() {
         <div class="fisc-item__actions">${actions}</div>
       </article>`;
   }).join("");
+
+  // Persist the exact order the user sees now so shift+click range-select
+  // can figure out "everyone between A and B".
+  fiscVisibleOrder = slice.map((p) => p.id);
 
   // Pagination
   if (pagWrap) {
@@ -883,14 +890,57 @@ function renderFiscList() {
     });
   });
 
-  // Wire per-row checkbox
+  // Selection wiring — three interaction modes on each fisc-item:
+  //   1. Click no checkbox (ou no label) → toggle simples
+  //   2. Click no card (fora dos botões de ação) → toggle simples
+  //   3. Shift+click no card ou checkbox → range-select entre o último
+  //      item clicado e o atual (padrão "gerente de arquivos").
+  // Qualquer interação entra automaticamente em selection mode — não é
+  // preciso mais clicar em "◻ Selecionar" antes.
+  const applySelection = (pid, shouldSelect) => {
+    if (shouldSelect) fiscSelected.add(pid);
+    else fiscSelected.delete(pid);
+  };
+  const handleSelectionClick = (pid, shiftKey) => {
+    // Range-select: aplica o mesmo estado do ancoragem ao intervalo inteiro.
+    if (shiftKey && fiscLastSelectedId && fiscLastSelectedId !== pid) {
+      const from = fiscVisibleOrder.indexOf(fiscLastSelectedId);
+      const to   = fiscVisibleOrder.indexOf(pid);
+      if (from >= 0 && to >= 0) {
+        const [lo, hi] = from < to ? [from, to] : [to, from];
+        const wantOn = fiscSelected.has(fiscLastSelectedId);
+        for (let i = lo; i <= hi; i++) applySelection(fiscVisibleOrder[i], wantOn);
+        fiscLastSelectedId = pid;
+        // Ensure selection mode is on so the toolbar renders
+        fiscSelectionMode = true;
+        renderFiscList();
+        return;
+      }
+    }
+    // Toggle simples.
+    if (fiscSelected.has(pid)) fiscSelected.delete(pid);
+    else fiscSelected.add(pid);
+    fiscLastSelectedId = pid;
+    fiscSelectionMode = true;
+    renderFiscList();
+  };
+
   listEl.querySelectorAll('[data-role="fisc-row-check"]').forEach((cb) => {
-    cb.addEventListener("change", () => {
-      const pid = cb.dataset.post;
-      if (cb.checked) fiscSelected.add(pid);
-      else fiscSelected.delete(pid);
-      cb.closest(".fisc-item")?.classList.toggle("is-selected", cb.checked);
-      updateBulkBar();
+    // Handle click (not change) so we can read shiftKey. preventDefault
+    // stops the native toggle — we'll set `checked` ourselves via re-render.
+    cb.addEventListener("click", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      handleSelectionClick(cb.dataset.post, e.shiftKey);
+    });
+  });
+
+  listEl.querySelectorAll(".fisc-item").forEach((row) => {
+    row.addEventListener("click", (e) => {
+      // Ignore clicks on interactive children — action buttons, status
+      // toggles, links, and the checkbox label handle themselves.
+      if (e.target.closest('a, button, input, [data-role="fisc-check-label"]')) return;
+      handleSelectionClick(row.dataset.post, e.shiftKey);
     });
   });
 
@@ -903,8 +953,11 @@ function updateBulkBar() {
   const actions = bar.querySelector('[data-role="fisc-bulk-actions"]');
   const toggleLabel = bar.querySelector("[data-toggle-label]");
   const count = bar.querySelector('[data-testid="fisc-bulk-count"]');
-  actions.hidden = !fiscSelectionMode;
-  toggleLabel.textContent = fiscSelectionMode ? "✕ Sair da seleção" : "◻ Selecionar";
+  // Toolbar visible whenever selection mode is on OR at least one item is
+  // selected — the new UX auto-enables selection mode on the first click.
+  const active = fiscSelectionMode || fiscSelected.size > 0;
+  actions.hidden = !active;
+  toggleLabel.textContent = active ? "✕ Sair da seleção" : "◻ Selecionar";
   if (count) {
     const n = fiscSelected.size;
     count.textContent = n === 1 ? "1 selecionado" : `${n} selecionados`;
@@ -937,12 +990,23 @@ document.addEventListener("click", async (e) => {
   const role = roleBtn.dataset.role;
 
   if (role === "fisc-toggle-select") {
-    fiscSelectionMode = !fiscSelectionMode;
-    if (!fiscSelectionMode) fiscSelected.clear();
+    // Sair da seleção quando ativa; entrar quando inativa. Sair limpa tudo.
+    if (fiscSelectionMode || fiscSelected.size > 0) {
+      fiscSelectionMode = false;
+      fiscSelected.clear();
+      fiscLastSelectedId = null;
+    } else {
+      fiscSelectionMode = true;
+    }
     renderFiscList();
     return;
   }
-  if (role === "fisc-clear-selection") { fiscSelected.clear(); renderFiscList(); return; }
+  if (role === "fisc-clear-selection") {
+    fiscSelected.clear();
+    fiscLastSelectedId = null;
+    renderFiscList();
+    return;
+  }
 
   if (role === "fisc-select-all-page") {
     const visible = currentFiscCurator

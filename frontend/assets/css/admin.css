@@ -311,6 +311,11 @@
  * Grid template becomes: [check][meta 1fr][status auto][actions auto]. */
 .fisc-item--selectable {
   grid-template-columns: 28px 1fr auto auto;
+  cursor: pointer;
+  user-select: none;
+}
+.fisc-item--selectable:hover {
+  border-color: rgba(0,136,169,0.4);
 }
 .fisc-item:hover { box-shadow: 0 6px 18px -10px rgba(0,0,0,0.2); }
 .fisc-item.is-selected {

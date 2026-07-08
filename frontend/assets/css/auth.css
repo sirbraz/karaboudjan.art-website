@@ -1099,6 +1099,11 @@
   border-color: rgba(180, 83, 9, 0.18);
 }
 .profile-stat--votes {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  color: #14532D;
+  border-color: rgba(20, 83, 45, 0.18);
+}
+.profile-stat--votes.profile-stat--negative {
   background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
   color: #991B1B;
   border-color: rgba(153, 27, 27, 0.18);

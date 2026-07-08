@@ -28,17 +28,18 @@ function renderRow(entry, i, mode) {
   let statsHtml;
   if (mode === "votes") {
     const score = Number(entry.vote_score || 0);
+    const arrow = score < 0 ? "▼" : "▲";
     const secondary = Number(entry.streak_best || 0) > 0
       ? `<span class="hof-item__current">🔥 ${entry.streak_best} sem.</span>` : "";
     statsHtml = `
-      <span class="hof-item__best hof-item__best--votes" data-testid="hof-votes-${c.username}" title="Soma de upvotes recebidos">❤ <strong>${score}</strong> ${score === 1 ? "voto" : "votos"}</span>
+      <span class="hof-item__best hof-item__best--votes ${score < 0 ? 'is-negative' : ''}" data-testid="hof-votes-${c.username}" title="Soma de votos recebidos (upvotes − downvotes)"><span class="hof-item__vote-arrow" aria-hidden="true">${arrow}</span> <strong>${score}</strong> ${Math.abs(score) === 1 ? "voto" : "votos"}</span>
       ${secondary}
     `;
   } else {
     const best = Number(entry.streak_best || 0);
     const current = Number(entry.streak_current || 0);
     statsHtml = `
-      <a class="hof-item__best" href="curator.html?u=${encodeURIComponent(c.username || '')}" data-testid="hof-best-${c.username}" title="Ver histórico semanal">🔥 <strong>${best}</strong> ${best === 1 ? "semana" : "semanas"}</a>
+      <a class="hof-item__best" href="profile.html?u=${encodeURIComponent(c.username || '')}" data-testid="hof-best-${c.username}" title="Sequência de acesso — recorde: ${best} ${best === 1 ? 'dia' : 'dias'}">🔥 <strong>${best}</strong> ${best === 1 ? "dia" : "dias"}</a>
       ${current > 0 ? `<span class="hof-item__current">atual · ${current}</span>` : ""}
     `;
   }
@@ -77,7 +78,7 @@ async function loadColumn(endpoint, listId, mode, emptyMsg) {
 async function load() {
   await Promise.all([
     loadColumn("/curators/hall-of-fame-votes", "hof-list-votes",  "votes",  "Ainda ninguém aqui — os primeiros votos estão chegando."),
-    loadColumn("/curators/hall-of-fame",       "hof-list-streak", "streak", "Ainda ninguém aqui — os primeiros streaks estão começando agora."),
+    loadColumn("/curators/hall-of-fame",       "hof-list-streak", "streak", "Ainda ninguém aqui — as primeiras ofensivas estão começando agora."),
   ]);
 }
 

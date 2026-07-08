@@ -172,7 +172,11 @@ function renderProfileStats(p) {
   }
 
   const votes = Number(p.author_vote_score || 0);
-  if (votes > 0) {
+  if (votes !== 0) {
+    const arrow = votes < 0 ? "▼" : "▲";
+    const iconEl = votesEl.querySelector(".profile-stat__icon");
+    if (iconEl) iconEl.textContent = arrow;
+    votesEl.classList.toggle("profile-stat--negative", votes < 0);
     document.getElementById("profile-stat-votes-value").textContent = votes;
     votesEl.hidden = false;
   } else {

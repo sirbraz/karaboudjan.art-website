@@ -3513,9 +3513,17 @@ img.exp-col-card__avatar { object-fit: cover; }
     white-space: nowrap;
 }
 .hof-item__best--votes {
-    color: #B91C1C;
+    color: #15803D;
 }
-.hof-item__best--votes strong { color: #7f1d1d; }
+.hof-item__best--votes strong { color: #14532D; }
+.hof-item__best--votes.is-negative { color: #B91C1C; }
+.hof-item__best--votes.is-negative strong { color: #7f1d1d; }
+.hof-item__vote-arrow {
+    display: inline-block;
+    font-size: 0.9rem;
+    line-height: 1;
+    transform: translateY(-1px);
+}
 .hof-item__best:hover { filter: brightness(1.08); }
 .hof-item__best strong { color: #7C2D12; font-size: 1rem; }
 
