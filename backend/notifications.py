@@ -543,4 +543,41 @@ __all__ = [
     "create_share_notification",
     "create_comment_notification",
     "create_collection_item_notifications",
+    "create_badge_unlocked_notification",
 ]
+
+
+def create_badge_unlocked_notification(user_uid: str, badge_id: str, badge_name: str) -> None:
+    """Notify a user when they unlock a new badge (in-app + web push).
+
+    Uses a deterministic id (`badge_<uid>_<badge_id>`) so the same badge is
+    never notified twice even if `award_new_badges` is called repeatedly.
+    """
+    try:
+        nid = f"badge_{user_uid}_{badge_id}"
+        ref = fs.collection(NOTIF_COL).document(nid)
+        if ref.get().exists:
+            return  # already notified
+        doc = {
+            "id": nid,
+            "user_uid": user_uid,
+            "kind": "badge_unlocked",
+            "badge_id": badge_id,
+            "badge_name": badge_name,
+            "created_at": _now(),
+            "read": False,
+        }
+        ref.set(doc)
+        try:
+            from webpush_module import send_push_to_user
+            send_push_to_user(
+                user_uid,
+                title="Nova conquista desbloqueada!",
+                body_text=f"Você desbloqueou a conquista '{badge_name}'. Vá até seu perfil para exibi-la ao lado do seu nome.",
+                url="/pages/profile.html",
+            )
+        except Exception as e:
+            logger.warning("push (badge) skipped: %s", e)
+    except Exception as e:
+        logger.warning("badge notif failed: %s", e)
+

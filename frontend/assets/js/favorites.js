@@ -153,28 +153,23 @@ function collectionCardHTML(c) {
 function bookCardHTML(bookId, listKey) {
   const snap = bookSnapshots[bookId] || {};
   const title = snap.name || "Livro";
-  const author = snap.author || "";
+  const year = (snap.date || "").slice(0, 4);
   const coverUrl = snap.cover_image || "";
-  const coverHTML = coverUrl
-    ? `<img src="${coverUrl.startsWith('/api/') ? coverUrl : proxied(coverUrl, {w:200,q:82})}" alt="" onerror="this.remove()"/>`
-    : `<span class="shelf-card__cover-initial">${esc((title || "?").slice(0,1).toUpperCase())}</span>`;
+  const coverStyle = coverUrl
+    ? `style="background-image:url('${coverUrl.startsWith('/api/') ? coverUrl : proxied(coverUrl, {w:400,q:82})}')"`
+    : "";
+  const titleShort = title.length > 30 ? title.slice(0, 30) + "…" : title;
   return `
-    <article class="shelf-card shelf-card--book" data-book-id="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-book-card-${esc(bookId)}">
-      <a class="shelf-card__cover-link" href="details.html?id=${encodeURIComponent(bookId)}" aria-label="Abrir ${esc(title)}">
-        <div class="shelf-card__cover shelf-card__cover--books">${coverHTML}</div>
-      </a>
-      <div class="shelf-card__body">
-        <span class="shelf-card__area">${LIST_LABELS[listKey] || "Livro"}</span>
-        <a class="shelf-card__title-link" href="details.html?id=${encodeURIComponent(bookId)}">
-          <h3 class="shelf-card__title">${esc(title)}</h3>
-        </a>
-        ${author ? `<p class="shelf-card__preview">${esc(author)}</p>` : ""}
-        <div class="shelf-card__actions">
-          <button type="button" class="shelf-card__fav-btn" data-role="unlist" data-book="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-unlist-${esc(bookId)}" aria-label="Remover da lista" title="Remover da lista">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
+    <article class="shelf-book" data-book-id="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-book-card-${esc(bookId)}">
+      <a class="shelf-book__link" href="details.html?id=${encodeURIComponent(bookId)}&area=books" aria-label="${esc(title)}">
+        <div class="shelf-book__cover" ${coverStyle}>
+          ${coverUrl ? "" : `<span class="shelf-book__cover-initial">${esc((title || "?").slice(0,1).toUpperCase())}</span>`}
+          <span class="shelf-book__ribbon shelf-book__ribbon--${listKey}" aria-hidden="true"></span>
         </div>
-      </div>
+        <h3 class="shelf-book__title">${esc(titleShort)}</h3>
+        ${year ? `<p class="shelf-book__year">${esc(year)}</p>` : ""}
+      </a>
+      <button type="button" class="shelf-book__remove" data-role="unlist" data-book="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-unlist-${esc(bookId)}" aria-label="Remover da lista" title="Remover da lista">×</button>
     </article>`;
 }
 
@@ -344,7 +339,7 @@ function wireGlobal() {
       btn.disabled = true;
       const r = await apiFetch(`/lists/${listKey}/${encodeURIComponent(bookId)}`, { method: "DELETE" });
       if (r.ok) {
-        btn.closest("article.shelf-card")?.remove();
+        btn.closest("article.shelf-book")?.remove();
         readingLists[listKey] = (readingLists[listKey] || []).filter((it) => it.book_id !== bookId);
         // Update the list's counter
         const sub = document.querySelector(`.shelf-sublist[data-list="${listKey}"]`);

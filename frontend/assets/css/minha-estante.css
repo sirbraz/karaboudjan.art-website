@@ -501,3 +501,136 @@
     grid-column: 1 / -1;
 }
 
+
+/* ---------------------------------------------------------------------- */
+/* Book cards inside reading-list sub-shelves — matches the public         */
+/* library aesthetic (clean 2:3 hardcover, title below, year in muted).    */
+/* Only decoration allowed: a small colored bookmark ribbon in the top     */
+/* right corner indicating which reading list the book belongs to.         */
+/* ---------------------------------------------------------------------- */
+.shelf-carousel__track {
+    /* Slightly larger auto-columns on the book track so covers breathe. */
+}
+.shelf-sublist .shelf-carousel__track {
+    grid-auto-columns: 170px;
+    gap: 22px;
+    padding: 10px 4px 14px;
+}
+
+.shelf-book {
+    position: relative;
+    padding: 4px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    width: 100%;
+    text-align: center;
+    scroll-snap-align: start;
+}
+.shelf-book__link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.18s ease;
+}
+.shelf-book:hover .shelf-book__link { transform: translateY(-3px); }
+
+.shelf-book__cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    background: linear-gradient(135deg, #2f2b2b 0%, #4a3b34 100%);
+    background-size: cover;
+    background-position: center;
+    border-radius: 4px;
+    box-shadow:
+        0 1px 0 rgba(255,255,255,0.06) inset,
+        -4px 0 6px -4px rgba(0,0,0,0.55) inset,   /* hardcover spine */
+        0 18px 30px -18px rgba(0,0,0,0.7);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+}
+.shelf-book__cover::before {
+    /* Subtle vertical spine highlight — cheap hardcover illusion. */
+    content: "";
+    position: absolute;
+    left: 4px; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(to right, rgba(255,255,255,0.10), rgba(0,0,0,0));
+    pointer-events: none;
+}
+.shelf-book__cover-initial {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 3rem;
+    color: rgba(255, 255, 255, 0.5);
+    font-weight: 700;
+}
+
+.shelf-book__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.95rem;
+    color: #E7E1D2;
+    margin: 8px 0 2px;
+    line-height: 1.3;
+}
+.shelf-book__year {
+    color: rgba(231, 225, 210, 0.5);
+    font-size: 0.78rem;
+    margin: 0;
+    letter-spacing: 0.02em;
+}
+
+/* Bookmark ribbon (top-right, colored by reading list) --------------- */
+.shelf-book__ribbon {
+    position: absolute;
+    top: -2px;
+    right: 12px;
+    width: 12px;
+    height: 26px;
+    z-index: 2;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.shelf-book__ribbon--read    { background: #4CAF50; }  /* Já li — verde */
+.shelf-book__ribbon--reading { background: #0088A9; }  /* Lendo — azul */
+.shelf-book__ribbon--want    { background: #B8860B; }  /* Quero ler — dourado */
+.shelf-book__ribbon--dropped { background: #6B7280; }  /* Parei — cinza */
+
+/* Remove button — only visible on hover, top-left corner ------------- */
+.shelf-book__remove {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    z-index: 3;
+    font-family: inherit;
+}
+.shelf-book:hover .shelf-book__remove,
+.shelf-book:focus-within .shelf-book__remove {
+    opacity: 1;
+    transform: scale(1);
+}
+.shelf-book__remove:hover { background: #b74a3a; }
+
+@media (max-width: 720px) {
+    .shelf-sublist .shelf-carousel__track { grid-auto-columns: 140px; gap: 16px; }
+    .shelf-book__title { font-size: 0.85rem; }
+}
+

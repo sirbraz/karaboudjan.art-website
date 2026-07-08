@@ -59,6 +59,12 @@ async def add_favorite(post_id: str, user: dict = Depends(require_firebase_user)
                 create_favorite_notification(author_uid, uid, post_doc)
         except Exception as e:
             logger.warning("fav notif skipped: %s", e)
+        # Opportunistic badge award check for the actor (saver_10 / saver_50).
+        try:
+            from badges import award_new_badges
+            award_new_badges(uid)
+        except Exception as e:
+            logger.warning("award_new_badges (favorite) skipped: %s", e)
     return {"ok": True, "favorited": True}
 
 

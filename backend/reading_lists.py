@@ -100,6 +100,13 @@ async def add_to_list(
         "list": list_type,
         "added_at": _now(),
     })
+    # Book_lover badge only counts books moved to "read".
+    if list_type == "read":
+        try:
+            from badges import award_new_badges
+            award_new_badges(uid)
+        except Exception as e:
+            logger.warning("award_new_badges (reading list) skipped: %s", e)
     return {"ok": True, "list": list_type, "book_id": body.book_id}
 
 
@@ -154,6 +161,7 @@ async def books_snapshots(ids: str = Query("", description="Comma-separated book
                     "name": d.get("name") or d.get("title") or "",
                     "author": d.get("author") or "",
                     "cover_image": d.get("cover_image") or d.get("cover") or "",
+                    "date": d.get("date") or "",
                 }
         except Exception as e:
             logger.warning("books_snapshots %s failed: %s", bid, e)

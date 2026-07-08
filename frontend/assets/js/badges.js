@@ -60,6 +60,124 @@ const BADGE_LABEL_BY_ID = {
   verified: "Verificado", curator: "Curador oficial",
 };
 
+// Module-level render state so collapse/expand/pagination don't re-fetch.
+const PAGE_SIZE = 12;
+const PREVIEW_COUNT = 4;   // shown when collapsed
+let _state = {
+  container: null,
+  username: null,
+  isSelf: false,
+  catalog: [],
+  unlocked: new Set(),
+  displayed: null,
+  counts: {},
+  expanded: false,
+  page: 1,
+};
+
+function badgeCardHTML(b, state) {
+  const isUnlocked = state.unlocked.has(b.id);
+  const isSelected = state.displayed === b.id;
+  const cur = state.counts[b.kind] || 0;
+  const thr = b.threshold || 0;
+  const iconSvg = b.id === "verified" ? VERIFIED_SVG
+                : b.id === "curator" ? CURATOR_SVG
+                : (SVG[b.icon] || SVG.bookmark);
+  const progress = thr > 0
+    ? `<div class="kb-badge__progress"><span>${Math.min(cur, thr)} / ${thr}</span></div>`
+    : "";
+  const actionBtn = state.isSelf && isUnlocked && b.kind !== "auto"
+    ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
+    : "";
+  return `
+    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''}" data-testid="badge-card-${b.id}">
+      <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
+      <div class="kb-badge__body">
+        <h4 class="kb-badge__name">${escapeHTML(b.name)}</h4>
+        <p class="kb-badge__desc">${escapeHTML(b.desc)}</p>
+        ${progress}
+      </div>
+      ${actionBtn}
+    </article>`;
+}
+
+function renderPanel() {
+  const { container, catalog, unlocked, expanded, page, isSelf } = _state;
+  if (!container) return;
+
+  // Preview: prefer unlocked (freshly earned first) then padded with locked.
+  const unlockedList = catalog.filter((b) => unlocked.has(b.id));
+  const lockedList = catalog.filter((b) => !unlocked.has(b.id));
+  const orderedAll = [...unlockedList, ...lockedList];
+
+  let visible;
+  let pageInfo = "";
+  const totalPages = Math.max(1, Math.ceil(orderedAll.length / PAGE_SIZE));
+  if (!expanded) {
+    visible = orderedAll.slice(0, PREVIEW_COUNT);
+  } else {
+    const p = Math.min(Math.max(1, page), totalPages);
+    _state.page = p;
+    const start = (p - 1) * PAGE_SIZE;
+    visible = orderedAll.slice(start, start + PAGE_SIZE);
+    if (totalPages > 1) {
+      pageInfo = `
+        <div class="karaboudjan-badges__pager" data-testid="badges-pager">
+          <button type="button" class="kb-pager-btn" data-role="prev-page" ${p <= 1 ? "disabled" : ""} data-testid="badges-prev">←</button>
+          <span class="kb-pager-info" data-testid="badges-page-info">${p} / ${totalPages}</span>
+          <button type="button" class="kb-pager-btn" data-role="next-page" ${p >= totalPages ? "disabled" : ""} data-testid="badges-next">→</button>
+        </div>`;
+    }
+  }
+
+  const cards = visible.map((b) => badgeCardHTML(b, _state)).join("");
+
+  const displayNote = isSelf && expanded
+    ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada para mostrá-la junto do seu nome.</p>`
+    : "";
+
+  const arrowSvg = expanded
+    ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+
+  container.innerHTML = `
+    <div class="karaboudjan-badges ${expanded ? "is-expanded" : "is-collapsed"}" data-testid="badges-panel">
+      <button type="button" class="karaboudjan-badges__head" data-role="toggle-expand" data-testid="badges-toggle" aria-expanded="${expanded}">
+        <div class="karaboudjan-badges__head-text">
+          <h3>Conquistas</h3>
+          <span class="karaboudjan-badges__count" data-testid="badges-count">${unlocked.size} de ${catalog.length}</span>
+        </div>
+        <span class="karaboudjan-badges__chevron" aria-hidden="true">${arrowSvg}</span>
+      </button>
+      ${displayNote}
+      <div class="karaboudjan-badges__grid" data-testid="badges-grid">${cards}</div>
+      ${pageInfo}
+    </div>`;
+
+  wireInteractions();
+}
+
+function wireInteractions() {
+  const { container, isSelf } = _state;
+  const toggle = container.querySelector('[data-role="toggle-expand"]');
+  if (toggle) {
+    toggle.addEventListener("click", () => {
+      _state.expanded = !_state.expanded;
+      _state.page = 1;
+      renderPanel();
+    });
+  }
+  container.querySelectorAll('[data-role="prev-page"]').forEach((b) => b.addEventListener("click", () => {
+    _state.page = Math.max(1, _state.page - 1);
+    renderPanel();
+  }));
+  container.querySelectorAll('[data-role="next-page"]').forEach((b) => b.addEventListener("click", () => {
+    _state.page = _state.page + 1;
+    renderPanel();
+  }));
+  if (isSelf) wireDisplayButtons();
+}
+
 /**
  * Renders the full "Conquistas" panel inside `container`. Fetches:
  *   - GET /badges/catalog
@@ -81,55 +199,23 @@ export async function mountBadgesSection(container, username, isSelf) {
   }
   const { results: catalog } = await catRes.json();
   const meData = await meRes.json();
-  const unlocked = new Set(meData.unlocked || []);
-  const displayed = meData.displayed || null;
-  const counts = meData.counts || {};
 
-  const cards = catalog.map((b) => {
-    const isUnlocked = unlocked.has(b.id);
-    const isSelected = displayed === b.id;
-    const cur = counts[b.kind] || 0;
-    const thr = b.threshold || 0;
-    const iconSvg = b.id === "verified" ? VERIFIED_SVG
-                  : b.id === "curator" ? CURATOR_SVG
-                  : (SVG[b.icon] || SVG.bookmark);
-    const progress = thr > 0
-      ? `<div class="kb-badge__progress"><span>${Math.min(cur, thr)} / ${thr}</span></div>`
-      : "";
-    const actionBtn = isSelf && isUnlocked && b.kind !== "auto"
-      ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
-      : "";
-
-    return `
-      <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''}" data-testid="badge-card-${b.id}">
-        <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
-        <div class="kb-badge__body">
-          <h4 class="kb-badge__name">${escapeHTML(b.name)}</h4>
-          <p class="kb-badge__desc">${escapeHTML(b.desc)}</p>
-          ${progress}
-        </div>
-        ${actionBtn}
-      </article>`;
-  }).join("");
-
-  const displayNote = isSelf
-    ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada para mostrá-la junto do seu nome.</p>`
-    : "";
-
-  container.innerHTML = `
-    <div class="karaboudjan-badges" data-testid="badges-panel">
-      <div class="karaboudjan-badges__head">
-        <h3>Conquistas</h3>
-        <span class="karaboudjan-badges__count" data-testid="badges-count">${unlocked.size} de ${catalog.length}</span>
-      </div>
-      ${displayNote}
-      <div class="karaboudjan-badges__grid" data-testid="badges-grid">${cards}</div>
-    </div>`;
-
-  if (isSelf) wireDisplayButtons(container, username);
+  _state = {
+    container,
+    username,
+    isSelf,
+    catalog,
+    unlocked: new Set(meData.unlocked || []),
+    displayed: meData.displayed || null,
+    counts: meData.counts || {},
+    expanded: false,
+    page: 1,
+  };
+  renderPanel();
 }
 
-function wireDisplayButtons(container, username) {
+function wireDisplayButtons() {
+  const { container } = _state;
   container.querySelectorAll(".kb-badge__action").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const bid = btn.dataset.badgeId;
@@ -145,10 +231,12 @@ function wireDisplayButtons(container, username) {
         btn.classList.add("is-selected");
         btn.textContent = "Exibindo";
         btn.closest(".kb-badge")?.classList.add("is-displayed");
+        _state.displayed = bid;
       } else {
         btn.classList.remove("is-selected");
         btn.textContent = "Exibir";
         btn.closest(".kb-badge")?.classList.remove("is-displayed");
+        _state.displayed = null;
       }
       btn.disabled = true;
       const body = wasSelected ? { badge_id: null } : { badge_id: bid };
@@ -159,7 +247,7 @@ function wireDisplayButtons(container, username) {
       btn.disabled = false;
       if (!r.ok) {
         // Roll back optimistic UI on failure and re-render authoritative state.
-        await mountBadgesSection(container, username, true);
+        renderPanel();
       }
     });
   });

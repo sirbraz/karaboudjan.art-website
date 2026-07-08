@@ -101,6 +101,10 @@ function renderItem(n) {
     const count = Number(n.archive_count_24h) || 0;
     text = `🛡️ <strong>Plantão</strong>: <em>${cname}</em> arquivou <strong>${count}</strong> posts em 24h. Revise no painel de Fiscalização.`;
     href = n.url || "/pages/office.html";
+  } else if (n.kind === "badge_unlocked") {
+    const bname = esc(n.badge_name || "");
+    text = `🏆 Você desbloqueou a conquista <strong>'${bname}'</strong>! Vá até seu perfil para exibi-la ao lado do seu nome.`;
+    href = "/pages/profile.html";
   } else {
     text = "Nova notificação.";
     href = "#";

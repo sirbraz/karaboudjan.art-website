@@ -1,0 +1,30 @@
+{
+  "summary": "Iter44 P1 batch validated: (1) reactions emoji order in post.js confirmed ❤️👏😮🤔😂🎯 with 😂 at position 5, (2) badges panel collapsible verified live on /pages/profile.html?u=qa_alice — starts collapsed with 4 preview cards + '1 DE 12' counter + aria-expanded=false, click toggle expands to 12 cards, pager correctly absent (catalog=PAGE_SIZE=12), (3) Livros cards on favorites.html render as .shelf-book with .shelf-book__cover (2:3), title, no pill, ribbon top-right color-coded (rgb(76,175,80) verified for --read), .shelf-book__remove opacity=0 default → 1 on hover confirmed, (4) badge-unlock notification pipeline end-to-end: created enough test collections to push Alice past threshold 5 → /api/badges/me includes 'collector_5' → /api/notifications/me returns kind='badge_unlocked' + badge_id='collector_5' + badge_name='Organizador(a)' + deterministic id 'badge_<uid>_collector_5', and repeat calls do NOT duplicate. Regression: follow qa_bob + reading_lists add/delete still 200. All 10 tests passed (1 skipped: no trending posts to favorite).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter44_badge_notifications.py",
+    "/app/test_reports/pytest/iter44.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "badges.py::award_new_badges is called sync inside request handlers (favorites.py:62, favorite_collections.py:370, follows.py:96, reading_lists.py:103) and internally does up to 5 sequential Firestore .stream() scans (posts/saves/collections/followers/read_books). On write-heavy paths this adds ~200-400ms latency per POST. Recommend moving to background task (fastapi BackgroundTasks) or push to a queue — the fire-and-forget try/except already tolerates async execution.",
+    "badges.py::_compute_unlocked recomputes ALL kinds even when the triggering event only affects one (e.g. adding a favorite only changes 'saves' count). Consider passing an optional `only_kinds` set from callers so a favorite add only re-runs _count_saves.",
+    "notifications.py::create_badge_unlocked_notification uses url='/pages/profile.html' (owner's own profile) — but the notif renderer in notifications.js line 107 also hardcodes '/pages/profile.html'. Consider embedding the actual URL in the notif doc for future flexibility (e.g. deep-link to badge grid section '#conquistas').",
+    "badges.js re-renders the whole panel on toggle/pagination — the previously captured button DOM handle becomes stale (observed in Playwright: aria-expanded read returned false on stale handle even though card count changed 4→12). Consider updating in-place via classList/style rather than innerHTML replacement, or expose a stable outer wrapper for state.",
+    "Duplicate count computation still not fixed from iter43 review: badges.py::my_badges runs _compute_unlocked which internally computes counts, then re-runs the SAME fetchers a second time for the 'counts' response field (lines 232-237). One extra full-scan per metric per /badges/me hit — restructure to compute counts once, then derive unlocked + return counts together.",
+    "favorites.js:172 — the .shelf-book__remove button is inside the <a> link wrapper? Verify — if it's inside, click on remove could bubble to link navigation. From HTML sample line 163-172 the <button> appears OUTSIDE the <a> but the article layout should be double-checked. If inside, add e.preventDefault + e.stopPropagation on unlist click."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter44_badge_notifications.py"],
+  "success_rate": {"backend": "100% (10/10, 1 skipped)", "frontend": "100% (Task 1 code + Task 2 live + Task 3 live + Task 4 e2e all green)"},
+  "test_credentials": "qa.alice@example.com / Test1234! and qa.bob@example.com / Test1234!",
+  "seed_data_creation": "Created 2 TEST_iter44_c* collections for Alice to trigger collector_5 threshold; test's fixture teardown deleted them, then manually deleted the deterministic notif 'badge_<uid>_collector_5' + refreshed /badges/me. Verified Alice back to baseline: 3 collections + unlocked=['collector_1'].",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter44 test suite: /app/backend/tests/test_iter44_badge_notifications.py runs the badge unlock pipeline (creates 2 collections, verifies notif, verifies idempotency, cleans up). If re-run without cleanup, Alice may have residual TEST_iter44_c* collections — delete via GET /api/collections/me → DELETE /api/collections/{id}. Badge unlock deterministic id: 'badge_<uid>_<badge_id>'. Live frontend badges panel re-renders on toggle so playwright element handles detach — reselect after each click.",
+  "rca_of_the_issue": "N/A — no bugs found; all 4 tasks implemented per spec."
+}

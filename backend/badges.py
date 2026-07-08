@@ -169,6 +169,43 @@ def _compute_unlocked(uid: str, user_doc: dict) -> list[str]:
     return unlocked
 
 
+def award_new_badges(uid: str) -> list[str]:
+    """Compute currently unlocked badges and compare with the previously
+    persisted `badges_unlocked` snapshot on the user doc. For every newly
+    unlocked badge, fire a `create_badge_unlocked_notification` (in-app + push).
+
+    Returns the list of newly-awarded badge ids. Safe to call opportunistically
+    from any handler (posts create, favorites add, follows create, etc.) — it
+    is idempotent thanks to the deterministic notification id.
+    """
+    try:
+        u_snap = fs.collection(USERS_COL).document(uid).get()
+        if not u_snap.exists:
+            return []
+        user_doc = u_snap.to_dict() or {}
+        unlocked = _compute_unlocked(uid, user_doc)
+        previous = set(user_doc.get("badges_unlocked") or [])
+        current = set(unlocked)
+        newly = [b for b in unlocked if b not in previous]
+
+        if current != previous:
+            fs.collection(USERS_COL).document(uid).set(
+                {"badges_unlocked": unlocked}, merge=True,
+            )
+
+        if newly:
+            # Import here to avoid circular imports
+            from notifications import create_badge_unlocked_notification
+            for bid in newly:
+                b = BADGE_BY_ID.get(bid)
+                if b:
+                    create_badge_unlocked_notification(uid, bid, b.get("name") or bid)
+        return newly
+    except Exception as e:
+        logger.warning("award_new_badges(%s) failed: %s", uid, e)
+        return []
+
+
 class DisplayIn(BaseModel):
     # Empty string / null clears the selection. Non-empty must be a valid id.
     badge_id: Optional[str] = Field(default=None, max_length=64)
@@ -267,4 +304,4 @@ async def public_user_badges(username: str):
     }
 
 
-__all__ = ["badges_router", "BADGES", "BADGE_BY_ID"]
+__all__ = ["badges_router", "BADGES", "BADGE_BY_ID", "award_new_badges"]

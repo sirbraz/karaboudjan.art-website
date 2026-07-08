@@ -95,6 +95,12 @@ async def follow_user(username: str, user: dict = Depends(require_firebase_user)
         create_follow_notification(followee_uid, user["uid"])
     except Exception as e:
         logger.warning("follow notif skipped: %s", e)
+    # Opportunistic badge award for the followee (follower_10 / follower_100).
+    try:
+        from badges import award_new_badges
+        award_new_badges(followee_uid)
+    except Exception as e:
+        logger.warning("award_new_badges (follow) skipped: %s", e)
     return {"ok": True}
 
 

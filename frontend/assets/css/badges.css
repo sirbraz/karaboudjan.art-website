@@ -13,17 +13,48 @@
 }
 .karaboudjan-badges__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 4px 4px 12px;
+  border: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  padding-bottom: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: opacity 0.15s ease;
+}
+.karaboudjan-badges__head:hover { opacity: 0.85; }
+.karaboudjan-badges__head:focus-visible {
+  outline: 2px solid #B8860B;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.karaboudjan-badges__head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
 }
 .karaboudjan-badges__head h3 {
   margin: 0;
   font-family: "Libre Baskerville", serif;
   font-size: 1.5rem;
   color: #E7E1D2;
+}
+.karaboudjan-badges__chevron {
+  display: inline-flex;
+  color: #B8860B;
+  transition: transform 0.2s ease;
+}
+.karaboudjan-badges.is-expanded .karaboudjan-badges__chevron { transform: rotate(0deg); }
+.karaboudjan-badges.is-collapsed .karaboudjan-badges__chevron { transform: rotate(0deg); }
+.karaboudjan-badges.is-collapsed .karaboudjan-badges__grid {
+  padding-top: 14px;
+  opacity: 0.95;
 }
 .karaboudjan-badges__count {
   font-size: 0.85rem;
@@ -134,3 +165,34 @@
   margin-left: 4px;
 }
 .karaboudjan-badge--inline svg { width: 14px; height: 14px; }
+
+/* Pager (visible only when expanded and total > PAGE_SIZE) */
+.karaboudjan-badges__pager {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.kb-pager-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(184, 134, 11, 0.45);
+  background: transparent;
+  color: #E7C866;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+  font-family: inherit;
+}
+.kb-pager-btn:hover:not(:disabled) { background: rgba(184, 134, 11, 0.15); }
+.kb-pager-btn:disabled { opacity: 0.35; cursor: default; }
+.kb-pager-info {
+  color: rgba(231, 225, 210, 0.65);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  min-width: 44px;
+  text-align: center;
+}
+

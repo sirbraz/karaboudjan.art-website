@@ -368,6 +368,12 @@ async def create_collection(body: CollectionIn, user: dict = Depends(require_fir
         "uses_subcol": False,
     }
     fs.collection(COL_COL).document(cid).set(doc)
+    # Opportunistic badge check for collector_1 / collector_5.
+    try:
+        from badges import award_new_badges
+        award_new_badges(user["uid"])
+    except Exception as e:
+        logger.warning("award_new_badges (collection) skipped: %s", e)
     return _serialize(doc, [])
 
 

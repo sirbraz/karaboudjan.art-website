@@ -600,7 +600,7 @@ async function loadComments(postId) {
   }
 }
 
-const REACTION_EMOJIS = ["❤️", "👏", "😮", "🤔", "🎯"];
+const REACTION_EMOJIS = ["❤️", "👏", "😮", "🤔", "😂", "🎯"];
 
 function renderReactionBar(commentId, reactions, mine) {
   const active = new Set(mine || []);

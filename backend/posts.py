@@ -161,6 +161,7 @@ async def create_publication(body: PublicationIn, user: dict = Depends(require_f
     fs.collection(POSTS_COL).document(pid).set(doc)
     _fanout_new_post(user["uid"], doc)
     _bump_streak(user["uid"])
+    _award_badges_bg(user["uid"], "publication")
     return _serialize_post(doc)
 
 
@@ -245,7 +246,16 @@ async def create_recommendation(body: RecommendationIn, user: dict = Depends(req
     fs.collection(POSTS_COL).document(pid).set(doc)
     _fanout_new_post(user["uid"], doc)
     _bump_streak(user["uid"])
+    _award_badges_bg(user["uid"], "recommendation")
     return _serialize_post(doc)
+
+
+def _award_badges_bg(uid: str, source: str) -> None:
+    try:
+        from badges import award_new_badges
+        award_new_badges(uid)
+    except Exception as e:
+        logger.warning("award_new_badges (%s) skipped: %s", source, e)
 
 
 def _bump_streak(uid: str) -> None:
