@@ -967,6 +967,29 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+## Iter42 (2026-02-08) — E2E completo + pluralização + tags Trending
+### Reformulação visual do Trending esta semana
+- **Tags "Séries/Filmes/Livros" + "🔥 Em alta" movidas** do topo para depois do autor (nova `.trending-card__tags`) — cover art fica desobstruída acima.
+
+### Bug fix minor (pluralização)
+- `office.js` bulk-delete confirmDialog: `${n} publicação${n>1?"ões":""}` → `${n} publicaç${n===1?"ão":"ões"}` (corrigido "publicaçãoões" reportado pelo E2E).
+
+### E2E completo (testing_agent_v3_fork iter36)
+- **Backend**: 12/12 ✅ (PATCH publication title/area/body/cover_image; add/remove item de coleção; non-owner 403; add-item modal fluxo; admin listing; admin abre archived post de curador; anon 404; popular collections não vaza author_image).
+- **Frontend**: 4/4 fluxos + 2 regressões ✅:
+  - FLUXO 1 — Editor post com cropper 16:9 + upload deferred.
+  - FLUXO 2 — Coleção com dono adicionando de posts públicos globais + toggle Todos/Meus salvos.
+  - FLUXO 3 — Minha Estante com popover + criar nova coleção.
+  - FLUXO 4 — Fiscalização bulk-select + paginação + Karaboudjan confirmDialog.
+  - REGRESSÃO — Trending tags após autor + triângulos ▲/▼ nos votos.
+  - REGRESSÃO — Explorar coleções não vaza author_image.
+- **Test file salvo**: `/app/backend/tests/test_iter42_e2e_flows.py` (12 pytest tests, auto-cleanup).
+
+### Notes do E2E (documentados para next agent)
+- Alice está com admin=True mas NÃO tem `curator` flag em algumas seeds — Bob é o autor para todos os fixtures de publication.
+- Data-testid do tab: `office-tab-fiscalization` (não `-fisc`).
+- Code review sugestões low-priority (não bloqueiam entrega): validar `cover_image` URL scheme com HttpUrl; hoist imports em `get_post` archived branch; check parity do fanout notification para add_item idempotente.
+
 ## Iter41 (2026-02-08) — Fixes visuais + padronização Karaboudjan
 ### Bug fixes
 - **Cards da capa da coleção usam capa do ARTIGO, não do autor**: 4 arquivos corrigidos:

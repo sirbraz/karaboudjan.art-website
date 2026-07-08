@@ -869,7 +869,7 @@ document.addEventListener("click", async (e) => {
     if (role === "fisc-bulk-delete") {
       const ok = await confirmDialog({
         title: "Excluir publicações?",
-        message: `${ids.length} publicação${ids.length === 1 ? "" : "ões"} irão para a lixeira (7 dias). Você poderá restaurar dentro desse prazo antes que sejam apagadas de vez.`,
+        message: `${ids.length} publicaç${ids.length === 1 ? "ão" : "ões"} irão para a lixeira (7 dias). Você poderá restaurar dentro desse prazo antes que sejam apagadas de vez.`,
         confirmLabel: `Excluir ${ids.length}`,
         cancelLabel: "Cancelar",
         danger: true,

@@ -48,8 +48,10 @@ class TestPublicationEdit:
         assert r.status_code == 200, r.text
         pid = r.json()["id"]
         yield pid
-        try: httpx.delete(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), timeout=10)
-        except Exception: pass
+        try:
+            httpx.delete(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), timeout=10)
+        except Exception:
+            pass
 
     def test_patch_title_area_body(self, bob_post, bob_token):
         r = httpx.patch(f"{BASE_URL}/api/posts/{bob_post}", headers=H(bob_token), json={
@@ -94,8 +96,10 @@ class TestCollectionOwnerActions:
         assert r.status_code == 200, r.text
         pid = r.json()["id"]
         yield pid
-        try: httpx.delete(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), timeout=10)
-        except Exception: pass
+        try:
+            httpx.delete(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), timeout=10)
+        except Exception:
+            pass
 
     def test_alice_owns_collection(self, alice_token):
         r = httpx.get(f"{BASE_URL}/api/collections/{ALICE_COL_ID}", headers=H(alice_token), timeout=15)
@@ -194,7 +198,8 @@ class TestAdminArchivedCurator:
         try:
             httpx.patch(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), json={"archived": False}, timeout=10)
             httpx.delete(f"{BASE_URL}/api/posts/{pid}", headers=H(bob_token), timeout=10)
-        except Exception: pass
+        except Exception:
+            pass
 
     def test_anon_404(self, bob_archived):
         r = httpx.get(f"{BASE_URL}/api/posts/{bob_archived}", timeout=10)
