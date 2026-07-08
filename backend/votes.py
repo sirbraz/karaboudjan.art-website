@@ -10,6 +10,9 @@ Users can:
 from __future__ import annotations
 import hashlib
 import logging
+import time
+from collections import defaultdict, deque
+from threading import Lock
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -23,6 +26,36 @@ votes_router = APIRouter()
 
 VOTES_COL = "post_votes"
 POSTS_COL = "curator_posts"
+
+# --- Rate limiter for anonymous voters -----------------------------------
+# Sliding window: max N votes per anon voter_key per window (seconds).
+# Values are conservative — legit anon readers rarely vote >5/min.
+ANON_RATE_MAX = 5           # votes allowed
+ANON_RATE_WINDOW_SEC = 60   # per this many seconds
+_anon_vote_hits: dict[str, deque] = defaultdict(deque)
+_anon_vote_lock = Lock()
+
+
+def _check_anon_rate_limit(voter_key: str) -> None:
+    """Raise HTTPException(429) if this anon voter has exceeded the sliding
+    window budget. Signed-in users bypass this (called only for voter_type=='anon').
+    Kept in-memory (per-worker) — acceptable for spam deterrence; sophisticated
+    attackers would need a distributed backend."""
+    now = time.time()
+    cutoff = now - ANON_RATE_WINDOW_SEC
+    with _anon_vote_lock:
+        dq = _anon_vote_hits[voter_key]
+        # Drop expired hits from the left.
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= ANON_RATE_MAX:
+            retry_after = int(max(1, dq[0] + ANON_RATE_WINDOW_SEC - now))
+            raise HTTPException(
+                status_code=429,
+                detail="anon_vote_rate_limited",
+                headers={"Retry-After": str(retry_after)},
+            )
+        dq.append(now)
 
 
 def _vote_id(voter_key: str, post_id: str) -> str:
@@ -74,6 +107,10 @@ async def cast_vote(post_id: str, body: VoteIn, request: Request):
     # Only signed-in users can be author of a post, so this only applies to them
     if voter_type == "user" and post_doc.get("author_uid") == voter_key:
         raise HTTPException(status_code=400, detail="cannot_vote_own_post")
+
+    # Anti-spam: throttle anonymous voters.
+    if voter_type == "anon":
+        _check_anon_rate_limit(voter_key)
 
     vid = _vote_id(voter_key, post_id)
     vref = fs.collection(VOTES_COL).document(vid)

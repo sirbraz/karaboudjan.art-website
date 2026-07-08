@@ -23,6 +23,7 @@ const SVG = {
   "users":       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
   "megaphone":   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8v18l-18-8z"/><path d="M11 15v6H7v-6"/></svg>`,
   "heart-book":  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h14"/><path d="M18 8l-2 2 2 2 2-2z"/><path d="M12 12l-1.5-1.5a1.5 1.5 0 1 1 1.5-2 1.5 1.5 0 1 1 1.5 2z"/></svg>`,
+  "trophy":      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 4h3v3a3 3 0 0 1-3 3"/><path d="M7 4H4v3a3 3 0 0 0 3 3"/></svg>`,
 };
 
 export const BADGE_ICONS = SVG;
@@ -50,6 +51,7 @@ const BADGE_ICON_BY_ID = {
   collector_1: "folder-plus", collector_5: "folder-heart",
   follower_10: "users", follower_100: "megaphone",
   book_lover: "heart-book",
+  streak_hunter: "trophy",
 };
 const BADGE_LABEL_BY_ID = {
   first_post: "Estreante", creator_5: "Escritor(a)", creator_25: "Voz da casa",
@@ -57,6 +59,7 @@ const BADGE_LABEL_BY_ID = {
   collector_1: "Primeira coleção", collector_5: "Organizador(a)",
   follower_10: "Comunidade", follower_100: "Influente",
   book_lover: "Amante de livros",
+  streak_hunter: "Colecionador de Conquistas",
   verified: "Verificado", curator: "Curador oficial",
 };
 

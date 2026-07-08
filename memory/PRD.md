@@ -1260,3 +1260,81 @@ FRONTEND_URL=https://karaboudjan.art
 - **Fase 5 — Moderação**: denúncias, restrições temp/permanente, 3-strikes com pop-ups + emails.
 - **Tech Debt**: correção do `url` vs `cover_image` no office.js edit-cover, denormalização de contadores em user doc para acelerar `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`, rate-limiting anti-spam.
 
+
+---
+
+## Iteração 45 — Bug fix cover + Streak badge + Rate limit anon + Composite indexes + Admin audit log (08 Feb 2026)
+
+### Solicitações do usuário
+1. Fix bug pré-existente: `office.js` edit-cover lê `data.url` mas backend retorna `cover_image`.
+2. Enhancement de retenção — badge secreto "Colecionador de Conquistas" (streak: N badges em X dias).
+3. Backlog batch: rate-limiting anônimo em votos + composite indexes + auditoria de ações admin.
+
+### Implementações
+
+**(1) Bug fix `office.js` edit-cover** — `office.js:478` lê `data.cover_image` com fallback pra `data.url`. Verificado via pytest `TestCoverUploadResponse`.
+
+**(2) Streak badge — `streak_hunter`**
+- `badges.py` novo badge `{id:"streak_hunter", kind:"secret", icon:"trophy"}`.
+- `STREAK_THRESHOLD=3`, `STREAK_WINDOW_DAYS=7`.
+- `award_new_badges()` reescrito: mantém `Users/{uid}.badge_unlock_history` (rolling window de timestamps das últimas desbloqueadas não-secret). Se `len(history) ≥ 3` e streak_hunter ainda não unlocked → dispara badge + notification.
+- Deduplicação: history só recebe entradas não-secret; streak não se auto-trigger.
+- Idempotente: `previous.add(streak_hunter)` impede reemissão em execuções subsequentes.
+- `badges.js` frontend: novo ícone SVG `trophy` no catálogo `SVG.trophy` + mapeamentos `BADGE_ICON_BY_ID` e `BADGE_LABEL_BY_ID`.
+
+**(3) Rate-limiter anônimo em votos**
+- `votes.py` novo `_check_anon_rate_limit(voter_key)`:
+  - Sliding window in-memory (thread-safe via `Lock`).
+  - Config: `ANON_RATE_MAX=5` votos por `ANON_RATE_WINDOW_SEC=60`s por voter_key.
+  - Retorna `429 anon_vote_rate_limited` com `Retry-After` header.
+- Hooked em `cast_vote()` só para `voter_type=="anon"` — usuários logados bypassam.
+- Validado E2E: 5 votos passam, 6º recebe 429.
+
+**(4) Composite Firestore indexes**
+- Novo `/app/backend/firestore.indexes.json` — 9 índices documentados com `_purpose`:
+  - `curator_posts`: (author_uid, kind, created_at DESC), (kind, created_at DESC)
+  - `favorite_collections`: (public, created_at DESC)
+  - `wall_posts`: (target_uid, created_at DESC)
+  - `notifications`: (user_uid, created_at DESC)
+  - `reading_lists`: (uid, list, added_at DESC)
+  - `blocks`: (target_uid, created_at DESC)
+  - `admin_audit`: (admin_uid, ts DESC), (action, ts DESC)
+- Deploy: `firebase deploy --only firestore:indexes`.
+
+**(5) Admin audit log**
+- Novo módulo `backend/admin_audit.py`:
+  - Collection `admin_audit` com `admin_uid`, `admin_username`, `admin_name`, `action`, `target_kind`, `target_id`, `meta`, `ts` + `created_at` (SERVER_TIMESTAMP).
+  - `record_audit(admin_uid, action, target_kind, target_id, meta=None)` — helper try/except-wrapped, nunca bloqueia.
+  - `GET /api/admin/audit?limit=&action=&admin_username=` — admin/curator only, ordena por ts DESC.
+- Registrado em `server.py`.
+- Hooks em:
+  - `posts.py::admin_purge_post` — action=`purge`, meta com title/author/kind/was_archived.
+  - `posts.py::admin_restore_post` — action=`restore`, meta com title/author.
+  - `posts.py::admin_purge_expired` — action=`purge_expired`, meta com count + ids (cap 50).
+  - `posts.py::edit_post` — só quando admin edita post de outro, action=`edit`/`archive`/`unarchive`, meta com changed_fields.
+- Validado E2E: alice (admin) purga post do bob → entrada aparece com admin_username=`qa_alice`, meta.title=`AUDIT_TEST_iter45`.
+
+### Testes
+- Pytest novo `/app/backend/tests/test_iter45_streaks_ratelimit_audit.py` — **7/7 passing**:
+  - `TestStreakBadge::test_catalog_includes_streak` — catálogo inclui streak com kind=secret, icon=trophy.
+  - `TestStreakBadge::test_streak_hidden_from_metric_kinds` — sem `threshold`.
+  - `TestAnonVoteRateLimit::test_sixth_anonymous_vote_is_throttled` — 429 no 6º voto rápido.
+  - `TestAdminAudit::test_non_admin_forbidden` — bob → 403.
+  - `TestAdminAudit::test_admin_can_read` — alice → 200 lista.
+  - `TestAdminAudit::test_purge_creates_audit_entry` — end-to-end (create → purge → audit query).
+  - `TestCoverUploadResponse::test_endpoint_returns_cover_image_key` — regression pro bug do office.js.
+
+### Arquivos criados
+- `/app/backend/admin_audit.py`
+- `/app/backend/firestore.indexes.json`
+- `/app/backend/tests/test_iter45_streaks_ratelimit_audit.py`
+
+### Arquivos alterados
+- Backend: `badges.py` (+streak logic + rolling history + trophy icon), `votes.py` (+rate limiter), `posts.py` (+audit hooks em edit/purge/restore/purge_expired), `server.py` (registrar admin_audit_router).
+- Frontend: `office.js` (bug fix cover response), `badges.js` (trophy SVG + mapeamentos streak_hunter).
+
+## 🟠 Próximas iterações (mantidas no backlog)
+- **P2 Página Contato ativa**: feed público moderado + filtros de palavrões/dados sensíveis + postagem anônima vs @username.
+- **Fase 5 — Moderação**: sistema de denúncias, restrições temp/permanente, 3-strikes com pop-ups + emails.
+- **Tech Debt restante**: denormalização de counters em user doc pra acelerar `/badges/me` (5 counts sequenciais por request), Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
+

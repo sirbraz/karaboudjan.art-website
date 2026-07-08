@@ -18,6 +18,7 @@ Endpoints (all under /api):
 """
 from __future__ import annotations
 import logging
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -80,7 +81,17 @@ BADGES = [
     # Reading list milestones
     {"id": "book_lover",   "name": "Amante de livros", "icon": "heart-book",
      "desc": "Marcou 20 livros como 'Já li'.", "kind": "read_books", "threshold": 20},
+
+    # Secret / streak badges (kind='secret' — no external counter; unlocked
+    # by internal logic in award_new_badges).
+    {"id": "streak_hunter", "name": "Colecionador de Conquistas", "icon": "trophy",
+     "desc": "Desbloqueou 3 conquistas em 7 dias. Um caçador de conquistas!",
+     "kind": "secret"},
 ]
+
+# How many badges the user must unlock within the window to earn the streak badge.
+STREAK_THRESHOLD = 3
+STREAK_WINDOW_DAYS = 7
 
 BADGE_BY_ID = {b["id"]: b for b in BADGES}
 
@@ -174,6 +185,10 @@ def award_new_badges(uid: str) -> list[str]:
     persisted `badges_unlocked` snapshot on the user doc. For every newly
     unlocked badge, fire a `create_badge_unlocked_notification` (in-app + push).
 
+    Also tracks a rolling window of unlock timestamps and awards the secret
+    `streak_hunter` badge if the user unlocks STREAK_THRESHOLD badges within
+    STREAK_WINDOW_DAYS.
+
     Returns the list of newly-awarded badge ids. Safe to call opportunistically
     from any handler (posts create, favorites add, follows create, etc.) — it
     is idempotent thanks to the deterministic notification id.
@@ -185,13 +200,53 @@ def award_new_badges(uid: str) -> list[str]:
         user_doc = u_snap.to_dict() or {}
         unlocked = _compute_unlocked(uid, user_doc)
         previous = set(user_doc.get("badges_unlocked") or [])
-        current = set(unlocked)
+
+        # Merge streak_hunter if it was already awarded historically (secret badges
+        # don't come from _compute_unlocked; they must be re-emitted from prev).
+        for secret_id in ("streak_hunter",):
+            if secret_id in previous and secret_id not in unlocked:
+                unlocked.append(secret_id)
+
         newly = [b for b in unlocked if b not in previous]
 
-        if current != previous:
-            fs.collection(USERS_COL).document(uid).set(
-                {"badges_unlocked": unlocked}, merge=True,
-            )
+        # Update rolling window of unlock timestamps (only genuine badge unlocks
+        # count — exclude the streak badge itself to prevent self-triggering).
+        now_iso = datetime.now(timezone.utc).isoformat()
+        window_start = datetime.now(timezone.utc) - timedelta(days=STREAK_WINDOW_DAYS)
+        raw_history = list(user_doc.get("badge_unlock_history") or [])
+        # Keep only entries within the window.
+        pruned_history = []
+        for entry in raw_history:
+            try:
+                ts_str = entry.get("ts")
+                if not ts_str:
+                    continue
+                ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+                if ts >= window_start:
+                    pruned_history.append(entry)
+            except Exception:
+                continue
+
+        # Add newly-unlocked non-secret badges to the history.
+        for bid in newly:
+            b = BADGE_BY_ID.get(bid)
+            if b and b.get("kind") != "secret":
+                pruned_history.append({"badge_id": bid, "ts": now_iso})
+
+        # Streak trigger: threshold reached AND streak_hunter not yet unlocked.
+        if (
+            len(pruned_history) >= STREAK_THRESHOLD
+            and "streak_hunter" not in previous
+            and "streak_hunter" not in unlocked
+        ):
+            unlocked.append("streak_hunter")
+            newly.append("streak_hunter")
+
+        # Persist the merged state (unlocked list + rolling window).
+        update: dict = {"badge_unlock_history": pruned_history}
+        if set(unlocked) != previous:
+            update["badges_unlocked"] = unlocked
+        fs.collection(USERS_COL).document(uid).set(update, merge=True)
 
         if newly:
             # Import here to avoid circular imports

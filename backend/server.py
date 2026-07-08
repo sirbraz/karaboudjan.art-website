@@ -502,6 +502,7 @@ from transparency import transparency_router as _transparency_router  # noqa: E4
 from data_export import export_router as _export_router  # noqa: E402
 from votes import votes_router as _votes_router  # noqa: E402
 from badges import badges_router as _badges_router  # noqa: E402
+from admin_audit import admin_audit_router as _admin_audit_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -522,6 +523,7 @@ api_router.include_router(_transparency_router)
 api_router.include_router(_export_router)
 api_router.include_router(_votes_router)
 api_router.include_router(_badges_router)
+api_router.include_router(_admin_audit_router)
 
 # Include the router in the main app
 app.include_router(api_router)

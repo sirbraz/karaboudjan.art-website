@@ -228,6 +228,22 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
         except Exception as e:
             logger.warning("curator archive watch failed: %s", e)
 
+    # Admin audit — record archive/unarchive/edit performed by an admin.
+    if is_admin and not is_owner:
+        try:
+            from admin_audit import record_audit
+            action = "edit"
+            if "archived" in updates:
+                action = "archive" if updates["archived"] else "unarchive"
+            record_audit(user["uid"], action, "post", post_id, meta={
+                "title": doc.get("title"),
+                "author_uid": doc.get("author_uid"),
+                "author_username": doc.get("author_username"),
+                "changed_fields": list(updates.keys()),
+            })
+        except Exception:
+            pass
+
     return _serialize_post(merged)
 
 
@@ -621,12 +637,20 @@ async def admin_restore_post(post_id: str, user: dict = Depends(require_firebase
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
-    # Firestore admin SDK doesn't have DELETE_FIELD import in this file; use empty-safe update.
+    prev = snap.to_dict() or {}
     ref.set({
         "pending_delete_at": None,
         "pending_delete_by": None,
         "archived": False,
     }, merge=True)
+    try:
+        from admin_audit import record_audit
+        record_audit(user["uid"], "restore", "post", post_id, meta={
+            "title": prev.get("title"),
+            "author_username": prev.get("author_username"),
+        })
+    except Exception:
+        pass
     return {"ok": True}
 
 
@@ -638,7 +662,19 @@ async def admin_purge_post(post_id: str, user: dict = Depends(require_firebase_u
     snap = ref.get()
     if not snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
+    prev = snap.to_dict() or {}
     ref.delete()
+    try:
+        from admin_audit import record_audit
+        record_audit(user["uid"], "purge", "post", post_id, meta={
+            "title": prev.get("title"),
+            "author_uid": prev.get("author_uid"),
+            "author_username": prev.get("author_username"),
+            "kind": prev.get("kind"),
+            "was_archived": bool(prev.get("archived")),
+        })
+    except Exception:
+        pass
     return {"ok": True}
 
 
@@ -652,9 +688,20 @@ async def admin_purge_expired(user: dict = Depends(require_firebase_user)):
         filter=firestore.FieldFilter("pending_delete_at", "<=", cutoff)
     ).limit(200)
     deleted = 0
+    purged_ids = []
     for snap in q.stream():
+        purged_ids.append(snap.id)
         snap.reference.delete()
         deleted += 1
+    try:
+        from admin_audit import record_audit
+        if purged_ids:
+            record_audit(user["uid"], "purge_expired", "post", "batch", meta={
+                "count": deleted,
+                "ids": purged_ids[:50],  # cap to avoid oversized meta
+            })
+    except Exception:
+        pass
     return {"ok": True, "deleted": deleted}
 
 

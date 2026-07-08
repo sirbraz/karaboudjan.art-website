@@ -475,7 +475,10 @@ function openEditModal(item, kind) {
     try {
       const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
       if (!r.ok) { coverHint.textContent = "Erro no upload."; return; }
-      const { url } = await r.json();
+      const data = await r.json();
+      // Backend /posts/covers/upload returns { cover_image, path, ... }.
+      const url = data.cover_image || data.url;
+      if (!url) { coverHint.textContent = "Erro no upload."; return; }
       coverInput.value = url;
       // Update preview
       if (coverPreview.tagName === "IMG") coverPreview.src = url;
