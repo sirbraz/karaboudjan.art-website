@@ -267,9 +267,13 @@ function openEditModal(p) {
     { key: "series", label: "Séries",  icon: "📺" },
     { key: "people", label: "Pessoas", icon: "👤" },
   ];
+  // Initial pills — everything disabled while we fetch the caller's
+  // curator_areas. We unlock only the allowed ones once /users/me resolves.
+  // The current area of the post stays selected even if temporarily locked,
+  // so the UI never looks empty.
   const areaPills = AREAS.map((a) => `
-    <label class="edit-modal__area-pill ${p.area === a.key ? "is-selected" : ""}" data-testid="post-edit-area-${a.key}">
-      <input type="radio" name="post-edit-area" value="${a.key}" ${p.area === a.key ? "checked" : ""} />
+    <label class="edit-modal__area-pill ${p.area === a.key ? "is-selected" : ""} is-disabled" data-area="${a.key}" data-testid="post-edit-area-${a.key}" title="Verificando permissões…">
+      <input type="radio" name="post-edit-area" value="${a.key}" ${p.area === a.key ? "checked" : ""} disabled />
       <span class="edit-modal__area-icon" aria-hidden="true">${a.icon}</span>
       <span class="edit-modal__area-label">${a.label}</span>
     </label>
@@ -300,9 +304,9 @@ function openEditModal(p) {
             ${areaPills}
             <input type="hidden" id="post-edit-area" value="${esc(p.area || "")}" data-testid="post-edit-area" />
           </div>
-          <span class="edit-modal__hint">
+          <span class="edit-modal__hint" data-testid="post-edit-area-hint">
             <span class="edit-modal__hint-icon" aria-hidden="true">ⓘ</span>
-            Escolha apenas áreas liberadas no seu perfil de curador — o servidor valida ao salvar.
+            <span data-role="area-hint-text">Carregando suas permissões de curadoria…</span>
           </span>
         </div>
 
@@ -352,17 +356,65 @@ function openEditModal(p) {
 
   // Category pills — radio group. Selecting a pill updates the hidden
   // #post-edit-area input that the save handler reads. Visual state is
-  // driven by the .is-selected class.
+  // driven by the .is-selected class. Disabled pills (area not allowed
+  // for this curator) are click-blocked here.
   const areaGroup = modal.querySelector('[data-testid="post-edit-area-group"]');
   const areaHidden = modal.querySelector("#post-edit-area");
   areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
+    pill.addEventListener("click", (e) => {
+      if (pill.classList.contains("is-disabled")) {
+        e.preventDefault();
+        return;
+      }
       const val = pill.querySelector("input").value;
       areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((p2) => p2.classList.toggle("is-selected", p2 === pill));
       areaGroup.querySelectorAll("input[type=radio]").forEach((r) => (r.checked = r.value === val));
       areaHidden.value = val;
     });
   });
+
+  // Fetch the caller's curator permissions + admin flag, then unlock only
+  // the allowed pills. Admins can pick any area (moderator power); regular
+  // curators are restricted to their `curator_areas` list. The current
+  // area of the post is ALWAYS clickable so the user can re-save without
+  // being blocked by a permission revocation after the fact.
+  (async () => {
+    const hintText = modal.querySelector('[data-role="area-hint-text"]');
+    try {
+      const r = await apiFetch("/users/me");
+      if (!r.ok) throw new Error("failed to load /users/me");
+      const me = await r.json();
+      const isAdminUser = !!me.is_admin;
+      const allowed = new Set(Array.isArray(me.curator_areas) ? me.curator_areas : []);
+      // Admin unlocks all areas
+      if (isAdminUser) AREAS.forEach((a) => allowed.add(a.key));
+      // The current area stays clickable so save-without-change still works
+      if (p.area) allowed.add(p.area);
+
+      areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((pill) => {
+        const key = pill.dataset.area;
+        const ok = allowed.has(key);
+        pill.classList.toggle("is-disabled", !ok);
+        pill.title = ok ? "" : "Área não liberada no seu perfil de curador";
+        const inp = pill.querySelector("input");
+        if (inp) inp.disabled = !ok;
+      });
+
+      hintText.textContent = isAdminUser
+        ? "Modo moderador: você pode mover o artigo para qualquer categoria."
+        : (allowed.size >= 4
+          ? "Todas as categorias estão liberadas no seu perfil."
+          : `Você pode publicar em: ${AREAS.filter((a) => allowed.has(a.key)).map((a) => a.label).join(", ")}.`);
+    } catch (e) {
+      hintText.textContent = "Não foi possível verificar suas permissões. O servidor valida ao salvar.";
+      // Fail-open: unlock all pills so the user can at least try; backend rejects.
+      areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((pill) => {
+        pill.classList.remove("is-disabled");
+        const inp = pill.querySelector("input");
+        if (inp) inp.disabled = false;
+      });
+    }
+  })();
 
   // Cover uploader/remover — writes to the hidden #post-edit-cover input.
   wireCoverEditor(modal, p);

@@ -215,9 +215,23 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
         if is_admin and not is_owner:
             updates["edited_by_admin_uid"] = user["uid"]
             updates["edited_by_admin_username"] = caller_doc.get("username", "")
+        elif is_owner:
+            # Owner is editing their own post — clear any prior moderator
+            # attribution so the public "editado pelo moderador @X" tag
+            # doesn't linger from a past admin edit. Firestore's DELETE_FIELD
+            # actually removes the keys (merge=True won't drop them via None).
+            updates["edited_by_admin_uid"] = firestore.DELETE_FIELD
+            updates["edited_by_admin_username"] = firestore.DELETE_FIELD
 
     ref.set(updates, merge=True)
-    merged = {**doc, **updates}
+    # Rebuild `merged` respecting the DELETE_FIELD sentinels so downstream
+    # serialization matches what Firestore now holds.
+    merged = {**doc}
+    for k, v in updates.items():
+        if v is firestore.DELETE_FIELD:
+            merged.pop(k, None)
+        else:
+            merged[k] = v
 
     # Modo Curador de Plantão — se o próprio curador arquivou este post,
     # registra no sliding window e (se ≥3 em 24h) notifica os admins.

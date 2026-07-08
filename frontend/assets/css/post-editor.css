@@ -626,6 +626,25 @@
     box-shadow: 0 6px 14px -6px rgba(176, 141, 87, 0.55);
     transform: translateY(-1px);
 }
+.edit-modal--v2 .edit-modal__area-pill.is-disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.35);
+    border-style: dashed;
+    filter: grayscale(0.5);
+}
+.edit-modal--v2 .edit-modal__area-pill.is-disabled:hover {
+    transform: none;
+    background: rgba(255, 255, 255, 0.35);
+    border-color: rgba(36, 37, 42, 0.1);
+}
+.edit-modal--v2 .edit-modal__area-pill.is-disabled.is-selected {
+    /* The current area of the post — even if locked, we keep the selected
+       gold pill visible (with reduced opacity) so context isn't lost. */
+    opacity: 0.75;
+    filter: none;
+    border-style: solid;
+}
 .edit-modal--v2 .edit-modal__area-icon {
     font-size: 1.1rem;
     line-height: 1;

@@ -3467,6 +3467,30 @@ img.exp-col-card__avatar { object-fit: cover; }
     opacity: 0.92;
     flex-wrap: wrap;
     margin-top: 6px;
+    align-items: center;
+}
+/* Standardize all stat items: inline-flex with 6px gap between icon and
+   count, icons all at 16x16, consistent vertical alignment. This keeps
+   the emoji/SVG/character glyphs sharing a common baseline. */
+.trending-card__stats > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.trending-card__stats > span svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    display: block;
+    /* Slight vertical nudge to sit optically on the same line as text glyphs */
+    margin-top: -1px;
+    opacity: 0.85;
+}
+.trending-card__stats > span:not(.th-vote) {
+    color: rgba(255, 255, 255, 0.82);
 }
 /* Tags row (área + "Em alta") — sits between author and stats to keep the
  * cover art unobstructed. */
@@ -3485,6 +3509,7 @@ img.exp-col-card__avatar { object-fit: cover; }
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    line-height: 1;
 }
 .th-vote--pos {
     color: #34D399;

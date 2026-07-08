@@ -18,6 +18,7 @@ const AREAS = [
   { id: "books",  label: "Livros" },
   { id: "films",  label: "Filmes" },
   { id: "series", label: "Séries" },
+  { id: "people", label: "Pessoas" },
 ];
 
 function say(m, isError = false) {
