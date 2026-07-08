@@ -1338,3 +1338,57 @@ FRONTEND_URL=https://karaboudjan.art
 - **Fase 5 — Moderação**: sistema de denúncias, restrições temp/permanente, 3-strikes com pop-ups + emails.
 - **Tech Debt restante**: denormalização de counters em user doc pra acelerar `/badges/me` (5 counts sequenciais por request), Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
 
+
+---
+
+## Iteração 46 — Relatório público de moderação (08 Feb 2026)
+
+### Solicitação do usuário
+Expor um relatório público mensal de moderação usando o `admin_audit` — página `/pages/moderation-report.html` com estatísticas agregadas por mês (X posts purgados, Y arquivamentos, Z restaurações), sem revelar títulos/autores.
+
+### Implementação
+
+**Backend** (`transparency.py`)
+- Novo endpoint público `GET /api/moderation/report?months=12` (default 12, bounds 1-36).
+- Agrega da collection `admin_audit` (que já existe desde iter45).
+- Mapeia actions → buckets: `purge`→`posts_purged`, `purge_expired`→`posts_purged_expired`, `archive`→`posts_archived`, `unarchive`→`posts_unarchived`, `restore`→`posts_restored`, `edit`→`posts_edited_by_admin`.
+- Retorna `{months: [...], totals: {...}, generated_at, notes}` — NENHUMA info sensível vaza (sem admin_uid, admin_username, author_username, target_id, meta, ou title no payload).
+- `purge_expired` respeita `meta.count` para contar corretamente batches.
+
+**Frontend** — Nova página `/pages/moderation-report.html`
+- Hero com breadcrumb `Relatório de Transparência › Ações de moderação`.
+- 4 cards de totais (12m): Purgadas (danger red), Arquivadas (warning gold), Restauradas (info blue), Editadas pelo mod. (neutral).
+- Tabela mensal por 12 meses com pills coloridos por categoria + labels acessíveis.
+- Seção "O que cada categoria significa" com glossário detalhado.
+- Fine print apontando `admin_audit` como fonte e email de contestação.
+
+**Assets criados**
+- `/app/frontend/pages/moderation-report.html`
+- `/app/frontend/assets/js/moderation-report.js` (formatação PT-BR, meses abreviados, fetch pro endpoint)
+- `/app/frontend/assets/css/moderation-report.css` (~200 linhas, seguindo palette Karaboudjan — dourado #B8860B, danger #B91C1C, info #0088A9)
+
+**Descoberta / Navegação**
+- Link inline no `transparency.html` — parágrafo "Para um detalhamento por ação (purgas, arquivamentos, restaurações e edições de moderador) mês a mês, veja o Relatório de Moderação".
+- Novo link no `footer.js` — coluna Comunidade agora tem "Relatório de Transparência" + "Relatório de Moderação" ([data-testid=footer-moderation-report-link]).
+
+### Testes
+- Pytest novo `/app/backend/tests/test_iter46_moderation_report.py` — **8/8 passing**:
+  - `test_endpoint_is_public` — 200 sem auth.
+  - `test_response_shape` — estrutura completa.
+  - `test_month_shape` — todos os campos por mês.
+  - `test_no_sensitive_data` — **crítico**: garante que nenhum admin_uid, admin_username, author_uid, author_username, target_id, meta ou title aparece no payload público.
+  - `test_totals_sum_matches_months` — sanity check da agregação.
+  - `test_bounds[0/37/-1]` — validação de query params (422).
+- Smoke visual: página carrega totais reais (2 purgadas de testes iter45), grid mensal 12 rows, sem erros JS no console.
+
+### Arquivos alterados
+- Backend: `transparency.py` (+ `moderation_report` endpoint).
+- Frontend HTML: `transparency.html` (link cross-page), `moderation-report.html` (nova página).
+- Frontend JS: `footer.js` (link), `moderation-report.js` (novo).
+- Frontend CSS: `moderation-report.css` (novo).
+
+## 🟠 Próximas iterações (backlog mantido)
+- **P2 Página Contato ativa**: feed público moderado + filtros palavrões/dados sensíveis + postagem anônima vs @username.
+- **Fase 5 Moderação**: denúncias + restrições temp/permanente + 3-strikes.
+- **Tech Debt restante**: denormalização de counters em user doc pra `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
+

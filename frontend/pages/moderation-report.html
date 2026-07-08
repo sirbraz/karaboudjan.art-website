@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relatório de Moderação — Karaboudjan.art</title>
+  <meta name="description" content="Estatísticas mensais anonimizadas das ações de moderação na Karaboudjan.art — purgas, arquivamentos, restaurações." />
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+  <link rel="stylesheet" href="../assets/css/transparency.css" />
+  <link rel="stylesheet" href="../assets/css/moderation-report.css" />
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-link"><img class="logo" src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+    <nav>
+      <ul class="nav__links">
+        <li><a href="library.html">Estante</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="curators.html">Curadores</a></li>
+        <li><a href="about.html">Sobre</a></li>
+      </ul>
+    </nav>
+    <div class="search-container">
+      <input type="text" id="search-input" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="search-bar" />
+      <div id="suggestions" class="suggestions-list"></div>
+    </div>
+    <div class="nav-auth-area" data-auth-nav></div>
+  </header>
+
+  <main class="mod-report-shell">
+    <section class="mod-report-hero">
+      <p class="mod-report-crumb">
+        <a href="transparency.html">Relatório de Transparência</a>
+        <span aria-hidden="true">›</span>
+        <span>Ações de moderação</span>
+      </p>
+      <h1 data-testid="mod-report-title">Relatório de Moderação</h1>
+      <p class="mod-report-lead">
+        Números anonimizados das intervenções da nossa moderação — quantas publicações foram purgadas, arquivadas ou restauradas mês a mês.
+        <strong>Nenhum título, autor ou moderador aparece aqui.</strong> Só totais.
+      </p>
+      <p class="mod-report-generated" id="mod-report-generated" data-testid="mod-report-generated"></p>
+    </section>
+
+    <section class="mod-report-cards" data-testid="mod-report-cards" aria-label="Totais do período">
+      <article class="mod-card mod-card--danger">
+        <div class="mod-card__num" id="mod-total-purged" data-testid="mod-total-purged">—</div>
+        <div class="mod-card__label">Purgadas (12m)</div>
+        <p class="mod-card__hint">Publicações apagadas em definitivo do banco.</p>
+      </article>
+      <article class="mod-card mod-card--warning">
+        <div class="mod-card__num" id="mod-total-archived" data-testid="mod-total-archived">—</div>
+        <div class="mod-card__label">Arquivadas (12m)</div>
+        <p class="mod-card__hint">Retiradas dos feeds públicos, permanecem na base.</p>
+      </article>
+      <article class="mod-card mod-card--info">
+        <div class="mod-card__num" id="mod-total-restored" data-testid="mod-total-restored">—</div>
+        <div class="mod-card__label">Restauradas (12m)</div>
+        <p class="mod-card__hint">Publicações voltando aos feeds após revisão.</p>
+      </article>
+      <article class="mod-card mod-card--neutral">
+        <div class="mod-card__num" id="mod-total-edited" data-testid="mod-total-edited">—</div>
+        <div class="mod-card__label">Editadas pelo mod. (12m)</div>
+        <p class="mod-card__hint">Ajustes de moderador em textos e capas.</p>
+      </article>
+    </section>
+
+    <section class="mod-report-table-wrap">
+      <h2>Por mês</h2>
+      <div class="mod-report-table" id="mod-report-table" data-testid="mod-report-table">
+        <div class="mod-report-table__loading">Carregando…</div>
+      </div>
+    </section>
+
+    <section class="mod-report-notes">
+      <h2>O que cada categoria significa</h2>
+      <dl>
+        <dt>Purgada</dt>
+        <dd>Publicação apagada em definitivo do banco de dados, sem possibilidade de recuperação. Aplicado em casos graves (spam massivo, conteúdo ilegal, quebra explícita das regras).</dd>
+        <dt>Arquivada</dt>
+        <dd>Publicação removida dos feeds públicos e da estante, mas mantida no banco. Reversível pelo autor ou pela moderação.</dd>
+        <dt>Restaurada</dt>
+        <dd>Publicação que estava em espera de deleção (lixeira de 7 dias) foi devolvida aos feeds após reanálise.</dd>
+        <dt>Editada pelo moderador</dt>
+        <dd>Um moderador ajustou título, texto ou capa de uma publicação alheia. O selo <em>"editado pelo moderador"</em> aparece publicamente no post.</dd>
+      </dl>
+      <p class="mod-report-fine-print">
+        Este relatório é <strong>gerado ao vivo</strong> a partir do log interno de auditoria (<code>admin_audit</code>).
+        Se você tem dúvidas ou quer contestar uma decisão que envolveu você diretamente, escreva para
+        <a href="mailto:moderacao@karaboudjan.art">moderacao@karaboudjan.art</a>.
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="../assets/js/moderation-report.js"></script>
+  <script type="module" src="../assets/js/header-toggle.js"></script>
+  <script type="module" src="../assets/js/stats-badge.js"></script>
+  <script type="module" src="../assets/js/search-lib.js"></script>
+  <script type="module" src="../assets/js/notifications.js"></script>
+  <script src="../assets/js/footer.js" type="module"></script>
+</body>
+</html>

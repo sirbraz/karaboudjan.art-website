@@ -1,0 +1,218 @@
+/*
+ * moderation-report.css — public moderation report page.
+ * Karaboudjan aesthetic: warm dark, gold accents, monospace-ish numbers.
+ */
+
+.mod-report-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+  color: #E7E1D2;
+}
+
+/* Hero ---------------------------------------------------------------- */
+.mod-report-hero { margin-bottom: 36px; }
+.mod-report-crumb {
+  font-size: 0.8rem;
+  color: rgba(231, 225, 210, 0.5);
+  letter-spacing: 0.04em;
+  margin: 0 0 12px;
+}
+.mod-report-crumb a { color: #B8860B; text-decoration: none; }
+.mod-report-crumb a:hover { text-decoration: underline; }
+.mod-report-crumb span[aria-hidden="true"] { margin: 0 6px; opacity: 0.4; }
+
+.mod-report-hero h1 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2.4rem;
+  margin: 0 0 12px;
+  color: #E7E1D2;
+}
+.mod-report-lead {
+  max-width: 720px;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: rgba(231, 225, 210, 0.78);
+}
+.mod-report-lead strong { color: #E7E1D2; }
+.mod-report-generated {
+  font-size: 0.78rem;
+  color: rgba(231, 225, 210, 0.45);
+  margin-top: 10px;
+  font-style: italic;
+}
+
+/* Totals cards -------------------------------------------------------- */
+.mod-report-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 48px;
+}
+.mod-card {
+  background: rgba(24, 26, 30, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 22px 20px;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.mod-card:hover { transform: translateY(-2px); }
+.mod-card--danger  { border-left: 3px solid #B91C1C; }
+.mod-card--warning { border-left: 3px solid #B8860B; }
+.mod-card--info    { border-left: 3px solid #0088A9; }
+.mod-card--neutral { border-left: 3px solid rgba(255,255,255,0.15); }
+
+.mod-card__num {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2.6rem;
+  line-height: 1;
+  color: #E7E1D2;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.mod-card__label {
+  font-size: 0.85rem;
+  color: #B8860B;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.mod-card__hint {
+  font-size: 0.78rem;
+  color: rgba(231, 225, 210, 0.55);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Monthly breakdown table -------------------------------------------- */
+.mod-report-table-wrap { margin-bottom: 48px; }
+.mod-report-table-wrap h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.4rem;
+  color: #E7E1D2;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding-bottom: 10px;
+  margin: 0 0 16px;
+}
+.mod-report-table {
+  background: rgba(24, 26, 30, 0.4);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mod-report-table__loading,
+.mod-report-table__empty,
+.mod-report-table__error {
+  padding: 40px 20px;
+  text-align: center;
+  color: rgba(231, 225, 210, 0.5);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+.mod-report-table__error { color: #EF4444; }
+
+.mod-row {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(4, 1fr);
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  align-items: center;
+}
+.mod-row:last-child { border-bottom: 0; }
+.mod-row--head {
+  background: rgba(184, 134, 11, 0.06);
+  color: #B8860B;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 12px 20px;
+}
+.mod-row--head .mod-row__cell {
+  gap: 0;
+}
+.mod-row__month {
+  color: #E7E1D2;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.mod-row__cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.mod-row__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #E7E1D2;
+  background: rgba(255,255,255,0.08);
+}
+.mod-row__pill--danger  { background: rgba(185, 28, 28, 0.24); color: #FCA5A5; }
+.mod-row__pill--warning { background: rgba(184, 134, 11, 0.24); color: #E7C866; }
+.mod-row__pill--info    { background: rgba(0, 136, 169, 0.24); color: #7DD3FC; }
+.mod-row__pill--neutral { background: rgba(255,255,255,0.08); color: rgba(231,225,210,0.75); }
+.mod-row__cap {
+  font-size: 0.72rem;
+  color: rgba(231,225,210,0.4);
+  letter-spacing: 0.02em;
+}
+
+/* Notes --------------------------------------------------------------- */
+.mod-report-notes h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.4rem;
+  color: #E7E1D2;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding-bottom: 10px;
+  margin: 0 0 16px;
+}
+.mod-report-notes dl {
+  margin: 0 0 18px;
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 8px 20px;
+  font-size: 0.9rem;
+}
+.mod-report-notes dt {
+  color: #B8860B;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.mod-report-notes dd {
+  margin: 0;
+  color: rgba(231, 225, 210, 0.75);
+  line-height: 1.5;
+}
+.mod-report-notes dd em { color: rgba(231, 225, 210, 0.9); font-style: italic; }
+.mod-report-fine-print {
+  font-size: 0.8rem;
+  color: rgba(231, 225, 210, 0.5);
+  line-height: 1.5;
+}
+.mod-report-fine-print a { color: #B8860B; }
+.mod-report-fine-print code {
+  background: rgba(255,255,255,0.06);
+  color: #E7C866;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+}
+
+/* Responsive ---------------------------------------------------------- */
+@media (max-width: 720px) {
+  .mod-report-hero h1 { font-size: 1.8rem; }
+  .mod-row,
+  .mod-row--head { grid-template-columns: 1fr; gap: 6px; }
+  .mod-row--head { display: none; }
+  .mod-row { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .mod-row__cap { color: rgba(231,225,210,0.6); }
+  .mod-report-notes dl { grid-template-columns: 1fr; }
+  .mod-report-notes dt { margin-top: 8px; }
+}
