@@ -380,3 +380,184 @@ async def user_access_streak_og(username: str):
             "Content-Disposition": f'inline; filename="{username}-ofensiva.png"',
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# Badge Trophy OG — "Compartilhar conquista"
+# ---------------------------------------------------------------------------
+_BADGE_OG_CACHE: dict[str, tuple[bytes, float]] = {}
+_BADGE_OG_TTL = 60 * 60  # 1h — badges rarely change
+
+# Trophy glyphs — restricted to chars that Liberation Sans renders reliably.
+# Milestone badges get their numeric threshold (very trophy-like); the rest
+# get a symbolic mark. Anything unknown falls through to ★.
+BADGE_GLYPH = {
+    "verified":       "✓",
+    "curator":        "★",
+    "first_post":     "1",
+    "creator_5":      "5",
+    "creator_25":     "25",
+    "saver_10":       "10",
+    "saver_50":       "50",
+    "collector_1":    "1",
+    "collector_5":    "5",
+    "follower_10":    "10",
+    "follower_100":   "100",
+    "book_lover":     "♥",
+    "streak_hunter":  "★",
+}
+
+
+def _glyph_font_size(glyph: str) -> int:
+    # Shrink the font as the number grows so 3-digit values still fit.
+    n = len(glyph)
+    if n <= 1:
+        return 150
+    if n == 2:
+        return 120
+    return 96
+
+
+def _render_badge_png(profile: dict, username: str, badge: dict, unlocked_ts: Optional[str]) -> bytes:
+    W, H = 1200, 630
+
+    # Rich cream background with faint gold vignette — matches the site's
+    # trophy-plaque aesthetic. Distinct palette from the streak OG so the
+    # two share cards feel like siblings, not clones.
+    img = Image.new("RGB", (W, H), (247, 243, 232))
+    d = ImageDraw.Draw(img)
+    # Radial-ish gold vignette (approximated with many concentric ellipses).
+    cx, cy = W // 2, H // 2
+    for r in range(700, 100, -40):
+        alpha = int(24 * (r / 700))
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        od = ImageDraw.Draw(ov)
+        od.ellipse((cx - r, cy - int(r * 0.75), cx + r, cy + int(r * 0.75)),
+                   fill=(241, 212, 138, alpha))
+        img.paste(ov, (0, 0), ov)
+    d = ImageDraw.Draw(img)
+
+    # Header ribbon
+    d.text((W // 2, 60),
+           "CONQUISTA DESBLOQUEADA",
+           font=_font(FONT_BOLD_PATH, 26), fill=(180, 140, 54), anchor="mm")
+    # Thin gold rule
+    d.line([(W // 2 - 200, 92), (W // 2 + 200, 92)], fill=(180, 140, 54), width=2)
+
+    # Medallion — big golden disc with the badge glyph in the center
+    medal_r = 130
+    mx, my = W // 2, 240
+    # Outer ring (dark navy)
+    d.ellipse((mx - medal_r - 10, my - medal_r - 10, mx + medal_r + 10, my + medal_r + 10),
+              fill=(36, 37, 42))
+    # Gold face
+    d.ellipse((mx - medal_r, my - medal_r, mx + medal_r, my + medal_r),
+              fill=(241, 212, 138))
+    # Inner ring highlight
+    d.ellipse((mx - medal_r + 14, my - medal_r + 14, mx + medal_r - 14, my + medal_r - 14),
+              outline=(180, 140, 54), width=3)
+    # Glyph — dynamic size so 1-3 digit numbers fit inside the medallion.
+    glyph = BADGE_GLYPH.get(str(badge.get("id")), "★")
+    d.text((mx, my + 4), glyph, font=_font(FONT_BOLD_PATH, _glyph_font_size(glyph)),
+           fill=(36, 37, 42), anchor="mm")
+
+    # Badge name — big serif
+    d.text((W // 2, 415),
+           str(badge.get("name") or ""),
+           font=_font(FONT_BOLD_PATH, 62), fill=(36, 37, 42), anchor="mm")
+
+    # Description
+    desc = str(badge.get("desc") or "")
+    if len(desc) > 78:
+        desc = desc[:75] + "…"
+    d.text((W // 2, 470), desc,
+           font=_font(FONT_REG_PATH, 24), fill=(90, 90, 90), anchor="mm")
+
+    # User handle + unlocked date
+    tag = f"@{username}"
+    if unlocked_ts:
+        try:
+            dt = datetime.fromisoformat(str(unlocked_ts).replace("Z", "+00:00"))
+            months = ["janeiro","fevereiro","março","abril","maio","junho",
+                      "julho","agosto","setembro","outubro","novembro","dezembro"]
+            tag = f"@{username}  ·  desde {months[dt.month - 1]} de {dt.year}"
+        except ValueError:
+            pass
+    d.text((W // 2, 525), tag,
+           font=_font(FONT_BOLD_PATH, 26), fill=(139, 35, 37), anchor="mm")
+
+    # Footer
+    d.text((60, H - 44),
+           "karaboudjan.art",
+           font=_font(FONT_BOLD_PATH, 20), fill=(36, 37, 42))
+    d.text((W - 340, H - 42),
+           "Colecione suas conquistas.",
+           font=_font(FONT_REG_PATH, 18), fill=(120, 100, 60))
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+@curator_og_router.get("/users/{username}/badges/{badge_id}/trophy-og.png")
+async def user_badge_trophy_og(username: str, badge_id: str):
+    """PNG 1200x630 do troféu de uma conquista desbloqueada pelo usuário.
+
+    Requer que a conquista esteja ativa em `Users/{uid}.badges_unlocked`.
+    A data mostrada vem de `badge_unlock_history` (quando existe) ou fica
+    apenas com o handle. Cache 1h por (uid, badge_id).
+    """
+    from badges import BADGE_BY_ID
+    badge = BADGE_BY_ID.get(badge_id)
+    if not badge:
+        raise HTTPException(status_code=404, detail="badge_not_found")
+
+    uid = _resolve_uid(username)
+    if not uid:
+        raise HTTPException(status_code=404, detail="not_found")
+    snap = fs.collection(USERS_COL).document(uid).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    profile = snap.to_dict() or {}
+
+    unlocked = set(profile.get("badges_unlocked") or [])
+    # `verified` and `curator` are auto-badges represented via the
+    # user's `verified`/`curator` fields, not the unlocked list.
+    if badge_id == "verified" and not profile.get("verified"):
+        raise HTTPException(status_code=404, detail="badge_not_unlocked")
+    if badge_id == "curator" and not profile.get("curator"):
+        raise HTTPException(status_code=404, detail="badge_not_unlocked")
+    if badge_id not in unlocked and badge_id not in ("verified", "curator"):
+        raise HTTPException(status_code=404, detail="badge_not_unlocked")
+
+    # Find unlock timestamp from the rolling history if present.
+    unlocked_ts = None
+    for entry in (profile.get("badge_unlock_history") or []):
+        if entry.get("badge_id") == badge_id:
+            unlocked_ts = entry.get("ts")
+            break
+
+    cache_key = f"{uid}:{badge_id}"
+    now = time.time()
+    hit = _BADGE_OG_CACHE.get(cache_key)
+    if hit and (now - hit[1]) < _BADGE_OG_TTL:
+        png = hit[0]
+    else:
+        try:
+            png = _render_badge_png(profile, profile.get("username") or username, badge, unlocked_ts)
+        except Exception as e:
+            logger.exception("badge-og render failed: %s", e)
+            raise HTTPException(status_code=500, detail="render_failed")
+        _BADGE_OG_CACHE[cache_key] = (png, now)
+        if len(_BADGE_OG_CACHE) > 400:
+            oldest = min(_BADGE_OG_CACHE.items(), key=lambda kv: kv[1][1])[0]
+            _BADGE_OG_CACHE.pop(oldest, None)
+
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "public, max-age=3600",
+            "Content-Disposition": f'inline; filename="{username}-{badge_id}-conquista.png"',
+        },
+    )

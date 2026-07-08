@@ -218,8 +218,13 @@ function targetLink(r) {
   if (r.target_kind === "post") return `/pages/post.html?id=${encodeURIComponent(r.target_id)}`;
   if (r.target_kind === "user") return `/pages/profile.html?u=${encodeURIComponent(r.target_id)}`;
   if (r.target_kind === "comment") {
-    const [pid] = String(r.target_id).split(":", 1);
-    return pid ? `/pages/post.html?id=${encodeURIComponent(pid)}#comments` : "#";
+    // target_id vem no formato "<post_id>:<comment_id>". Passamos o comment_id
+    // no hash para o post.js rolar direto até ele + aplicar highlight.
+    const parts = String(r.target_id).split(":");
+    const pid = parts[0];
+    const cid = parts[1];
+    if (!pid) return "#";
+    return `/pages/post.html?id=${encodeURIComponent(pid)}${cid ? `#comment-${encodeURIComponent(cid)}` : "#comments"}`;
   }
   return "#";
 }

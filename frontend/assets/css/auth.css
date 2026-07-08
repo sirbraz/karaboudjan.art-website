@@ -1044,6 +1044,12 @@
   transform: translateY(-1px);
 }
 
+/* Verify-email banner living inside .profile-info (reuses home-alert styles) */
+.profile-verify-banner {
+  margin: 8px 0 14px;
+  max-width: 560px;
+}
+
 /* Report button inside a comment header — pareado com o × de apagar */
 .wall-item__report-btn {
   background: transparent;

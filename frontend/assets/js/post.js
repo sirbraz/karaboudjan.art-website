@@ -845,6 +845,17 @@ async function loadComments(postId) {
     feed.innerHTML = roots.map((c) => renderComment(c, byParent, 0, myReactions)).join("");
     wireCommentActions(postId);
     wireReactionActions();
+    // Deep-link support: /post.html?id=<pid>#comment-<cid> — usado pelo
+    // painel de Admin/Denúncias para levar direto ao comentário-alvo.
+    // Rola até o elemento + aplica um flash dourado para chamar atenção.
+    if (location.hash && location.hash.startsWith("#comment-")) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.classList.add("wall-item--flash");
+        setTimeout(() => target.classList.remove("wall-item--flash"), 2400);
+      }
+    }
   } catch {
     feed.innerHTML = `<div class="comments__empty">Não foi possível carregar os comentários.</div>`;
   }
@@ -873,7 +884,7 @@ function renderComment(c, byParent, depth, myReactions = {}) {
         : "[Comentário excluído pelo autor]";
     const repliesDeleted = (byParent.get(c.id) || []).map((r) => renderComment(r, byParent, depth + 1, myReactions)).join("");
     return `
-      <article class="wall-item wall-item--deleted ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
+      <article class="wall-item wall-item--deleted ${depth > 0 ? "wall-item--reply" : ""}" id="comment-${c.id}" data-testid="comment-${c.id}">
         <span class="wall-avatar wall-avatar--initial wall-avatar--ghost" aria-hidden="true">·</span>
         <div class="wall-item__body">
           <p class="wall-item__deleted">${roleLabel}</p>
@@ -900,7 +911,7 @@ function renderComment(c, byParent, depth, myReactions = {}) {
     ? `<button class="wall-item__report-btn" data-report="${c.id}" data-post="${(currentPost && currentPost.id) || ''}" data-title="${esc2(c.body).slice(0,60)}" data-testid="comment-report-${c.id}" aria-label="Denunciar comentário" title="Denunciar comentário"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>`
     : "";
   return `
-    <article class="wall-item ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
+    <article class="wall-item ${depth > 0 ? "wall-item--reply" : ""}" id="comment-${c.id}" data-testid="comment-${c.id}">
       <a class="wall-item__avatar-link" href="${profileHref}">${av}</a>
       <div class="wall-item__body">
         <header class="wall-item__meta">

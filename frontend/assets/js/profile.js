@@ -1,7 +1,7 @@
 /*
  * profile.js — public user profile with reading lists (Phase C).
  */
-import { auth, apiFetch, API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { auth, apiFetch, API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG, actionCodeSettings } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { badgeInlineHTML, mountBadgesSection } from "./badges.js";
 import {
@@ -197,6 +197,58 @@ function renderProfileStats(p) {
   wrap.hidden = streakEl.hidden && votesEl.hidden && postsEl.hidden;
 }
 
+/**
+ * Aviso de e-mail não verificado — reaproveita o visual dos banners da Home
+ * (`home-alert home-alert--warning`) mas fica ancorado dentro do perfil,
+ * acima das ações. Idempotente: pintar 2x não duplica.
+ */
+async function renderProfileVerifyBanner() {
+  const u = auth.currentUser;
+  if (!u || u.emailVerified) return;
+  const anchor = document.querySelector(".profile-info");
+  if (!anchor) return;
+  if (anchor.querySelector('[data-testid="profile-verify-banner"]')) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "home-alert home-alert--warning profile-verify-banner";
+  wrap.dataset.testid = "profile-verify-banner";
+  wrap.innerHTML = `
+    <div class="home-alert__icon" aria-hidden="true">✉︎</div>
+    <div class="home-alert__body">
+      <div class="home-alert__title">Verifique seu e-mail</div>
+      <div class="home-alert__msg">
+        Sua conta está criada, mas o e-mail <strong>${(u.email || "").replace(/[<>&"']/g, "")}</strong> ainda não foi verificado.
+        Algumas ações (comentar, publicar, salvar) exigem verificação.
+      </div>
+    </div>
+    <div class="home-alert__actions">
+      <button type="button" class="home-alert__btn" data-testid="profile-verify-resend">Reenviar e-mail</button>
+      <button type="button" class="home-alert__close" data-testid="profile-verify-close" aria-label="Fechar">×</button>
+    </div>
+  `;
+  // Insere logo antes do bloco de ações — visível no topo do perfil.
+  const actions = anchor.querySelector(".profile-actions");
+  if (actions) anchor.insertBefore(wrap, actions);
+  else anchor.appendChild(wrap);
+
+  wrap.querySelector('[data-testid="profile-verify-resend"]').addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Enviando…";
+    try {
+      const { sendEmailVerification } = await import(
+        "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js"
+      );
+      await sendEmailVerification(u, actionCodeSettings);
+      btn.textContent = "Enviado ✓";
+    } catch {
+      btn.textContent = "Erro. Tente de novo.";
+      btn.disabled = false;
+    }
+  });
+  wrap.querySelector('[data-testid="profile-verify-close"]').addEventListener("click", () => wrap.remove());
+}
+
 
 async function renderFollowActions(p, viewerUid) {
   const actions = document.querySelector(".profile-actions");
@@ -214,6 +266,9 @@ async function renderFollowActions(p, viewerUid) {
     editBtn.hidden = false;
     followBtn.hidden = true;
     if (blockBtn) blockBtn.hidden = true;
+    // E-mail não verificado? Renderiza o mesmo banner amarelo da Home,
+    // acima do bloco de ações — só o próprio usuário vê no seu perfil.
+    renderProfileVerifyBanner();
     // Inject the "Compartilhar minha ofensiva" button, but only when there
     // IS a streak worth bragging about. Zero-day profiles stay clean.
     if (Number(p.access_streak_current || 0) > 0 || Number(p.access_streak_longest || 0) > 0) {

@@ -521,6 +521,18 @@
   padding: 6px 0 2px;
   margin: 0;
 }
+
+/* Deep-link flash — comentário destacado quando chegamos via
+   #comment-<id> (usado pelo painel de Denúncias no Admin). */
+.wall-item--flash {
+  animation: wall-item-flash 2.4s ease-out;
+  border-radius: 10px;
+}
+@keyframes wall-item-flash {
+  0%   { background-color: rgba(241, 212, 138, 0.55); box-shadow: 0 0 0 4px rgba(241, 212, 138, 0.35); }
+  60%  { background-color: rgba(241, 212, 138, 0.35); box-shadow: 0 0 0 4px rgba(241, 212, 138, 0.15); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+}
 .wall-item__topic {
   font-family: "Libre Baskerville", Georgia, serif;
   font-size: 1.05rem;
