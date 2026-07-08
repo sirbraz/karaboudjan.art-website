@@ -526,6 +526,32 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
+/* "Ver todos" link — replaces the buggy prev/next carousel arrows on
+   each sub-shelf. Sends the owner to /pages/reading-list.html?list=... */
+.shelf-sublist__more {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 0.85rem;
+    color: #7A5A1F;
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(176, 141, 87, 0.35);
+    background: transparent;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    white-space: nowrap;
+}
+.shelf-sublist__more:hover {
+    background: #24252A;
+    color: #FAF6ED;
+    border-color: #24252A;
+    transform: translateX(2px);
+}
+.shelf-sublist__more span {
+    display: inline-block;
+    transition: transform 0.15s ease;
+}
+.shelf-sublist__more:hover span { transform: translateX(3px); }
 .shelf-sublist__nav {
     display: flex;
     gap: 6px;

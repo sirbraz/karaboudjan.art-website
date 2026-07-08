@@ -273,6 +273,10 @@ function wireCarousel(section) {
   const track = section.querySelector('[data-role="track"]');
   const prev = section.querySelector('[data-dir="prev"]');
   const next = section.querySelector('[data-dir="next"]');
+  // Sublists (Já li / Lendo / Quero ler / Parei de ler) no longer have
+  // prev/next arrows — they use a "Ver todos" link instead. Skip wiring
+  // gracefully when either button is absent.
+  if (!prev || !next) return;
 
   const updateArrows = () => {
     const atStart = track.scrollLeft <= 4;

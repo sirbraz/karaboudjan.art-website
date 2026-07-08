@@ -1401,3 +1401,39 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Após save, atualiza a array local `posts` in-place e re-renderiza `renderCover()` sem reload.
 - Arquivos: `frontend/assets/js/collection.js`, `frontend/pages/collection.html`, `frontend/assets/css/style.css` (`.col-reorder-modal*`, `.col-reorder-tile*`).
 
+### Redesign Minha Estante — prateleiras de Livros
+- Fundo creme (`#FAF6ED` → `#F3ECDD` gradient) substitui o retângulo cinza opaco anterior.
+- Faixa lateral colorida por estado (verde/azul/dourado/cinza para Já li/Lendo/Quero ler/Parei de ler).
+- Linha de estante dourada (gradient hairline) sob cada carrossel — livros "descansam" sobre ela com shadow suave.
+- Título italic em serif + hairline dourado embaixo (estilo magazine).
+- Cards de livro com sheen dourado top-left, sombra profunda, hover translate-Y 6px.
+- Fix bug "04/0" no ano — regex `\d{4}` extrai só 4 dígitos consecutivos.
+- Arquivos: `frontend/assets/css/minha-estante.css`, `frontend/assets/js/favorites.js`.
+
+### Conquistas responsivas 2-col
+- Grid de badges muda de `auto-fill(220px)` para `repeat(2, 1fr)` fixo em desktop.
+- Media queries: ≤900px reduz gap, ≤640px colapsa para 1 coluna.
+- Arquivo: `frontend/assets/css/badges.css`.
+
+### RARE vitrine — conquistas raras em destaque
+- Backend `badges.py`: 5 badges marcadas com `"rare": True` — `creator_25`, `saver_50`, `follower_100`, `book_lover`, `streak_hunter`. Catalog `/badges/catalog` propaga o campo sem alterar contrato.
+- Frontend `badges.js`: quando o card é `is-rare` E `is-unlocked` (nunca antes — vira uma revelação recompensadora), injeta:
+  - Selo "RARO" no top-left, gradient dourado com animação `pulse 3.2s`.
+  - Overlay `.kb-badge__shine` com sweep diagonal 5.5s.
+- CSS `badges.css`: fundo bronze escuro `linear-gradient`, borda dourada `rgba(207,168,79,0.55)`, ícone com halo dourado, título em `#F1D48A`. Padding-top +12px para espaço do selo.
+- Respeita `prefers-reduced-motion`.
+- Cards travados (locked) permanecem no visual normal — o "vitrine" só aparece quando desbloqueada, dando frisson de revelação.
+
+### Reading list: "Ver todos" (setas de carrossel substituídas)
+- HTML `favorites.html`: removidos os botões prev/next buggados de cada sublista de Livros. Substituídos por link `<a class="shelf-sublist__more" href="reading-list.html?list=…">Ver todos →</a>`.
+- JS `favorites.js` `wireCarousel`: guarda com `if (!prev || !next) return;` para não quebrar quando arrows ausentes.
+- CSS `minha-estante.css` `.shelf-sublist__more`: pill italic serif com hover translateX + inversão dark/cream.
+- Backend `reading_lists.py`: endpoint novo `POST /api/lists/{list_type}/reorder` body `{book_ids: [...]}` — atribui timestamps decrescentes ao `added_at` de cada doc, respeitando o sort DESC existente. Filtra ids que não pertencem à lista (server-side security).
+- **Pendente P0 continuidade**: criar `pages/reading-list.html` + `assets/js/reading-list-page.js` + CSS para a página dedicada onde o usuário pode reordenar, mudar de lista e remover livros.
+
+## 🟠 Próximas iterações (backlog mantido)
+- **P0 Reading-list page**: criar `pages/reading-list.html` (destino do "Ver todos") com grid completo + drag-and-drop reorder (usa endpoint reorder já criado) + dropdown "mover para outra lista" + botão remover.
+- **P2 Página Contato ativa**: feed público moderado + filtros palavrões/dados sensíveis + postagem anônima vs @username.
+- **Fase 5 Moderação**: denúncias + restrições temp/permanente + 3-strikes.
+- **Tech Debt restante**: denormalização de counters em user doc pra `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
+

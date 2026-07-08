@@ -24,8 +24,8 @@ Endpoints (all under /api, mounted via auth_firebase.auth_router):
 """
 from __future__ import annotations
 import logging
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -51,6 +51,10 @@ def _now() -> str:
 
 class AddToListIn(BaseModel):
     book_id: str = Field(min_length=1, max_length=128)
+
+
+class ReorderListIn(BaseModel):
+    book_ids: List[str] = Field(default_factory=list, max_length=500)
 
 
 lists_router = APIRouter()
@@ -129,6 +133,53 @@ async def remove_from_list(
         return {"ok": True, "removed": False}
     ref.delete()
     return {"ok": True, "removed": True}
+
+
+@lists_router.post("/lists/{list_type}/reorder")
+async def reorder_list(
+    list_type: str,
+    body: ReorderListIn,
+    user: dict = Depends(require_firebase_user),
+):
+    """Persist a manual order for the caller's reading list.
+
+    We assign strictly decreasing `added_at` timestamps so the existing
+    `sort DESC` in `_fetch_user_lists` renders the exact client order.
+    Docs are set with merge=True (idempotent, no writes to unrelated fields).
+    Books referenced but not on this list are silently ignored.
+    """
+    if list_type not in VALID_LISTS:
+        raise HTTPException(status_code=400, detail="invalid_list_type")
+    uid = user["uid"]
+    if not body.book_ids:
+        return {"ok": True, "count": 0}
+    # Read all docs of this list to filter valid ids (server-side auth check).
+    q = fs.collection(LISTS_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    )
+    valid_ids = set()
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if d.get("list") == list_type:
+            bid = d.get("book_id")
+            if bid:
+                valid_ids.add(bid)
+    ordered = [bid for bid in body.book_ids if bid in valid_ids]
+
+    base = datetime.now(timezone.utc)
+    batch = fs.batch()
+    n = 0
+    for i, bid in enumerate(ordered):
+        # Decrement 1 second per position so the first id has the largest ts.
+        ts = (base - timedelta(seconds=i)).isoformat()
+        ref = fs.collection(LISTS_COL).document(_doc_id(uid, bid))
+        batch.set(ref, {"added_at": ts}, merge=True)
+        n += 1
+        if n % 400 == 0:
+            batch.commit()
+            batch = fs.batch()
+    batch.commit()
+    return {"ok": True, "count": n}
 
 
 @lists_router.get("/books/{book_id}/status")

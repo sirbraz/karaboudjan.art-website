@@ -81,6 +81,7 @@ let _state = {
 function badgeCardHTML(b, state) {
   const isUnlocked = state.unlocked.has(b.id);
   const isSelected = state.displayed === b.id;
+  const isRare = !!b.rare;
   const cur = state.counts[b.kind] || 0;
   const thr = b.threshold || 0;
   const iconSvg = b.id === "verified" ? VERIFIED_SVG
@@ -92,8 +93,17 @@ function badgeCardHTML(b, state) {
   const actionBtn = state.isSelf && isUnlocked
     ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
     : "";
+  // Rare pill — only shown when unlocked so it's a reward reveal, not a spoiler.
+  const rarePill = isRare && isUnlocked
+    ? `<span class="kb-badge__rare-pill" data-testid="badge-rare-pill-${b.id}" aria-label="Conquista rara">RARO</span>`
+    : "";
+  const rareShine = isRare && isUnlocked
+    ? `<span class="kb-badge__shine" aria-hidden="true"></span>`
+    : "";
   return `
-    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''}" data-testid="badge-card-${b.id}">
+    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''} ${isRare ? 'is-rare' : ''}" data-testid="badge-card-${b.id}">
+      ${rareShine}
+      ${rarePill}
       <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
       <div class="kb-badge__body">
         <h4 class="kb-badge__name">${escapeHTML(b.name)}</h4>

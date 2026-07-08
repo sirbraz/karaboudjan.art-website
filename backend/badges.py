@@ -58,13 +58,13 @@ BADGES = [
     {"id": "creator_5",    "name": "Escritor(a)", "icon": "quill",
      "desc": "Publicou 5 artigos.", "kind": "posts", "threshold": 5},
     {"id": "creator_25",   "name": "Voz da casa", "icon": "book-open",
-     "desc": "Publicou 25 artigos.", "kind": "posts", "threshold": 25},
+     "desc": "Publicou 25 artigos.", "kind": "posts", "threshold": 25, "rare": True},
 
     # Saver milestones (posts the user has saved)
     {"id": "saver_10",     "name": "Colecionador(a)", "icon": "bookmark",
      "desc": "Salvou 10 publicações.", "kind": "saves", "threshold": 10},
     {"id": "saver_50",     "name": "Bibliomaníaco(a)", "icon": "library",
-     "desc": "Salvou 50 publicações.", "kind": "saves", "threshold": 50},
+     "desc": "Salvou 50 publicações.", "kind": "saves", "threshold": 50, "rare": True},
 
     # Collection creator milestones
     {"id": "collector_1",  "name": "Primeira coleção", "icon": "folder-plus",
@@ -76,17 +76,17 @@ BADGES = [
     {"id": "follower_10",  "name": "Comunidade", "icon": "users",
      "desc": "10 pessoas te seguem.", "kind": "followers", "threshold": 10},
     {"id": "follower_100", "name": "Influente", "icon": "megaphone",
-     "desc": "100 pessoas te seguem.", "kind": "followers", "threshold": 100},
+     "desc": "100 pessoas te seguem.", "kind": "followers", "threshold": 100, "rare": True},
 
     # Reading list milestones
     {"id": "book_lover",   "name": "Amante de livros", "icon": "heart-book",
-     "desc": "Marcou 20 livros como 'Já li'.", "kind": "read_books", "threshold": 20},
+     "desc": "Marcou 20 livros como 'Já li'.", "kind": "read_books", "threshold": 20, "rare": True},
 
     # Secret / streak badges (kind='secret' — no external counter; unlocked
     # by internal logic in award_new_badges).
     {"id": "streak_hunter", "name": "Colecionador de Conquistas", "icon": "trophy",
      "desc": "Desbloqueou 3 conquistas em 7 dias. Um caçador de conquistas!",
-     "kind": "secret"},
+     "kind": "secret", "rare": True},
 ]
 
 # How many badges the user must unlock within the window to earn the streak badge.
