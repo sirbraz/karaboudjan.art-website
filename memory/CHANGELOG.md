@@ -1,5 +1,22 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 51 — Count-up animation nos badges (08 Jul 2026)
+
+### 🎯 Momento dopamina no `/badges/me`
+- Objetivo: aproveitar a invalidação imediata do cache (iter 50) pra ter o momento clássico "seu número subiu!" tipo Duolingo/Reddit — sem sair da estética Karaboudjan.
+- **Snapshot local**: cada visita salva `{counts, unlocked}` em `localStorage['kb_badges_snap:<username>']`. A próxima visita compara diff.
+- **Count-up animado**: `<span data-count-up data-from="X" data-to="Y">` renderiza começando em `X` e interpola até `Y` em 900ms com easing cúbico. Stagger de 120ms entre badges diferentes para efeito cascata (não stampede).
+- **Estado visual `.is-counting`**: durante a animação o número fica dourado (`#F1D48A`), font-weight 600, com text-shadow gold glow — puxa o olho sem gritar.
+- **Newly-unlocked pop**: cards que passam de "locked" para "unlocked" na comparação com o snapshot recebem a classe `.is-newly-unlocked` — 1.1s de `cubic-bezier(0.34, 1.56, 0.64, 1)` scale bounce + gold ring 2px + icon twirl (rotate/scale entrance).
+- **Reduced-motion**: `@media (prefers-reduced-motion: reduce)` desativa animação (número final aparece direto) — inclusivo para usuários com sensibilidade a movimento.
+- Aplicado só quando `isSelf` — visitar perfil alheio não dispara nada.
+- Diff é limpo após primeiro render para não re-animar em paginação/expand-collapse (é um evento de reward moment, não perpétuo).
+- **Files touched**: `frontend/assets/js/badges.js` (+ ~90 linhas — `animateCountUp`, `runCountUps`, `loadSnapshot`, `saveSnapshot`), `frontend/assets/css/badges.css` (+ ~45 linhas — 3 novos keyframes + reduced-motion fallback).
+
+### 🗄 Backlog guardado (P2 pendente):
+- **Seed de `name_search_fields` no legado** — backfill já rodou. Manter caso apareçam dados legados novos com falta desse campo. Script já existe em `/app/backend/scripts/backfill_denormalised.py`.
+
+
 
 ## Iteração 50 — Cache invalidation wiring + Rate limit distribuído (08 Jul 2026)
 

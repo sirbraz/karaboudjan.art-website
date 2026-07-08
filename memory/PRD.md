@@ -1895,3 +1895,20 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 
 **Backlog restante:**
 - P2 — Seed de `name_search_fields` no legado (opcional; backfill já foi rodado, manter caso apareçam dados legados novos).
+
+
+## Iteração 51 — Count-up animation nos badges (08 Jul 2026)
+
+**Contexto**: Iter 50 wireou `invalidate_badge_counts_cache` em todo write site. Agora que o `/badges/me` retorna números frescos imediatamente, era o momento certo pra criar o "reward moment" clássico Duolingo/Reddit — o número subindo com um flash dourado.
+
+**Implementado**:
+- Snapshot local por usuário em `localStorage['kb_badges_snap:<username>']` guardando `{counts, unlocked}`. Na próxima visita ao próprio perfil, diff contra o snapshot dispara:
+  - **Count-up animation** (900ms, cubic ease-out, stagger 120ms) nos badges cujo count subiu.
+  - **Newly-unlocked pop** (1.1s spring bounce + gold ring + icon twirl) nas badges que passaram de locked→unlocked entre snapshots.
+- Estado visual durante animação: `.is-counting` deixa o número dourado (`#F1D48A`), bold, com text-shadow gold glow.
+- `@media (prefers-reduced-motion: reduce)` desativa animação — número final aparece direto.
+- Só roda em `isSelf`; visitar perfil alheio nunca dispara. Diff é limpo após primeiro render pra não re-animar em pagination/expand.
+- Files: `frontend/assets/js/badges.js` + `frontend/assets/css/badges.css`.
+
+**Backlog pendente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter no backlog caso apareçam dados legados novos sem esse campo. Script existente: `/app/backend/scripts/backfill_denormalised.py`.

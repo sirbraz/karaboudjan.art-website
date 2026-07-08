@@ -86,11 +86,19 @@ function badgeCardHTML(b, state) {
   const isRare = !!b.rare;
   const cur = state.counts[b.kind] || 0;
   const thr = b.threshold || 0;
+  // Previous snapshot lets us render the OLD number first and animate it
+  // up to `cur` — creates the Duolingo/Reddit dopamine moment when the
+  // number ticks upward. Missing prev (first visit) → start at cur.
+  const prev = state.prevCounts && state.prevCounts[b.kind];
+  const startVal = Number.isFinite(prev) && prev < cur ? prev : cur;
+  const shouldAnimate = state.isSelf && startVal < cur;
+  const wasUnlocked = state.prevUnlocked && state.prevUnlocked.has(b.id);
+  const isNewlyUnlocked = state.isSelf && isUnlocked && !wasUnlocked;
   const iconSvg = b.id === "verified" ? VERIFIED_SVG
                 : b.id === "curator" ? CURATOR_SVG
                 : (SVG[b.icon] || SVG.bookmark);
   const progress = thr > 0
-    ? `<div class="kb-badge__progress"><span>${Math.min(cur, thr)} / ${thr}</span></div>`
+    ? `<div class="kb-badge__progress"><span data-count-up${shouldAnimate ? ` data-from="${startVal}" data-to="${Math.min(cur, thr)}"` : ""}>${Math.min(startVal, thr)}</span> / ${thr}</div>`
     : "";
   const actionBtn = state.isSelf && isUnlocked
     ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
@@ -103,7 +111,7 @@ function badgeCardHTML(b, state) {
     ? `<span class="kb-badge__shine" aria-hidden="true"></span>`
     : "";
   return `
-    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''} ${isRare ? 'is-rare' : ''}" data-testid="badge-card-${b.id}">
+    <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''} ${isRare ? 'is-rare' : ''} ${isNewlyUnlocked ? 'is-newly-unlocked' : ''}" data-testid="badge-card-${b.id}">
       ${rareShine}
       ${rarePill}
       <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
@@ -115,6 +123,81 @@ function badgeCardHTML(b, state) {
       ${actionBtn}
     </article>`;
 }
+
+
+/**
+ * Ease-out cubic count-up animation. Reads `data-from` / `data-to` from
+ * a `<span>` element and interpolates its textContent over `duration` ms.
+ *
+ * Respects `prefers-reduced-motion` — sets the final value instantly and
+ * skips the interpolation so users with motion sensitivity still get the
+ * correct final count.
+ */
+function animateCountUp(el, duration = 900) {
+  const from = Number(el.dataset.from);
+  const to = Number(el.dataset.to);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) { el.textContent = String(to); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = Math.round(from + (to - from) * eased);
+    el.textContent = String(val);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+
+/**
+ * Kick off the count-up animation for every `[data-count-up]` element
+ * currently inside `_state.container`. Staggers by DOM order so multiple
+ * badges going up at once feel like a cascade, not a stampede.
+ */
+function runCountUps() {
+  if (!_state.container) return;
+  const targets = _state.container.querySelectorAll("[data-count-up][data-to]");
+  targets.forEach((el, idx) => {
+    el.classList.add("is-counting");
+    setTimeout(() => animateCountUp(el, 900), 120 * idx);
+    // Clean up the counting class shortly after the animation finishes so
+    // subsequent renders don't re-trigger the flash effect.
+    setTimeout(() => el.classList.remove("is-counting"), 900 + 120 * idx + 200);
+  });
+}
+
+
+// ---- Local snapshot persistence ----
+// We store the last-seen counts + unlocked set per user so the next render
+// can diff and animate. localStorage is the right layer here — it's per
+// browser, per user (via key namespace), and never round-trips to the
+// backend. If localStorage is unavailable (private mode / disabled) we
+// silently fall back to no animation.
+const SNAPSHOT_KEY_PREFIX = "kb_badges_snap:";
+
+function loadSnapshot(username) {
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_KEY_PREFIX + username);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    return {
+      counts: s.counts || {},
+      unlocked: new Set(s.unlocked || []),
+    };
+  } catch { return null; }
+}
+
+function saveSnapshot(username, counts, unlockedSet) {
+  try {
+    localStorage.setItem(
+      SNAPSHOT_KEY_PREFIX + username,
+      JSON.stringify({ counts, unlocked: Array.from(unlockedSet) })
+    );
+  } catch { /* quota / private mode — ignore */ }
+}
+
 
 function renderPanel() {
   const { container, catalog, unlocked, expanded, page, isSelf } = _state;
@@ -317,6 +400,12 @@ export async function mountBadgesSection(container, username, isSelf) {
     displayedList = [meData.displayed];
   }
 
+  // Diff against the last snapshot (same user, same browser) so we can
+  // animate counts that went up and highlight badges that just unlocked.
+  // Only the owner ("me") sees this — visiting someone else's profile
+  // always renders the current snapshot statically.
+  const snapshot = isSelf ? loadSnapshot(username) : null;
+
   _state = {
     container,
     username,
@@ -326,10 +415,21 @@ export async function mountBadgesSection(container, username, isSelf) {
     displayed: new Set(displayedList),
     displayedOrder: [...displayedList],
     counts: meData.counts || {},
+    prevCounts: snapshot ? snapshot.counts : null,
+    prevUnlocked: snapshot ? snapshot.unlocked : null,
     expanded: false,
     page: 1,
   };
   renderPanel();
+  if (isSelf) {
+    runCountUps();
+    // Persist the fresh snapshot so the NEXT visit can diff against it.
+    saveSnapshot(username, _state.counts, _state.unlocked);
+    // Clear the diff so subsequent renders (pagination / expand-collapse)
+    // don't re-fire the animation — the reward moment is a first-render event.
+    _state.prevCounts = null;
+    _state.prevUnlocked = null;
+  }
 }
 
 function wireDisplayButtons() {
