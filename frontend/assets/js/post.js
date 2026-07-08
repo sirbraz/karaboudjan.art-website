@@ -5,6 +5,7 @@
 import { API, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG, auth, apiFetch, onAuthReady } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
+import { openCropModal } from "./crop-lib.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries" };
 const PLACEHOLDER_PALETTE = [
@@ -311,24 +312,63 @@ function openEditModal(p) {
   // Cover uploader/remover — writes to the hidden #post-edit-cover input.
   wireCoverEditor(modal, p);
 
-  const close = () => modal.remove();
+  const close = () => {
+    if (modal._pendingCoverObjectUrl) {
+      try { URL.revokeObjectURL(modal._pendingCoverObjectUrl); } catch { /* ignore */ }
+    }
+    modal.remove();
+  };
   modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
   document.addEventListener("keydown", function onEsc(e) {
     if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
   });
   modal.querySelector("#post-edit-save").addEventListener("click", async () => {
     const err = modal.querySelector("#post-edit-err");
+    const saveBtn = modal.querySelector("#post-edit-save");
     err.textContent = "";
     const title = modal.querySelector("#post-edit-title").value.trim();
     const body  = editor.getHtml();
-    const cover = modal.querySelector("#post-edit-cover").value.trim();
+    let cover   = modal.querySelector("#post-edit-cover").value.trim();
+
+    // If the user picked a new cover and cropped it, we still have the JPEG
+    // in memory. Upload it NOW (only on save) so canceling the modal never
+    // leaks orphan files to the server.
+    if (modal._pendingCoverBlob) {
+      saveBtn.disabled = true;
+      err.textContent = "Enviando capa recortada…";
+      try {
+        const fd = new FormData();
+        fd.append("file", modal._pendingCoverBlob, "cover.jpg");
+        const rUp = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
+        if (!rUp.ok) {
+          saveBtn.disabled = false;
+          err.textContent = `Erro no upload da capa (${rUp.status}).`;
+          return;
+        }
+        const upJson = await rUp.json();
+        cover = upJson.cover_image;
+        modal.querySelector("#post-edit-cover").value = cover;
+        modal._pendingCoverBlob = null;
+      } catch (e) {
+        saveBtn.disabled = false;
+        err.textContent = `Erro no upload: ${e.message}`;
+        return;
+      }
+      err.textContent = "";
+    }
+
     const payload = {};
     if (title !== p.title) payload.title = title;
     if (sanitizeHtml(body) !== sanitizeHtml(p.body || "")) payload.body = body;
     if (cover !== (p.cover_image || "")) payload.cover_image = cover;
     if (!Object.keys(payload).length) { close(); return; }
+    saveBtn.disabled = true;
     const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-    if (!r.ok) { err.textContent = `Erro: ${await r.text() || r.status}`; return; }
+    if (!r.ok) {
+      saveBtn.disabled = false;
+      err.textContent = `Erro: ${await r.text() || r.status}`;
+      return;
+    }
     close();
     window.location.reload();
   });
@@ -358,9 +398,11 @@ function wireCoverEditor(modal, p) {
 
   const renderPreview = () => {
     const cur = hidden.value || "";
-    if (cur) {
+    const localUrl = modal._pendingCoverObjectUrl || "";
+    const src = localUrl || cur;
+    if (src) {
       previewEl.className = "post-edit-cover__preview has-image";
-      previewEl.innerHTML = `<img src="${_absolute(cur)}" alt="" onerror="this.style.display='none'"/>`;
+      previewEl.innerHTML = `<img src="${localUrl ? localUrl : _absolute(cur)}" alt="" onerror="this.style.display='none'"/>`;
       chooseLabel.textContent = "Trocar capa";
       removeBtn.hidden = false;
     } else {
@@ -391,28 +433,39 @@ function wireCoverEditor(modal, p) {
       hintEl.textContent = "Máximo 8 MB.";
       return;
     }
-    hintEl.textContent = "Enviando…";
+    // Open the crop modal — get back a cropped 1600×900 JPEG blob (or null
+    // if user cancelled). The blob stays LOCAL until "Salvar alterações"
+    // triggers the actual upload, so cancelling the whole edit never
+    // pollutes the server with orphan files.
+    hintEl.textContent = "";
+    fileInput.value = "";
+    let blob;
     try {
-      const fd = new FormData();
-      fd.append("file", f);
-      const r = await apiFetch("/posts/covers/upload", { method: "POST", body: fd });
-      if (!r.ok) {
-        hintEl.textContent = `Erro upload (${r.status}).`;
-        return;
-      }
-      const { cover_image } = await r.json();
-      hidden.value = cover_image;
-      renderPreview();
-      hintEl.textContent = "Capa enviada. Clique em Salvar alterações para aplicar.";
+      blob = await openCropModal(f);
     } catch (e) {
-      hintEl.textContent = `Erro: ${e.message}`;
-    } finally {
-      fileInput.value = "";
-      setTimeout(() => { hintEl.textContent = ""; }, 4000);
+      hintEl.textContent = `Erro no recorte: ${e.message}`;
+      return;
     }
+    if (!blob) { return; }  // user cancelled crop
+    // Revoke previous object URL to avoid leaks
+    if (modal._pendingCoverObjectUrl) {
+      try { URL.revokeObjectURL(modal._pendingCoverObjectUrl); } catch { /* ignore */ }
+    }
+    modal._pendingCoverBlob = blob;
+    modal._pendingCoverObjectUrl = URL.createObjectURL(blob);
+    // Clear the hidden URL so the server sees the new upload as authoritative
+    hidden.value = "";
+    renderPreview();
+    hintEl.textContent = "Capa recortada. Clique em Salvar alterações para enviar.";
+    setTimeout(() => { if (hintEl.textContent.startsWith("Capa recortada")) hintEl.textContent = ""; }, 5000);
   });
 
   removeBtn.addEventListener("click", () => {
+    if (modal._pendingCoverObjectUrl) {
+      try { URL.revokeObjectURL(modal._pendingCoverObjectUrl); } catch { /* ignore */ }
+    }
+    modal._pendingCoverBlob = null;
+    modal._pendingCoverObjectUrl = null;
     hidden.value = "";
     renderPreview();
     hintEl.textContent = "Capa removida. Clique em Salvar alterações para aplicar.";

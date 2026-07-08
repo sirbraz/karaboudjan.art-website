@@ -307,6 +307,110 @@ def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
         logger.warning("post notif fanout failed: %s", e)
 
 
+def create_curator_archive_watch_notifications(curator_uid: str) -> int:
+    """Modo Curador de Plantão — se um curador oficial arquiva 3+ posts em
+    24h, notifica TODOS os admins (once/hour) para revisar. Usa doc de
+    tracking `moderation/archive_watch_{curator_uid}` como sliding window.
+
+    Returns the number of admin notifications actually created.
+    """
+    from datetime import datetime, timedelta, timezone as _tz
+    from auth_firebase import USERS_COL
+
+    # Confirm the caller is actually a curator; skip otherwise
+    curator_snap = fs.collection(USERS_COL).document(curator_uid).get()
+    if not curator_snap.exists:
+        return 0
+    curator_data = curator_snap.to_dict() or {}
+    if curator_data.get("curator") not in (True, "true"):
+        return 0
+
+    # Append to sliding window + prune >24h old
+    now = datetime.now(_tz.utc)
+    cutoff = now - timedelta(hours=24)
+    now_iso = now.isoformat().replace("+00:00", "Z")
+    cutoff_iso = cutoff.isoformat().replace("+00:00", "Z")
+
+    watch_ref = fs.collection("moderation").document(f"archive_watch_{curator_uid}")
+    watch_snap = watch_ref.get()
+    watch = watch_snap.to_dict() if watch_snap.exists else {}
+    events = [e for e in (watch.get("events") or []) if e > cutoff_iso]
+    events.append(now_iso)
+    watch_ref.set({
+        "curator_uid": curator_uid,
+        "events": events[-20:],  # cap array size
+        "updated_at": now_iso,
+        "last_notif_at": watch.get("last_notif_at"),
+    }, merge=True)
+
+    # Threshold: 3+ archives within 24h
+    if len(events) < 3:
+        return 0
+
+    # Cooldown: max one notification burst per hour per curator
+    last_notif_at = watch.get("last_notif_at") or ""
+    one_hour_ago_iso = (now - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    if last_notif_at > one_hour_ago_iso:
+        return 0
+
+    # Fanout to all admins
+    admin_uids: list[str] = []
+    for role_value in (True, "true"):
+        try:
+            q = fs.collection(USERS_COL).where(
+                filter=firestore.FieldFilter("admin", "==", role_value)
+            )
+            for snap in q.stream():
+                if snap.id not in admin_uids:
+                    admin_uids.append(snap.id)
+        except Exception:
+            continue
+
+    if not admin_uids:
+        return 0
+
+    # Snapshot curator info for the notification card
+    from auth_firebase import _serialize_user
+    curator_view = _serialize_user(curator_uid, curator_data)
+    curator_name = curator_view.get("name") or curator_view.get("username") or "Curador"
+    curator_username = curator_view.get("username") or ""
+
+    created = 0
+    # Deterministic id per (admin, curator, hour) so this is idempotent for
+    # concurrent PATCH storms.
+    hour_bucket = now.strftime("%Y%m%d%H")
+    for admin_uid in admin_uids:
+        nid = f"curator_watch_{admin_uid}_{curator_uid}_{hour_bucket}"
+        ref = fs.collection(NOTIF_COL).document(nid)
+        if ref.get().exists:
+            continue
+        try:
+            ref.set({
+                "id": nid,
+                "user_uid": admin_uid,
+                "kind": "curator_archive_watch",
+                "curator_uid": curator_uid,
+                "curator_username": curator_username,
+                "curator_name": curator_name,
+                "archive_count_24h": len(events),
+                "url": f"/pages/office.html?tab=fisc&curator={curator_username}",
+                "created_at": now_iso,
+                "read": False,
+                "actor_uid":      None,
+                "actor_username": None,
+                "actor_name":     "Karaboudjan · Plantão",
+                "actor_image":    "",
+            })
+            created += 1
+        except Exception as e:
+            logger.warning("curator_watch notif failed for admin %s: %s", admin_uid, e)
+
+    if created:
+        watch_ref.set({"last_notif_at": now_iso}, merge=True)
+
+    return created
+
+
 def create_streak_at_risk_notification(user_uid: str, streak_weeks: int, iso_week: str) -> bool:
     """In-app notif fired ~12h before a curator would break their streak.
     Deduped by (user_uid, iso_week) so re-runs of the reminder task within the

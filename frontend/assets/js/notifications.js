@@ -96,6 +96,11 @@ function renderItem(n) {
   } else if (n.kind === "streak_at_risk") {
     text = `🔥 Sua sequência de <strong>${Number(n.streak_weeks) || 0} semanas</strong> termina hoje. Publique antes das 23:59 para manter o streak.`;
     href = n.url || "/pages/office.html";
+  } else if (n.kind === "curator_archive_watch") {
+    const cname = esc(n.curator_name || n.curator_username || "curador");
+    const count = Number(n.archive_count_24h) || 0;
+    text = `🛡️ <strong>Plantão</strong>: <em>${cname}</em> arquivou <strong>${count}</strong> posts em 24h. Revise no painel de Fiscalização.`;
+    href = n.url || "/pages/office.html";
   } else {
     text = "Nova notificação.";
     href = "#";

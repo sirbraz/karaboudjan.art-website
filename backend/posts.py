@@ -217,6 +217,16 @@ async def edit_post(post_id: str, body: PublicationEditIn, user: dict = Depends(
 
     ref.set(updates, merge=True)
     merged = {**doc, **updates}
+
+    # Modo Curador de Plantão — se o próprio curador arquivou este post,
+    # registra no sliding window e (se ≥3 em 24h) notifica os admins.
+    if is_owner and body.archived is True:
+        try:
+            from notifications import create_curator_archive_watch_notifications
+            create_curator_archive_watch_notifications(user["uid"])
+        except Exception as e:
+            logger.warning("curator archive watch failed: %s", e)
+
     return _serialize_post(merged)
 
 

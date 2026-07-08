@@ -967,6 +967,33 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+## Iter38 (2026-02-07) — Minha Estante, Curador de Plantão, Cropper na edição
+### Novas features
+- **Minha Estante** (rebrand de Favoritos): página `/pages/favorites.html` reescrita como estante pessoal com 5 seções — Livros, Filmes, Séries, Pessoas, Minhas coleções. Cada seção é um **carrossel horizontal** com 4 cards por viewport e setas prev/next (scroll snap CSS). Cada card de favorito tem:
+  - Cover mini com fallback colorido por área (gradient books/films/series/people)
+  - Título + preview + autor
+  - **Botão "+ Adicionar à coleção"** que abre popover inline com as coleções do usuário
+  - Botão de coração para desfavoritar in-place
+- **Popover "Adicionar à coleção"**: lista todas as coleções do usuário (marca com ✓ as que já contêm o item, desabilita re-adição), + botão "**+ Nova coleção**" que abre `promptDialog` para criar coleção e já adicionar o item nela em uma única ação.
+- **Botão "📚 Minha Estante" na Library** (`library.html` hero actions) — atalho direto para a estante do usuário logado.
+- **Modo Curador de Plantão**: quando um curador oficial arquiva 3+ posts em 24h (via `PATCH /posts/{id} {archived:true}` como owner), sistema notifica **todos os admins** via in-app notification (kind `curator_archive_watch`, cooldown de 1h por curador, sliding window em `moderation/archive_watch_{uid}`, deep-link para Fiscalização filtrada). Renderizado no dropdown de notifs com "🛡️ Plantão: X arquivou Y posts em 24h".
+- **Cropper na edição de capa do artigo**: ao escolher imagem no modal Editar publicação, abre `openCropModal` (16:9, 1600×900 JPEG); recorte fica em memória (Blob + object URL para preview) e só faz **upload de fato ao clicar em Salvar alterações** — se o usuário cancelar o modal, nenhum arquivo órfão é enviado ao servidor. Extraído `openCropModal` para `/app/frontend/assets/js/crop-lib.js` (compartilhado entre `office.js` e `post.js`).
+
+### Header dropdown atualizado
+- Item "Minhas coleções" → "**Minha Estante**" (data-testid `nav-my-shelf`).
+
+### Endpoints novos/afetados
+- `POST /api/collections` + `POST /api/collections/{id}/items` — reusados via popover.
+- Notif kind `curator_archive_watch` — payload: `curator_uid`, `curator_username`, `curator_name`, `archive_count_24h`, `url`, `actor_name="Karaboudjan · Plantão"`.
+
+### Novos arquivos
+- `/app/frontend/assets/js/crop-lib.js` — cropper wrapper compartilhado
+- `/app/frontend/assets/css/minha-estante.css` — carrossel + cards + popover
+
+### Testes
+- Manual QA via curl: 3 arquivamentos consecutivos por qa_bob (curator) dispararam 1 notif para admin qa_alice com `archive_count_24h=3`, watch doc criado em `moderation/archive_watch_{bob_uid}`, cleanup automático testado.
+- Screenshot final da Minha Estante + botão CTA na Library validados visualmente.
+
 ## Iter37 (2026-02-07) — Modal do editor da publicação com uploader de capa
 - **Nova UI de capa** no `Editar publicação` (`post.js::openEditModal`):
   - Preview live 16:9 da capa atual (imagem full-cover).

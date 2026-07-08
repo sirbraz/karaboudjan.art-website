@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Karaboudjan.art | Favoritos</title>
+    <title>Karaboudjan.art | Minha Estante</title>
     <link rel="stylesheet" href="../assets/css/style.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/minha-estante.css" />
   </head>
   <body>
     <header>
@@ -24,45 +25,88 @@
           type="text"
           id="search-input"
           placeholder="Buscar livros, filmes, séries, pessoas..."
-          oninput="searchBooks(this.value)"
-          onkeydown="handleSearchKey(event)"
-          data-testid="favorites-search-input"
+          data-testid="me-search-input"
         />
         <div id="suggestions" class="suggestions-list"></div>
       </div>
       <div class="nav-auth-area" data-auth-nav></div>
     </header>
 
-    <main class="post-shell">
-      <h1 class="favorites-title">Meus favoritos</h1>
-      <p class="favorites-desc">
-        Publicações e recomendações que você marcou para revisitar.
-      </p>
+    <main class="post-shell shelf-shell">
+      <section class="shelf-hero">
+        <h1 class="shelf-title" data-testid="me-title">Minha Estante</h1>
+        <p class="shelf-subtitle" data-testid="me-subtitle">
+          Tudo que você guardou — livros, filmes, séries, pessoas e coleções.
+        </p>
+      </section>
 
-      <section class="collections" data-testid="collections-section">
-        <div class="collections__header">
-          <h2>Minhas coleções</h2>
-          <a class="collections__new" href="collection-new.html" data-testid="col-new-btn">+ Nova coleção</a>
-        </div>
-        <form class="collections__form" id="col-form" data-testid="col-form" hidden>
-          <input type="text" class="input" id="col-name" placeholder='Ex: "Livros pra ler no verão"' maxlength="80" required data-testid="col-name" />
-          <input type="text" class="input" id="col-desc" placeholder="Descrição (opcional)" maxlength="280" data-testid="col-desc" />
-          <div class="collections__form-actions">
-            <button type="button" id="col-cancel" data-testid="col-cancel">Cancelar</button>
-            <button type="submit" class="settings-action-btn" data-testid="col-save">Criar</button>
+      <div id="me-loading" class="shelf-loading" data-testid="me-loading">Montando a sua estante…</div>
+
+      <div id="me-content" hidden>
+        <section class="shelf-section" data-testid="shelf-section-books" data-area="books" hidden>
+          <div class="shelf-section__head">
+            <div class="shelf-section__title">
+              <h2>Livros</h2>
+              <span class="shelf-section__count" data-role="count">0</span>
+            </div>
+            <div class="shelf-section__nav">
+              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-books-prev" aria-label="Anterior">←</button>
+              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-books-next" aria-label="Próximos">→</button>
+            </div>
           </div>
-        </form>
-        <div class="collections__list" id="col-list" data-testid="col-list"></div>
-      </section>
+          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-books-track"></div></div>
+        </section>
 
-      <section data-testid="favorites-all-section">
-        <h2 class="favorites-subtitle">Todos os favoritos</h2>
-        <div id="fav-loading" class="post-loading">Carregando…</div>
-        <div id="fav-empty" class="post-loading" data-testid="favorites-empty" hidden>
-          Você ainda não tem nada favoritado. Clique no coração de qualquer post pra guardar aqui.
+        <section class="shelf-section" data-testid="shelf-section-films" data-area="films" hidden>
+          <div class="shelf-section__head">
+            <div class="shelf-section__title"><h2>Filmes</h2><span class="shelf-section__count" data-role="count">0</span></div>
+            <div class="shelf-section__nav">
+              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-films-prev" aria-label="Anterior">←</button>
+              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-films-next" aria-label="Próximos">→</button>
+            </div>
+          </div>
+          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-films-track"></div></div>
+        </section>
+
+        <section class="shelf-section" data-testid="shelf-section-series" data-area="series" hidden>
+          <div class="shelf-section__head">
+            <div class="shelf-section__title"><h2>Séries</h2><span class="shelf-section__count" data-role="count">0</span></div>
+            <div class="shelf-section__nav">
+              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-series-prev" aria-label="Anterior">←</button>
+              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-series-next" aria-label="Próximos">→</button>
+            </div>
+          </div>
+          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-series-track"></div></div>
+        </section>
+
+        <section class="shelf-section" data-testid="shelf-section-people" data-area="people" hidden>
+          <div class="shelf-section__head">
+            <div class="shelf-section__title"><h2>Pessoas</h2><span class="shelf-section__count" data-role="count">0</span></div>
+            <div class="shelf-section__nav">
+              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-people-prev" aria-label="Anterior">←</button>
+              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-people-next" aria-label="Próximos">→</button>
+            </div>
+          </div>
+          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-people-track"></div></div>
+        </section>
+
+        <section class="shelf-section shelf-section--collections" data-testid="shelf-section-collections" hidden>
+          <div class="shelf-section__head">
+            <div class="shelf-section__title"><h2>Minhas coleções</h2><span class="shelf-section__count" data-role="count">0</span></div>
+            <div class="shelf-section__nav">
+              <a class="shelf-new-btn" href="collection-new.html" data-testid="shelf-new-collection">+ Nova coleção</a>
+              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-collections-prev" aria-label="Anterior">←</button>
+              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-collections-next" aria-label="Próximos">→</button>
+            </div>
+          </div>
+          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-collections-track"></div></div>
+        </section>
+
+        <div id="me-empty" class="shelf-total-empty" data-testid="me-empty" hidden>
+          <h3>Sua estante está vazia</h3>
+          <p>Explore a <a href="library.html">Estante geral</a> e clique no coração para guardar livros, filmes, séries e pessoas que você ama.</p>
         </div>
-        <div id="fav-list" class="network-feed__items" data-testid="favorites-list"></div>
-      </section>
+      </div>
     </main>
 
     <footer><p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
@@ -76,6 +120,6 @@
       mountAuthNav();
     </script>
     <script type="module" src="../assets/js/notifications.js"></script>
-      <script src="../assets/js/footer.js" type="module"></script>
-</body>
+    <script src="../assets/js/footer.js" type="module"></script>
+  </body>
 </html>

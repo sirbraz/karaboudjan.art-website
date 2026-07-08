@@ -1,42 +1,40 @@
 /*
- * favorites.js — Lists favorited posts + named collections management.
- * Reuses the network-post card style. Collections support drag-free reorder
- * via up/down arrows for accessibility.
+ * favorites.js — "Minha Estante" (rebrand from Favoritos).
+ * Renders the logged-in user's personal shelf:
+ *   - 4 area shelves (Livros / Filmes / Séries / Pessoas) — carousels of
+ *     favorited posts, 4 cards per view + prev/next arrows.
+ *   - 1 collections shelf — owner's collections (public + private), also
+ *     as a 4-card carousel.
+ *
+ * Each favorite card includes an inline "+ Adicionar à coleção" popover
+ * that lists the user's collections and a "+ Nova coleção" shortcut so
+ * organising favourites into named shelves takes one click.
  */
-import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
+import { API, auth, apiFetch, onAuthReady, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
-import { confirmDialog, promptDialog } from "./ui-modal.js";
+import { promptDialog, alertDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
-const loading = document.getElementById("fav-loading");
-const empty   = document.getElementById("fav-empty");
-const list    = document.getElementById("fav-list");
+const AREAS = ["books", "films", "series", "people"];
 
-// Collections DOM
-const colList = document.getElementById("col-list");
-const colForm = document.getElementById("col-form");
-const colCancel = document.getElementById("col-cancel");
-
-let allFavorites = [];   // array of post objects
-let collections = [];    // array of collection objects
+let allFavorites = [];
+let collections = [];
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => (
     { "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]
   ));
 }
-function fmtDate(iso) {
-  try { return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }); }
-  catch { return ""; }
-}
 function stripHtml(html) {
   const tmp = document.createElement("div");
   tmp.innerHTML = html || "";
   return (tmp.textContent || "").replace(/\s+/g, " ").trim();
 }
-
-// Small transient toast for add/remove feedback. Uses a single reusable
-// element so rapid successive toasts replace instead of stacking.
+function absUrl(url) {
+  if (!url) return "";
+  if (url.startsWith("/api/")) return `${API.replace(/\/api$/, "")}${url}`;
+  return url;
+}
 function showToast(message) {
   let node = document.getElementById("__karaboudjan_toast");
   if (!node) {
@@ -53,506 +51,340 @@ function showToast(message) {
   node._t = setTimeout(() => node.classList.remove("is-visible"), 2400);
 }
 
-function cardHTML(p, extra = "") {
+// ---------------------------------------------------------------------------
+// Card templates
+// ---------------------------------------------------------------------------
+function favoriteCardHTML(p) {
   const av = p.author_image
-    ? `<img class="network-post__avatar" src="${p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
-    : `<span class="network-post__avatar network-post__avatar--initial">${(p.author_name || p.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
+    ? `<img class="shelf-card__avatar" src="${p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image,{w:80,q:80})}" alt="" onerror="this.remove()"/>`
+    : `<span class="shelf-card__avatar shelf-card__avatar--initial">${(p.author_name || p.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
   const badge = p.author_is_curator
     ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
     : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
-  const kindLabel = p.kind === "recommendation" ? "Recomendação" : "Publicação";
   const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
-  const preview = rawPreview.slice(0, 200);
-  const previewTail = rawPreview.length > 200 ? "…" : "";
+  const preview = rawPreview.slice(0, 120);
+  const previewTail = rawPreview.length > 120 ? "…" : "";
+
+  // Cover mini — either the article's real cover or a color tile with the title's initial
+  const initial = (p.title || "?").trim().slice(0, 1).toUpperCase();
+  const coverInner = p.cover_image
+    ? `<img src="${absUrl(p.cover_image)}" alt="" onerror="this.remove()"/>`
+    : `<span class="shelf-card__cover-initial">${esc(initial)}</span>`;
+  const coverArea = p.area === "films" ? "films" : (p.area === "series" ? "series" : (p.area === "people" ? "people" : "books"));
+
   return `
-    <article class="network-post network-post--clickable" data-post-id="${p.id}" data-post-url="post.html?id=${encodeURIComponent(p.id)}" data-testid="favorite-post-${p.id}">
-      <header class="network-post__meta">
-        <a class="network-post__author" href="profile.html?u=${encodeURIComponent(p.author_username || '')}">
-          ${av}
-          <span class="network-post__name">${esc(p.author_name || p.author_username)}${badge}</span>
+    <article class="shelf-card" data-post-id="${p.id}" data-testid="shelf-card-${p.id}">
+      <div class="shelf-card__cover shelf-card__cover--${coverArea}">${coverInner}</div>
+      <div class="shelf-card__body">
+        <span class="shelf-card__area">${AREA_LABEL[p.area] || p.area}</span>
+        <a class="shelf-card__title-link" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="shelf-card-open-${p.id}">
+          <h3 class="shelf-card__title">${esc(p.title || "(sem título)")}</h3>
         </a>
-        <span class="network-post__area">${AREA_LABEL[p.area] || p.area}</span>
-        <span class="network-post__kind">${kindLabel}</span>
-        <time class="network-post__time">${fmtDate(p.created_at)}</time>
-      </header>
-      <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}">
-        <h3 class="network-post__title">${esc(p.title)}</h3>
-      </a>
-      <p class="network-post__body">${esc(preview)}${previewTail}</p>
-      <div class="network-post__stats">
-        <span class="stat"><span class="stat__icon">❤</span> ${p.favorite_count || 0}</span>
-        <span class="stat"><span class="stat__icon">💬</span> ${p.comment_count || 0}</span>
-        <span class="stat"><span class="stat__icon">${SHARE_SVG}</span> ${p.share_count || 0}</span>
+        <p class="shelf-card__preview">${esc(preview)}${previewTail}</p>
+        <div class="shelf-card__author">
+          ${av}
+          <span>${esc(p.author_name || p.author_username || 'Anônimo')}${badge}</span>
+        </div>
+        <div class="shelf-card__actions">
+          <button type="button" class="shelf-card__add-btn" data-role="add-to-col" data-post="${p.id}" data-testid="shelf-add-col-${p.id}" title="Adicionar à coleção">
+            <span aria-hidden="true">＋</span> Adicionar à coleção
+          </button>
+          <button type="button" class="shelf-card__fav-btn" data-role="unfav" data-post="${p.id}" data-testid="shelf-unfav-${p.id}" aria-label="Remover dos favoritos" title="Remover dos favoritos">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </div>
       </div>
-      <footer class="network-post__footer">${extra}
-        <button class="favorite-btn is-favorited" data-post="${p.id}" data-testid="favorites-remove-${p.id}" aria-label="Remover dos favoritos">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          <span>Favorito</span>
-        </button>
-      </footer>
     </article>`;
 }
 
+function collectionCardHTML(c) {
+  const items = c.items || [];
+  const preview = (c.preview_posts || []).slice(0, 4);
+  // 4-tile mini mosaic when preview available, else color tile with name initial
+  let coverInner;
+  if (c.cover_image) {
+    coverInner = `<img src="${absUrl(c.cover_image)}" alt="" onerror="this.remove()"/>`;
+  } else if (preview.length) {
+    const tiles = [];
+    for (let i = 0; i < 4; i++) {
+      const p = preview[i];
+      if (p && p.cover_image) {
+        tiles.push(`<span class="shelf-card__mosaic-tile"><img src="${absUrl(p.cover_image)}" alt="" onerror="this.remove()"/></span>`);
+      } else {
+        const areaColor = p?.area === "films" ? "#5B21B6" : (p?.area === "series" ? "#065F46" : (p?.area === "people" ? "#B45309" : "#0088A9"));
+        tiles.push(`<span class="shelf-card__mosaic-tile" style="background:${areaColor}"></span>`);
+      }
+    }
+    coverInner = `<div class="shelf-card__mosaic">${tiles.join("")}</div>`;
+  } else {
+    coverInner = `<span class="shelf-card__cover-initial">${esc((c.name || "?").slice(0,1).toUpperCase())}</span>`;
+  }
+  const badges = [];
+  if (c.is_private) badges.push('<span class="shelf-card__badge" title="Coleção privada">🔒</span>');
+  if (c.pinned_as_featured) badges.push('<span class="shelf-card__badge" title="Fixada como destaque">📌</span>');
+
+  return `
+    <article class="shelf-card shelf-card--collection" data-testid="shelf-collection-${c.id}">
+      <a class="shelf-card__cover-link" href="collection.html?id=${encodeURIComponent(c.id)}" data-testid="shelf-collection-open-${c.id}">
+        <div class="shelf-card__cover shelf-card__cover--collection">${coverInner}</div>
+      </a>
+      <div class="shelf-card__body">
+        <span class="shelf-card__area">${c.dominant_area ? AREA_LABEL[c.dominant_area] : "Coleção"}</span>
+        <a class="shelf-card__title-link" href="collection.html?id=${encodeURIComponent(c.id)}">
+          <h3 class="shelf-card__title">${esc(c.name || "Coleção")}${badges.join("")}</h3>
+        </a>
+        ${c.description ? `<p class="shelf-card__preview">${esc(c.description)}</p>` : ""}
+        <div class="shelf-card__meta">
+          <span>${items.length} ${items.length === 1 ? "item" : "itens"}</span>
+        </div>
+      </div>
+    </article>`;
+}
+
+// ---------------------------------------------------------------------------
+// Rendering pipeline
+// ---------------------------------------------------------------------------
 async function render() {
-  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  // Wait for Firebase Auth to hydrate from IndexedDB before deciding.
+  await new Promise((r) => { const un = onAuthReady((u) => { un(); r(u); }); });
   if (!auth.currentUser) { window.location.replace("/pages/login.html"); return; }
 
-  // Load collections FIRST so the "Add to collection" dropdown on each
-  // favorite card has options ready before the cards render.
-  await loadCollections();
-  await loadFavorites();
-}
+  const [rF, rC] = await Promise.all([
+    apiFetch("/favorites/me?limit=100"),
+    apiFetch("/collections/me"),
+  ]);
+  allFavorites = rF.ok ? ((await rF.json()).results || []) : [];
+  collections = rC.ok ? ((await rC.json()).results || []) : [];
 
-async function loadFavorites() {
-  try {
-    const r = await apiFetch("/favorites/me?limit=60");
-    if (!r.ok) throw new Error("load_failed");
-    const { results } = await r.json();
-    allFavorites = results;
-    loading.hidden = true;
-    if (!results.length) { empty.hidden = false; return; }
-    empty.hidden = true;
-    list.innerHTML = results.map((p) => cardHTML(p)).join("");
-    wireFavRemove(list);
-  } catch {
-    loading.textContent = "Não foi possível carregar seus favoritos.";
+  document.getElementById("me-loading").hidden = true;
+  document.getElementById("me-content").hidden = false;
+
+  const byArea = { books: [], films: [], series: [], people: [] };
+  for (const p of allFavorites) {
+    if (byArea[p.area]) byArea[p.area].push(p);
   }
+
+  let anyContent = false;
+  for (const area of AREAS) {
+    const section = document.querySelector(`[data-testid="shelf-section-${area}"]`);
+    const items = byArea[area];
+    if (!items.length) { section.hidden = true; continue; }
+    anyContent = true;
+    section.hidden = false;
+    section.querySelector('[data-role="count"]').textContent = items.length;
+    section.querySelector('[data-role="track"]').innerHTML = items.map(favoriteCardHTML).join("");
+    wireCarousel(section);
+  }
+
+  const colSection = document.querySelector('[data-testid="shelf-section-collections"]');
+  if (collections.length) {
+    anyContent = true;
+    colSection.hidden = false;
+    colSection.querySelector('[data-role="count"]').textContent = collections.length;
+    colSection.querySelector('[data-role="track"]').innerHTML = collections.map(collectionCardHTML).join("");
+    wireCarousel(colSection);
+  } else {
+    colSection.hidden = true;
+  }
+
+  document.getElementById("me-empty").hidden = anyContent;
+  wireGlobal();
 }
 
-function wireFavRemove(scope) {
-  scope.querySelectorAll(".favorite-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+// ---------------------------------------------------------------------------
+// Carousel — scroll by exactly the width of the visible viewport
+// ---------------------------------------------------------------------------
+function wireCarousel(section) {
+  const track = section.querySelector('[data-role="track"]');
+  const prev = section.querySelector('[data-dir="prev"]');
+  const next = section.querySelector('[data-dir="next"]');
+
+  const updateArrows = () => {
+    const atStart = track.scrollLeft <= 4;
+    const atEnd   = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    prev.disabled = atStart;
+    next.disabled = atEnd;
+  };
+
+  const scrollByAmount = (dir) => {
+    // Prefer scrolling by whole "cards" — measure the first card's width + gap
+    const first = track.querySelector(".shelf-card");
+    if (!first) return;
+    const style = getComputedStyle(track);
+    const gap = parseFloat(style.columnGap || style.gap || "16") || 16;
+    const step = (first.getBoundingClientRect().width + gap) * (dir === "prev" ? -1 : 1);
+    track.scrollBy({ left: step, behavior: "smooth" });
+  };
+
+  prev.addEventListener("click", () => scrollByAmount("prev"));
+  next.addEventListener("click", () => scrollByAmount("next"));
+  track.addEventListener("scroll", updateArrows, { passive: true });
+  // Recompute after content settles (fonts etc.)
+  requestAnimationFrame(updateArrows);
+  setTimeout(updateArrows, 300);
+}
+
+// ---------------------------------------------------------------------------
+// Global wiring — unfavorite / add-to-collection popover
+// ---------------------------------------------------------------------------
+let openPopover = null;
+
+function wireGlobal() {
+  document.addEventListener("click", async (e) => {
+    // Close any open popover when clicking outside
+    if (openPopover && !e.target.closest(".shelf-popover") && !e.target.closest('[data-role="add-to-col"]')) {
+      openPopover.remove();
+      openPopover = null;
+    }
+
+    const btn = e.target.closest("[data-role]");
+    if (!btn) return;
+    const role = btn.dataset.role;
+    const pid = btn.dataset.post;
+
+    if (role === "unfav") {
       btn.disabled = true;
-      try {
-        const r = await apiFetch(`/favorites/${btn.dataset.post}`, { method: "DELETE" });
-        if (r.ok) {
-          const card = btn.closest("article.network-post");
-          card?.remove();
-          allFavorites = allFavorites.filter((f) => f.id !== btn.dataset.post);
-          if (!list.querySelector("article.network-post")) empty.hidden = false;
-        }
-      } finally { btn.disabled = false; }
-    });
-  });
-  // Make the whole card clickable — ignore descendants that are naturally
-  // interactive (links, buttons, controls).
-  scope.querySelectorAll("article.network-post--clickable").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.target.closest("a, button, input, textarea, select, details, summary")) return;
-      const url = card.dataset.postUrl;
-      if (url) window.location.href = url;
-    });
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Collections
-// ---------------------------------------------------------------------------
-
-async function loadCollections() {
-  try {
-    const r = await apiFetch("/collections/me");
-    if (!r.ok) throw new Error("load_failed");
-    const { results } = await r.json();
-    collections = results;
-    renderCollections();
-  } catch { colList.innerHTML = ""; }
-}
-
-function renderMiniCover(items) {
-  // Get up to 4 post objects
-  const posts = items.slice(0, 4).map((it) => allFavorites.find((f) => f.id === it.post_id)).filter(Boolean);
-  if (posts.length === 0) {
-    return `<div class="col-card__mini-cover col-card__mini-cover--empty"></div>`;
-  }
-  const cells = posts.map((p) => {
-    const initial = (p.author_name || p.author_username || "?").trim().slice(0,1).toUpperCase();
-    if (p.author_image) {
-      const src = p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image, {w:100,q:80});
-      return `<div class="col-card__mini-cell"><img src="${src}" alt="" onerror="this.remove()"/></div>`;
-    }
-    const area = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
-    return `<div class="col-card__mini-cell" style="background:linear-gradient(135deg, ${area}, #24252A)">${initial}</div>`;
-  }).join("");
-  return `<div class="col-card__mini-cover col-card__mini-cover--n${posts.length}">${cells}</div>`;
-}
-
-function renderCollections() {
-  if (!collections.length) {
-    colList.innerHTML = `<div class="collections__empty" data-testid="col-empty">Nenhuma coleção ainda. Crie uma para organizar seus favoritos.</div>`;
-    return;
-  }
-  colList.innerHTML = collections.map((c, idx) => `
-    <details class="col-card" data-col-id="${c.id}" data-testid="col-card-${c.id}">
-      <summary>
-        ${renderMiniCover(c.items || [])}
-        <div class="col-card__title">
-          <span>${esc(c.name)}${c.is_private ? ` <span class="col-card__priv" title="Coleção privada — só você vê" data-testid="col-priv-${c.id}">🔒</span>` : ""}</span>
-          <span class="col-card__count" data-testid="col-count-${c.id}">${(c.items || []).length} posts</span>
-        </div>
-        <div class="col-card__desc">${esc(c.description || "")}</div>
-        <div class="col-card__actions">
-          <button class="col-card__move" data-dir="up" data-testid="col-move-up-${c.id}" title="Mover para cima" ${idx === 0 ? "disabled" : ""}>▲</button>
-          <button class="col-card__move" data-dir="down" data-testid="col-move-down-${c.id}" title="Mover para baixo" ${idx === collections.length - 1 ? "disabled" : ""}>▼</button>
-          <a class="col-card__public" href="collection.html?id=${encodeURIComponent(c.id)}" data-testid="col-public-${c.id}" title="Abrir página da coleção">Ver coleção →</a>
-          <button class="col-card__rename" data-testid="col-rename-${c.id}" title="Renomear">✎</button>
-          <button class="col-card__delete" data-testid="col-delete-${c.id}" title="Apagar">×</button>
-        </div>
-      </summary>
-      <div class="col-card__items" data-col-items="${c.id}"></div>
-    </details>
-  `).join("");
-
-  // Wire expansion (lazy load items on open) + rename + delete + reorder
-  colList.querySelectorAll("details.col-card").forEach((det) => {
-    const cid = det.dataset.colId;
-    det.addEventListener("toggle", () => {
-      if (det.open) renderCollectionItems(cid);
-    });
-    det.querySelector(".col-card__rename").addEventListener("click", async (e) => {
-      e.preventDefault();
-      const c = collections.find((x) => x.id === cid);
-      const name = await promptDialog({
-        title: "Renomear coleção",
-        message: "Escolha um novo nome para essa coleção.",
-        defaultValue: c?.name || "",
-        placeholder: "Nome da coleção",
-        confirmLabel: "Renomear",
-        validate: (v) => {
-          const s = (v || "").trim();
-          if (s.length < 2) return "Digite pelo menos 2 caracteres.";
-          if (s.length > 80) return "Máximo de 80 caracteres.";
-          return null;
-        },
-      });
-      if (name === null) return;
-      renameCollection(cid, name.trim());
-    });
-    det.querySelector(".col-card__delete").addEventListener("click", async (e) => {
-      e.preventDefault();
-      const c = collections.find((x) => x.id === cid);
-      const ok = await confirmDialog({
-        title: "Apagar coleção",
-        message: `Tem certeza de que quer apagar a coleção "${c?.name || ''}"?\nEsta ação não pode ser desfeita — os posts continuam nos favoritos, mas a coleção some.`,
-        confirmLabel: "Apagar",
-        cancelLabel: "Cancelar",
-        danger: true,
-      });
-      if (!ok) return;
-      deleteCollection(cid);
-    });
-    det.querySelector(".col-card__public").addEventListener("click", (e) => {
-      e.stopPropagation(); // avoid toggling <details>
-    });
-    det.querySelectorAll(".col-card__move").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        moveCollection(cid, btn.dataset.dir);
-      });
-    });
-  });
-}
-
-function renderCollectionItems(cid) {
-  const c = collections.find((x) => x.id === cid);
-  if (!c) return;
-  const box = colList.querySelector(`[data-col-items="${cid}"]`);
-  if (!box) return;
-  const items = c.items || [];
-  const itemsBlockId = `col-items-body-${cid}`;
-  const emptyBlock = !items.length
-    ? `<div class="col-empty-slot" data-testid="col-empty-${cid}">Ainda não há posts nessa coleção. Adicione a partir dos seus favoritos abaixo.</div>`
-    : items.map((it) => {
-        const p = allFavorites.find((f) => f.id === it.post_id);
-        if (!p) return `<div class="col-item col-item--missing" data-testid="col-item-missing-${it.post_id}">Post indisponível</div>`;
-        return `
-          <div class="col-item" draggable="true" data-post-id="${p.id}" data-testid="col-item-${p.id}">
-            <span class="col-item__drag" aria-hidden="true">⋮⋮</span>
-            <a class="col-item__link" href="post.html?id=${encodeURIComponent(p.id)}">
-              <strong>${esc(p.title)}</strong>
-              <span>por ${esc(p.author_name || p.author_username)}</span>
-            </a>
-            <button class="col-item__remove" data-post="${p.id}" data-testid="col-remove-${p.id}">Remover</button>
-          </div>`;
-      }).join("");
-
-  box.innerHTML = `
-    <div class="col-item-adder" data-testid="col-item-adder-${cid}">
-      <div class="col-item-adder__head">
-        <span class="col-item-adder__title">Adicionar à coleção</span>
-        <div class="col-item-adder__mode" role="tablist" aria-label="Fonte de conteúdo">
-          <button type="button" class="col-item-adder__mode-btn is-active" data-role="mode-fav" data-testid="col-adder-mode-fav-${cid}" role="tab" aria-selected="true">Meus favoritos</button>
-          <button type="button" class="col-item-adder__mode-btn" data-role="mode-all" data-testid="col-adder-mode-all-${cid}" role="tab" aria-selected="false">Todo o Karaboudjan${c.dominant_area ? ` · ${AREA_LABEL[c.dominant_area] || c.dominant_area}` : ""}</button>
-        </div>
-      </div>
-      <input type="text" class="col-item-adder__search"
-             placeholder="Buscar por título ou autor…"
-             data-role="adder-search" data-testid="col-adder-search-${cid}" />
-      <div class="col-item-adder__list" data-role="adder-list" data-testid="col-adder-list-${cid}"></div>
-    </div>
-    <div id="${itemsBlockId}">${emptyBlock}</div>
-  `;
-
-  wireItemAdder(box, cid);
-  const inner = box.querySelector(`#${itemsBlockId}`);
-  if (inner) {
-    wireDragDrop(inner, cid);
-    inner.querySelectorAll(".col-item__remove").forEach((b) =>
-      b.addEventListener("click", () => removeItemFromCollection(cid, b.dataset.post))
-    );
-  }
-}
-
-function wireItemAdder(box, cid) {
-  const searchEl = box.querySelector('[data-role="adder-search"]');
-  const listEl   = box.querySelector('[data-role="adder-list"]');
-  const modeFavBtn = box.querySelector('[data-role="mode-fav"]');
-  const modeAllBtn = box.querySelector('[data-role="mode-all"]');
-  if (!searchEl || !listEl) return;
-
-  // Mode: "fav" = search among user's favorites; "all" = search all
-  // Karaboudjan posts filtered by the collection's dominant_area.
-  let mode = "fav";
-  let allPostsCache = null;  // cached "Todo o Karaboudjan" pool (fetched on demand)
-
-  const setActiveTab = (active) => {
-    modeFavBtn.classList.toggle("is-active", active === "fav");
-    modeFavBtn.setAttribute("aria-selected", active === "fav" ? "true" : "false");
-    modeAllBtn.classList.toggle("is-active", active === "all");
-    modeAllBtn.setAttribute("aria-selected", active === "all" ? "true" : "false");
-  };
-
-  const fetchAllPool = async () => {
-    if (allPostsCache) return allPostsCache;
-    const c = collections.find((x) => x.id === cid);
-    const params = new URLSearchParams({ limit: "100" });
-    if (c?.dominant_area) params.set("area", c.dominant_area);
-    try {
-      const r = await apiFetch(`/posts?${params.toString()}`);
+      const r = await apiFetch(`/favorites/${pid}`, { method: "DELETE" });
       if (r.ok) {
-        allPostsCache = (await r.json()).results || [];
+        btn.closest("article.shelf-card")?.remove();
+        allFavorites = allFavorites.filter((f) => f.id !== pid);
+        // If the shelf becomes empty, hide it
+        for (const area of AREAS) {
+          const sec = document.querySelector(`[data-testid="shelf-section-${area}"]`);
+          if (sec && !sec.querySelector(".shelf-card")) sec.hidden = true;
+        }
       } else {
-        allPostsCache = [];
+        btn.disabled = false;
       }
-    } catch { allPostsCache = []; }
-    return allPostsCache;
-  };
-
-  const renderResults = async () => {
-    const c = collections.find((x) => x.id === cid);
-    const inColl = new Set((c?.items || []).map((it) => it.post_id));
-    const q = (searchEl.value || "").trim().toLowerCase();
-    let pool;
-    if (mode === "fav") {
-      pool = allFavorites.filter((p) => !inColl.has(p.id));
-    } else {
-      // Loading state before fetch resolves
-      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-loading-${cid}">Carregando publicações…</div>`;
-      const all = await fetchAllPool();
-      pool = all.filter((p) => !inColl.has(p.id) && !p.archived);
-    }
-    const filtered = q
-      ? pool.filter((p) =>
-          (p.title || "").toLowerCase().includes(q) ||
-          (p.author_name || "").toLowerCase().includes(q) ||
-          (p.author_username || "").toLowerCase().includes(q))
-      : pool;
-    if (!filtered.length) {
-      const emptyMsg = mode === "fav"
-        ? (pool.length === 0
-            ? "Todos os seus favoritos já estão nessa coleção. Troque para \"Todo o Karaboudjan\" acima para adicionar mais."
-            : "Nenhum favorito bate com essa busca.")
-        : (q ? "Nenhuma publicação bate com essa busca." : "Não há publicações disponíveis nessa categoria ainda.");
-      listEl.innerHTML = `<div class="col-item-adder__empty" data-testid="col-adder-empty-${cid}">${emptyMsg}</div>`;
       return;
     }
-    listEl.innerHTML = filtered.slice(0, 25).map((p) => `
-      <div class="col-item-adder__row" data-post-id="${p.id}" data-testid="col-adder-row-${p.id}">
-        <div class="col-item-adder__row-meta">
-          <div class="col-item-adder__row-title">${esc(p.title || "(sem título)")}</div>
-          <div class="col-item-adder__row-sub">${esc(p.author_name || p.author_username || "")} · ${AREA_LABEL[p.area] || p.area}</div>
-        </div>
-        <button class="col-item-adder__add-btn" data-post="${p.id}" data-testid="col-adder-add-${p.id}">＋ Adicionar</button>
-      </div>
-    `).join("");
-    listEl.querySelectorAll(".col-item-adder__add-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        btn.disabled = true;
-        btn.textContent = "✓ Adicionado";
-        const savedSearch = searchEl.value;
-        const savedMode = mode;
-        try {
-          const r = await apiFetch(`/collections/${cid}/items`, {
-            method: "POST", body: JSON.stringify({ post_id: btn.dataset.post }),
-          });
-          if (r.ok) {
-            const updated = await r.json();
-            const c = collections.find((x) => x.id === cid);
-            if (c) c.items = updated.items;
-            // Update the count in this card's summary without collapsing anything
-            const det = colList.querySelector(`details[data-col-id="${cid}"]`);
-            const countEl = det?.querySelector(`[data-testid="col-count-${cid}"]`);
-            if (countEl) countEl.textContent = `${(c?.items || []).length} posts`;
-            showToast(`Item adicionado a "${c?.name || 'coleção'}" ✓`);
-            // Re-render items + adder inside this card — restore search state
-            renderCollectionItems(cid);
-            // After re-render, restore state
-            const newBox = colList.querySelector(`[data-col-items="${cid}"]`);
-            const newSearch = newBox?.querySelector('[data-role="adder-search"]');
-            const newFavBtn = newBox?.querySelector('[data-role="mode-fav"]');
-            const newAllBtn = newBox?.querySelector('[data-role="mode-all"]');
-            if (newSearch) newSearch.value = savedSearch;
-            if (savedMode === "all" && newAllBtn) newAllBtn.click();
-            else if (newSearch && savedSearch) newSearch.dispatchEvent(new Event("input"));
-          } else {
-            btn.disabled = false;
-            btn.textContent = "＋ Adicionar";
-          }
-        } catch {
-          btn.disabled = false;
-          btn.textContent = "＋ Adicionar";
+
+    if (role === "add-to-col") {
+      e.preventDefault();
+      openAddToCollectionPopover(btn, pid);
+      return;
+    }
+  });
+}
+
+function openAddToCollectionPopover(anchor, postId) {
+  if (openPopover) { openPopover.remove(); openPopover = null; }
+
+  const pop = document.createElement("div");
+  pop.className = "shelf-popover";
+  pop.setAttribute("role", "menu");
+  pop.dataset.testid = `shelf-popover-${postId}`;
+
+  const inColSet = new Set();
+  for (const c of collections) {
+    if ((c.items || []).some((it) => it.post_id === postId)) inColSet.add(c.id);
+  }
+
+  const items = collections.length
+    ? collections.map((c) => `
+        <button type="button" class="shelf-popover__item ${inColSet.has(c.id) ? 'is-in' : ''}"
+                data-col-id="${c.id}" data-testid="shelf-popover-col-${c.id}"
+                ${inColSet.has(c.id) ? 'disabled title="Já está nesta coleção"' : ''}>
+          <span class="shelf-popover__item-name">${esc(c.name || "Coleção")}${c.is_private ? ' <span class="shelf-popover__lock">🔒</span>' : ''}</span>
+          <span class="shelf-popover__item-count">${(c.items || []).length}</span>
+          ${inColSet.has(c.id) ? '<span class="shelf-popover__check" aria-hidden="true">✓</span>' : ''}
+        </button>`).join("")
+    : `<div class="shelf-popover__empty">Nenhuma coleção ainda.</div>`;
+
+  pop.innerHTML = `
+    <div class="shelf-popover__head">Adicionar a</div>
+    <div class="shelf-popover__list">${items}</div>
+    <button type="button" class="shelf-popover__new" data-role="popover-new" data-testid="shelf-popover-new">
+      <span aria-hidden="true">＋</span> Nova coleção
+    </button>
+  `;
+
+  document.body.appendChild(pop);
+  openPopover = pop;
+
+  // Position anchored to the button
+  const rect = anchor.getBoundingClientRect();
+  const popRect = pop.getBoundingClientRect();
+  let top = rect.bottom + window.scrollY + 6;
+  let left = rect.left + window.scrollX;
+  if (left + popRect.width > window.innerWidth - 16) {
+    left = window.innerWidth - popRect.width - 16;
+  }
+  pop.style.top = `${top}px`;
+  pop.style.left = `${left}px`;
+
+  // Wire item click
+  pop.querySelectorAll(".shelf-popover__item[data-col-id]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const cid = el.dataset.colId;
+      el.disabled = true;
+      try {
+        const r = await apiFetch(`/collections/${cid}/items`, {
+          method: "POST",
+          body: JSON.stringify({ post_id: postId }),
+        });
+        if (r.ok) {
+          const updated = await r.json();
+          const c = collections.find((x) => x.id === cid);
+          if (c) c.items = updated.items;
+          const cname = c?.name || "coleção";
+          showToast(`Adicionado a "${cname}" ✓`);
+          pop.remove();
+          openPopover = null;
+        } else {
+          el.disabled = false;
         }
-      });
-    });
-  };
-  let searchTimer;
-  searchEl.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderResults, 200);
-  });
-  modeFavBtn.addEventListener("click", () => { mode = "fav"; setActiveTab("fav"); renderResults(); });
-  modeAllBtn.addEventListener("click", () => { mode = "all"; setActiveTab("all"); renderResults(); });
-  renderResults();
-}
-
-function wireDragDrop(container, cid) {
-  let dragEl = null;
-  container.querySelectorAll(".col-item[draggable='true']").forEach((el) => {
-    el.addEventListener("dragstart", (e) => {
-      dragEl = el;
-      el.classList.add("is-dragging");
-      e.dataTransfer.effectAllowed = "move";
-      // Firefox requires data to be set
-      try { e.dataTransfer.setData("text/plain", el.dataset.postId); } catch { void 0; }
-    });
-    el.addEventListener("dragend", () => {
-      el.classList.remove("is-dragging");
-      container.querySelectorAll(".is-drop-target").forEach((n) => n.classList.remove("is-drop-target"));
-      persistOrder(container, cid);
-    });
-    el.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      const target = e.currentTarget;
-      if (!dragEl || dragEl === target) return;
-      target.classList.add("is-drop-target");
-      const rect = target.getBoundingClientRect();
-      const middle = rect.top + rect.height / 2;
-      if (e.clientY < middle) {
-        target.parentNode.insertBefore(dragEl, target);
-      } else {
-        target.parentNode.insertBefore(dragEl, target.nextSibling);
-      }
-    });
-    el.addEventListener("dragleave", (e) => {
-      e.currentTarget.classList.remove("is-drop-target");
-    });
-    el.addEventListener("drop", (e) => {
-      e.preventDefault();
-      e.currentTarget.classList.remove("is-drop-target");
+      } catch { el.disabled = false; }
     });
   });
-}
 
-async function persistOrder(container, cid) {
-  const order = Array.from(container.querySelectorAll(".col-item[data-post-id]")).map((el) => el.dataset.postId);
-  const c = collections.find((x) => x.id === cid);
-  if (c) c.items = order.map((pid) => ({ post_id: pid }));
-  try {
-    await apiFetch(`/collections/${cid}/reorder`, {
-      method: "POST", body: JSON.stringify({ post_ids: order }),
+  // "+ Nova coleção"
+  pop.querySelector('[data-role="popover-new"]').addEventListener("click", async () => {
+    const name = await promptDialog({
+      title: "Nova coleção",
+      message: "Dê um nome para a sua nova coleção — ela vai começar já com este item.",
+      placeholder: "Ex: Livros pra ler no verão",
+      confirmLabel: "Criar coleção",
+      validate: (v) => {
+        const s = (v || "").trim();
+        if (s.length < 2) return "Digite pelo menos 2 caracteres.";
+        if (s.length > 80) return "Máximo 80 caracteres.";
+        return null;
+      },
     });
-  } catch { void 0; }
-}
-
-async function removeItemFromCollection(cid, postId) {
-  try {
-    const r = await apiFetch(`/collections/${cid}/items/${encodeURIComponent(postId)}`, { method: "DELETE" });
-    if (!r.ok) return;
-    const c = collections.find((x) => x.id === cid);
-    if (c) c.items = (c.items || []).filter((i) => i.post_id !== postId);
-    // Update just the count in the summary + re-render items in this card
-    const det = colList.querySelector(`details[data-col-id="${cid}"]`);
-    const countEl = det?.querySelector(`[data-testid="col-count-${cid}"]`);
-    if (countEl) countEl.textContent = `${(c?.items || []).length} posts`;
-    renderCollectionItems(cid);
-  } catch { void 0; }
-}
-
-async function renameCollection(cid, name) {
-  try {
-    const r = await apiFetch(`/collections/${cid}`, {
-      method: "PATCH", body: JSON.stringify({ name }),
-    });
-    if (!r.ok) return;
-    const c = collections.find((x) => x.id === cid);
-    if (c) c.name = name;
-    renderCollections();
-  } catch { void 0; }
-}
-
-async function deleteCollection(cid) {
-  try {
-    const r = await apiFetch(`/collections/${cid}`, { method: "DELETE" });
-    if (!r.ok) return;
-    collections = collections.filter((x) => x.id !== cid);
-    renderCollections();
-  } catch { void 0; }
-}
-
-async function moveCollection(cid, dir) {
-  const idx = collections.findIndex((x) => x.id === cid);
-  if (idx < 0) return;
-  const swapWith = dir === "up" ? idx - 1 : idx + 1;
-  if (swapWith < 0 || swapWith >= collections.length) return;
-  // Swap in local array
-  const arr = [...collections];
-  [arr[idx], arr[swapWith]] = [arr[swapWith], arr[idx]];
-  collections = arr;
-  renderCollections();
-  // Persist new order
-  const ids = collections.map((c) => c.id);
-  try {
-    await apiFetch("/collections/reorder", {
-      method: "POST", body: JSON.stringify({ col_ids: ids }),
-    });
-  } catch { void 0; }
-}
-
-// The "+ Nova coleção" button is now an anchor pointing directly at
-// collection-new.html (which has the full form with area + private toggle),
-// so we no longer show/hide an inline form here. Keep the form node in the
-// DOM (hidden) for backward compat; nothing else references it.
-if (colForm) colForm.hidden = true;
-if (colCancel) colCancel.addEventListener("click", () => { if (colForm) colForm.hidden = true; });
-if (colForm) {
-  colForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = document.getElementById("col-name").value.trim();
-    const desc = document.getElementById("col-desc").value.trim();
-    if (!name) return;
+    if (name === null) return;
     try {
-      const r = await apiFetch("/collections", {
-        method: "POST", body: JSON.stringify({ name, description: desc }),
+      const rC = await apiFetch("/collections", {
+        method: "POST", body: JSON.stringify({ name: name.trim() }),
       });
-      if (!r.ok) return;
-      const newCol = await r.json();
+      if (!rC.ok) {
+        await alertDialog({ title: "Erro", message: "Não foi possível criar a coleção." });
+        return;
+      }
+      const newCol = await rC.json();
+      // Add the item
+      const rI = await apiFetch(`/collections/${newCol.id}/items`, {
+        method: "POST", body: JSON.stringify({ post_id: postId }),
+      });
+      if (rI.ok) {
+        const updated = await rI.json();
+        newCol.items = updated.items;
+      }
       collections.push(newCol);
-      colForm.hidden = true;
-      colForm.reset();
-      renderCollections();
-    } catch { void 0; }
+      showToast(`"${newCol.name}" criada com este item ✓`);
+      pop.remove();
+      openPopover = null;
+      // Show/update the Collections section
+      const colSection = document.querySelector('[data-testid="shelf-section-collections"]');
+      if (colSection) {
+        colSection.hidden = false;
+        colSection.querySelector('[data-role="count"]').textContent = collections.length;
+        colSection.querySelector('[data-role="track"]').innerHTML = collections.map(collectionCardHTML).join("");
+        wireCarousel(colSection);
+      }
+    } catch (e) {
+      await alertDialog({ title: "Erro", message: `Falha: ${e.message}` });
+    }
   });
 }
 
