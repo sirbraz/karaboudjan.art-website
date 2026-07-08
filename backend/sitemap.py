@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 sitemap_router = APIRouter()
 
 USERS_COL = "Users"
-POSTS_COL = "posts"
+POSTS_COL = "curator_posts"
 COLLECTIONS_COL = "favorite_collections"
 
 # Static evergreen pages — updated once a month unless the marketing

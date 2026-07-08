@@ -508,6 +508,7 @@ from search_index_admin import search_admin_router as _search_admin_router  # no
 from moderation import mod_router as _mod_router  # noqa: E402
 from access_streak import streak_router as _streak_router  # noqa: E402
 from sitemap import sitemap_router as _sitemap_router  # noqa: E402
+from community_stats import community_router as _community_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -539,6 +540,8 @@ app.include_router(_mod_router)
 app.include_router(_streak_router)
 # Dynamic SEO sitemap — mounts under /api/sitemap.xml.
 api_router.include_router(_sitemap_router)
+# Public community stats — mounts under /api/community/stats.
+api_router.include_router(_community_router)
 
 # Include the router in the main app
 app.include_router(api_router)

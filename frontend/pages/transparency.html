@@ -39,6 +39,37 @@
       <div class="transparency-meta" id="transparency-meta" data-testid="transparency-meta"></div>
     </section>
 
+    <!-- Comunidade em números — vitrine viva do site.
+         Números vêm de /api/community/stats (cache 5min server-side) e são
+         animados na entrada com count-up (mesma vibe do momento dopamina
+         dos badges). Cria efeito "comunidade viva" pra visitantes novos
+         e alimenta o SEO com dados frescos toda vez que o Google recrawl. -->
+    <section class="community-counters" data-testid="community-counters" aria-label="Comunidade em números">
+      <h2 class="community-counters__title">
+        <span aria-hidden="true">◈</span> Comunidade em números
+      </h2>
+      <p class="community-counters__lead">Atualizado ao vivo. Sem métrica de vaidade — só o que existe de verdade.</p>
+      <div class="community-counters__grid">
+        <div class="ccnt-card" data-testid="ccnt-curators">
+          <div class="ccnt-card__num" data-role="num" data-to="0">—</div>
+          <div class="ccnt-card__label">Curadores</div>
+        </div>
+        <div class="ccnt-card" data-testid="ccnt-posts">
+          <div class="ccnt-card__num" data-role="num" data-to="0">—</div>
+          <div class="ccnt-card__label">Publicações</div>
+        </div>
+        <div class="ccnt-card" data-testid="ccnt-collections">
+          <div class="ccnt-card__num" data-role="num" data-to="0">—</div>
+          <div class="ccnt-card__label">Coleções</div>
+        </div>
+        <div class="ccnt-card" data-testid="ccnt-comments">
+          <div class="ccnt-card__num" data-role="num" data-to="0">—</div>
+          <div class="ccnt-card__label">Comentários</div>
+        </div>
+      </div>
+      <p class="community-counters__hint" data-role="ccnt-updated" data-testid="ccnt-updated" aria-live="polite"></p>
+    </section>
+
     <section class="transparency-summary" id="transparency-summary" data-testid="transparency-summary">
       <div class="tsum-card">
         <div class="tsum-card__num" id="tsum-total-posts">—</div>

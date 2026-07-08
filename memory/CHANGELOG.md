@@ -1,5 +1,46 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 58 — Fix: modo foco do editor + Comunidade em números (08 Jul 2026)
+
+### 🐛 Bug fix — modo "Foco" do editor
+- **Problema reportado com screenshot**: quando o modo foco era ativado a partir de dentro do modal de edição, o editor aparecia com todo o conteúdo borrado ("blur effect" inteiro sobre o texto).
+- **Root cause**: `.edit-modal__backdrop` tem `backdrop-filter: blur(4px)` (z-index 220 dentro de `.edit-modal` position fixed). Quando o editor entra em foco, ele fica `position: fixed z-index: 4100`, MAS como está aninhado dentro do `.edit-modal` (z-index: 220), o Rich Editor é limitado ao stacking context da modal parent. Resultado: a backdrop-blur do modo foco (z-index 4090) fica ACIMA do editor pintado dentro da stack da modal parent → editor pintado atrás da blur.
+- **Fix**: **portal DOM** — quando ativa foco, movemos o `host` do editor para `document.body` (escapa qualquer stacking context de ancestral). Ao sair, restauramos para o `parentNode` original via snapshot `{ parent, nextSibling }`. Try/catch protege contra parent removido.
+- **Bonus**: `Escape` agora usa `capture: true` + `stopPropagation()` → sai só do modo foco sem também fechar o modal parent. Sensação: cascata de camadas Esc por Esc.
+- Verificado em: post-edit-modal (o cenário do bug reportado) em desktop 1440 + mobile 390. Editor renderiza limpo, backdrop escurece só o modal por trás, DOM restaura ao sair.
+
+### 🌐 Comunidade em números (transparency page)
+- **Novo endpoint** `GET /api/community/stats` (`community_stats.py`) — retorna `{ curators, posts, collections, comments, generated_at }`.
+- Usa **Firestore Count Aggregations** (`.count().get()`) — 1 read por métrica independente do volume da coleção, muito mais barato que streaming.
+- Cache in-process 5 min → picos de tráfego não estressam Firestore budget.
+- Fallback resiliente: qualquer subquery que falhe retorna `null` na chave e o frontend mostra `—`.
+- **UI na `transparency.html`**: nova seção "◈ Comunidade em números" logo depois do hero, com grid de 4 cards (cream + gold accent, coerente com o design system).
+- **Count-up com IntersectionObserver**: os números só animam quando a seção entra em viewport — usuário chegando via deep link ainda vê a animação, não perde o momento dopamina.
+- **Legenda "Atualizado há X min"** — honesto sobre a idade dos dados sem quebrar o efeito ao vivo.
+- **Responsivo**: 4 cols desktop → 2×2 tablet/mobile → padding reduzido em ≤480px.
+- `prefers-reduced-motion` desativa animação (número final aparece direto).
+
+### 🐛 Bug fix bonus (descoberto durante desenvolvimento)
+- `sitemap.py` estava usando `POSTS_COL = "posts"` mas a coleção correta é `"curator_posts"`. Sitemap agora inclui os posts reais (25 no test env, antes: 0).
+
+### 🧪 Testes
+- `tests/test_community_stats.py` (NEW, **4/4 passando**):
+  - Endpoint retorna todas as chaves esperadas
+  - Todos os counts são int >= 0 ou None (fallback)
+  - Cache mantém `generated_at` estável entre requests back-to-back
+  - Pelo menos `curators >= 1` (qa_alice sempre existe)
+- Regressão: 23/23 verdes na bateria (`test_community_stats` + `test_seo_sitemap` + `test_social_og`).
+
+### Files touched
+- `frontend/assets/js/editor-lib.js` (portal DOM + Escape stopPropagation)
+- `backend/community_stats.py` (NEW, 100 linhas)
+- `backend/server.py` (import + include_router)
+- `backend/sitemap.py` (correção `POSTS_COL = "curator_posts"`)
+- `frontend/pages/transparency.html` (nova seção `.community-counters`)
+- `frontend/assets/js/transparency.js` (fetch + count-up + IntersectionObserver)
+- `frontend/assets/css/transparency.css` (+ 105 linhas: `.community-counters`, `.ccnt-card`, responsividade)
+- `backend/tests/test_community_stats.py` (NEW, 4 testes)
+
 ## Iteração 57 — Sitemap XML dinâmico + robots.txt (08 Jul 2026)
 
 ### 🌐 SEO discovery

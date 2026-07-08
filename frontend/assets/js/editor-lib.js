@@ -369,8 +369,17 @@ export function mountRichEditor(host, opts = {}) {
   // page header/sidebar so the caller can concentrate on long-form text.
   // Works great combined with preview split-pane. Escape exits. A single
   // <div class="rich-editor-focus-backdrop"> is added to body when active.
+  //
+  // ⚠️ Portal: when focus is turned on we relocate the editor host to
+  //   `document.body`. This escapes any ancestor stacking context /
+  //   containing-block trap (e.g. a parent `.edit-modal` with z-index 220
+  //   + `backdrop-filter` on its own backdrop, which used to render our
+  //   fixed-positioned focus panel *behind* the blurred backdrop). On exit
+  //   we restore the host to its original DOM position so the caller's
+  //   layout keeps working. Event listeners survive DOM moves.
   const focusBtn = host.querySelector('[data-cmd="focus"]');
   let focusBackdrop = null;
+  let focusOrigin = null;  // { parent, nextSibling } snapshot for restore
   const isFocusOn = () => host.classList.contains("rich-editor--focus");
   const setFocus = (on) => {
     host.classList.toggle("rich-editor--focus", !!on);
@@ -379,20 +388,35 @@ export function mountRichEditor(host, opts = {}) {
       focusBtn.classList.toggle("is-active", !!on);
     }
     if (on) {
+      // Snapshot original DOM position before we portal to body.
+      focusOrigin = { parent: host.parentNode, nextSibling: host.nextSibling };
       // Prevent background scroll while focused — feels natural for a modal.
       document.documentElement.classList.add("rich-editor-focus-lock");
       if (!focusBackdrop) {
         focusBackdrop = document.createElement("div");
         focusBackdrop.className = "rich-editor-focus-backdrop";
         focusBackdrop.dataset.testid = "rich-focus-backdrop";
-        document.body.appendChild(focusBackdrop);
       }
+      // Append backdrop first, then host — so both sit at the end of body
+      // and the host paints ABOVE the backdrop naturally (z-index still
+      // handles the exact layering, but this also avoids ancestor traps).
+      document.body.appendChild(focusBackdrop);
       focusBackdrop.hidden = false;
+      if (host.parentNode !== document.body) {
+        document.body.appendChild(host);
+      }
       // Focus into the surface so the caret is ready to type immediately.
       setTimeout(() => surface.focus(), 40);
     } else {
       document.documentElement.classList.remove("rich-editor-focus-lock");
       if (focusBackdrop) focusBackdrop.hidden = true;
+      // Restore original DOM position if we portaled.
+      if (focusOrigin && focusOrigin.parent) {
+        try {
+          focusOrigin.parent.insertBefore(host, focusOrigin.nextSibling || null);
+        } catch { /* parent unmounted — leave host wherever it is */ }
+        focusOrigin = null;
+      }
     }
     // Note: focus mode is NOT persisted between mounts on purpose — opening
     // the editor and being slapped into fullscreen would feel disruptive.
@@ -406,16 +430,19 @@ export function mountRichEditor(host, opts = {}) {
   // Escape exits focus mode if it's active — even if the caret is deep
   // inside a nested element. Only intercepts when we're actually the
   // active focus target, so we don't steal Escape from unrelated modals.
+  // Also stops propagation so the outer modal (if any) doesn't also close
+  // on the same key press — Escape should exit ONE layer at a time.
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isFocusOn()) {
       // Only exit if the event target is inside our host — avoids stealing
       // Escape from unrelated modals that may be layered above.
       if (host.contains(e.target) || document.activeElement === document.body) {
         e.preventDefault();
+        e.stopPropagation();
         setFocus(false);
       }
     }
-  });
+  }, true);  // capture phase so we win before outer modal handlers fire
   void pane;
 
   const renderHistoryBar = () => {

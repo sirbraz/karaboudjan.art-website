@@ -133,3 +133,114 @@
     text-transform: uppercase;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Community counters — "Comunidade em números"                       */
+/* ------------------------------------------------------------------ */
+/* Vitrine viva no topo da página de transparência. 4 cards em grid
+   responsivo com números count-up dourados na entrada. Fica logo
+   depois do hero, antes das métricas de moderação. Design segue a
+   mesma linguagem dos badge counts (cream + gold accent) pra o site
+   feel coerente. */
+.community-counters {
+  margin: 32px 0 44px;
+  padding: 28px 24px;
+  background: linear-gradient(135deg, #FEFBF3 0%, #FBF5E7 100%);
+  border: 1px solid rgba(184, 134, 11, 0.15);
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.community-counters::before {
+  content: "";
+  position: absolute;
+  top: -60px; right: -60px;
+  width: 200px; height: 200px;
+  background: radial-gradient(circle, rgba(241, 212, 138, 0.4) 0%, transparent 70%);
+  pointer-events: none;
+}
+.community-counters__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.25rem;
+  color: #24252A;
+  margin: 0 0 6px;
+  letter-spacing: 0.01em;
+  position: relative;
+}
+.community-counters__title > span {
+  color: #B48C36;
+  margin-right: 6px;
+}
+.community-counters__lead {
+  color: #6B7280;
+  font-size: 0.86rem;
+  margin: 0 0 22px;
+  position: relative;
+}
+.community-counters__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  position: relative;
+}
+.ccnt-card {
+  background: #FFFFFF;
+  padding: 20px 16px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(180, 140, 54, 0.18);
+  text-align: center;
+  transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+.ccnt-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -8px rgba(180, 140, 54, 0.35);
+}
+.ccnt-card__num {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: #B48C36;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s ease, text-shadow 0.3s ease;
+}
+.ccnt-card__num.is-counting {
+  color: #E7C866;
+  text-shadow: 0 0 14px rgba(241, 212, 138, 0.6);
+}
+.ccnt-card__label {
+  color: #4B5563;
+  font-size: 0.82rem;
+  margin-top: 8px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.community-counters__hint {
+  color: #9CA3AF;
+  font-size: 0.72rem;
+  margin: 18px 0 0;
+  font-style: italic;
+  position: relative;
+  min-height: 1em;
+}
+
+/* Tablet (~800px): 2×2 grid — 4 cols vira muito apertado. */
+@media (max-width: 800px) {
+  .community-counters__grid { grid-template-columns: repeat(2, 1fr); }
+  .ccnt-card__num { font-size: 2.1rem; }
+}
+/* Mobile (~480px): mantem 2×2 mas com padding menor. */
+@media (max-width: 480px) {
+  .community-counters { padding: 22px 16px; margin: 20px 0 32px; }
+  .community-counters__title { font-size: 1.1rem; }
+  .ccnt-card { padding: 16px 10px 14px; }
+  .ccnt-card__num { font-size: 1.85rem; }
+  .ccnt-card__label { font-size: 0.72rem; }
+}
+/* Reduced motion: keep animation off (JS also respects this). */
+@media (prefers-reduced-motion: reduce) {
+  .ccnt-card:hover { transform: none; box-shadow: none; }
+  .ccnt-card__num { transition: none; }
+  .ccnt-card__num.is-counting { text-shadow: none; }
+}

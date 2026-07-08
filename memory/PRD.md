@@ -2055,3 +2055,28 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
 - (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
 - (P3) Se o site crescer >10k entradas totais no sitemap, splitar em `sitemap-users.xml` + `sitemap-posts.xml` + sitemap index.
+
+
+## Iteração 58 — Fix modo foco do editor + Comunidade em números (08 Jul 2026)
+
+**Bug fix P0**: modo "Foco" do editor renderizava com conteúdo borrado quando ativado de dentro de um modal (`.edit-modal`). Root cause: `backdrop-filter` no modal parent limitava o stacking context — `position: fixed` no rich editor não escapava.
+Fix: **portal DOM** para `document.body` ao ativar foco + restore ao original ao sair. Escape agora usa capture phase + stopPropagation para não cascatear.
+
+**Feature nova**: página `/pages/transparency.html` ganhou seção "Comunidade em números" — contadores ao vivo de curadores/publicações/coleções/comentários via novo endpoint `GET /api/community/stats` (Firestore Count Aggregations, cache 5min).
+
+**Bonus fix**: `sitemap.py` estava com `POSTS_COL = "posts"` incorreto → agora `"curator_posts"`.
+
+**Files**:
+- `frontend/assets/js/editor-lib.js` (portal + Escape captura)
+- `backend/community_stats.py` (NEW, 100 linhas)
+- `backend/server.py` (+2 linhas)
+- `backend/sitemap.py` (bugfix)
+- `frontend/pages/transparency.html` (nova seção)
+- `frontend/assets/js/transparency.js` (fetch + count-up + IntersectionObserver)
+- `frontend/assets/css/transparency.css` (+105 linhas)
+- `backend/tests/test_community_stats.py` (NEW, 4 testes)
+
+**Backlog remanescente (P2/P3)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
+- (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
+- (P3) Se site crescer >10k URLs no sitemap, splitar em sitemap index.
