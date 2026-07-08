@@ -19,7 +19,7 @@ Endpoints (all under /api):
 from __future__ import annotations
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from firebase_admin import firestore
@@ -269,7 +269,17 @@ def award_new_badges(uid: str) -> list[str]:
 
 class DisplayIn(BaseModel):
     # Empty string / null clears the selection. Non-empty must be a valid id.
+    # `mode` controls behavior:
+    #   - "toggle" (default): add if not present, remove if present.
+    #     Enforces max 2 displayed at a time — FIFO drop of the oldest.
+    #   - "clear": clears all displayed badges (badge_id ignored).
+    #   - "set": replaces the whole displayed list (badge_id ignored; use `badge_ids`).
     badge_id: Optional[str] = Field(default=None, max_length=64)
+    badge_ids: Optional[List[str]] = Field(default=None, max_length=2)
+    mode: Optional[str] = Field(default="toggle", pattern="^(toggle|clear|set)$")
+
+
+MAX_DISPLAYED_BADGES = 2
 
 
 @badges_router.get("/badges/catalog")
@@ -307,35 +317,119 @@ async def my_badges(user: dict = Depends(require_firebase_user)):
     except Exception as e:
         logger.warning("failed to persist badges_unlocked for %s: %s", uid, e)
 
+    displayed_list = _get_displayed_list(user_doc)
     return {
         "unlocked": unlocked,
-        "displayed": user_doc.get("displayed_badge") or None,
+        # New multi-badge field (up to 2). Ordered oldest → newest for the UI.
+        "displayed_badges": displayed_list,
+        # BC mirror — kept so older clients keep working. First badge only.
+        "displayed": displayed_list[0] if displayed_list else None,
         "counts": counts,
     }
 
 
+def _get_displayed_list(user_doc: dict) -> List[str]:
+    """Return the caller's displayed badges as a list of ≤2. Handles the
+    legacy singular `displayed_badge` field transparently."""
+    lst = user_doc.get("displayed_badges")
+    if isinstance(lst, list) and lst:
+        # Dedupe + cap while preserving order
+        seen: set = set()
+        out: List[str] = []
+        for b in lst:
+            if isinstance(b, str) and b and b not in seen:
+                seen.add(b)
+                out.append(b)
+            if len(out) >= MAX_DISPLAYED_BADGES:
+                break
+        return out
+    legacy = user_doc.get("displayed_badge")
+    return [legacy] if isinstance(legacy, str) and legacy else []
+
+
+def _persist_displayed_list(uid: str, displayed: List[str]) -> None:
+    """Write back both the canonical list AND the legacy singular field so
+    old readers (e.g. cached serializers, third-party) don't regress."""
+    payload = {
+        "displayed_badges": displayed,
+        # Legacy mirror — always the first badge in the list, or None.
+        "displayed_badge": displayed[0] if displayed else None,
+    }
+    fs.collection(USERS_COL).document(uid).set(payload, merge=True)
+
+
 @badges_router.post("/badges/display")
 async def set_displayed(body: DisplayIn, user: dict = Depends(require_firebase_user)):
-    """Auth — set the badge displayed next to my name (or clear it)."""
+    """Auth — pick up to 2 badges to display next to my name.
+
+    Modes:
+      • "toggle" (default): flip the given `badge_id` in the displayed list.
+        Enforces a hard cap of MAX_DISPLAYED_BADGES (FIFO drop of the oldest
+        when adding a 3rd).
+      • "clear": empty the displayed list.
+      • "set": replace with `badge_ids` (validated + deduped + capped).
+    """
     uid = user["uid"]
+    u_snap = fs.collection(USERS_COL).document(uid).get()
+    user_doc = u_snap.to_dict() if u_snap.exists else {}
+    unlocked = _compute_unlocked(uid, user_doc)
+    unlocked_set = set(unlocked)
+
+    current = _get_displayed_list(user_doc)
+    mode = body.mode or "toggle"
+
+    if mode == "clear":
+        _persist_displayed_list(uid, [])
+        return {"displayed_badges": [], "displayed": None}
+
+    if mode == "set":
+        ids = body.badge_ids or []
+        # Validate: must be known + unlocked; dedupe + cap.
+        seen: set = set()
+        cleaned: List[str] = []
+        for b in ids:
+            if not isinstance(b, str) or not b:
+                continue
+            if b not in BADGE_BY_ID:
+                raise HTTPException(status_code=400, detail="unknown_badge")
+            if b not in unlocked_set:
+                raise HTTPException(status_code=403, detail="badge_locked")
+            if b in seen:
+                continue
+            seen.add(b)
+            cleaned.append(b)
+            if len(cleaned) >= MAX_DISPLAYED_BADGES:
+                break
+        _persist_displayed_list(uid, cleaned)
+        return {"displayed_badges": cleaned, "displayed": cleaned[0] if cleaned else None}
+
+    # toggle mode --------------------------------------------------------
     bid = (body.badge_id or "").strip()
-    if bid and bid not in BADGE_BY_ID:
+    if not bid:
+        # Empty toggle = clear (matches the pre-multi-badge behavior).
+        _persist_displayed_list(uid, [])
+        return {"displayed_badges": [], "displayed": None}
+    if bid not in BADGE_BY_ID:
         raise HTTPException(status_code=400, detail="unknown_badge")
-    if bid:
-        # Must be actually unlocked
-        u_snap = fs.collection(USERS_COL).document(uid).get()
-        user_doc = u_snap.to_dict() if u_snap.exists else {}
-        unlocked = _compute_unlocked(uid, user_doc)
-        if bid not in unlocked:
-            raise HTTPException(status_code=403, detail="badge_locked")
-    payload = {"displayed_badge": bid or None}
-    fs.collection(USERS_COL).document(uid).set(payload, merge=True)
-    return {"displayed": bid or None}
+    if bid not in unlocked_set:
+        raise HTTPException(status_code=403, detail="badge_locked")
+
+    if bid in current:
+        # Toggle OFF — remove.
+        new_list = [b for b in current if b != bid]
+    else:
+        # Toggle ON — append. If at cap, drop the oldest (FIFO).
+        new_list = list(current) + [bid]
+        if len(new_list) > MAX_DISPLAYED_BADGES:
+            new_list = new_list[-MAX_DISPLAYED_BADGES:]
+
+    _persist_displayed_list(uid, new_list)
+    return {"displayed_badges": new_list, "displayed": new_list[0] if new_list else None}
 
 
 @badges_router.get("/users/{username}/badges")
 async def public_user_badges(username: str):
-    """Public — list of unlocked badges for a user + their displayed one."""
+    """Public — list of unlocked badges for a user + their displayed ones."""
     if not is_valid_username(username)[0]:
         raise HTTPException(status_code=400, detail="invalid_username")
     key = normalize_username(username)
@@ -359,9 +453,12 @@ async def public_user_badges(username: str):
         raise HTTPException(status_code=404, detail="not_found")
     user_doc = u_snap.to_dict() or {}
     unlocked = _compute_unlocked(uid, user_doc)
+    displayed_list = _get_displayed_list(user_doc)
     return {
         "unlocked": unlocked,
-        "displayed": user_doc.get("displayed_badge") or None,
+        "displayed_badges": displayed_list,
+        # BC mirror
+        "displayed": displayed_list[0] if displayed_list else None,
     }
 
 

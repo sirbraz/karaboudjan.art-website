@@ -66,13 +66,15 @@ const BADGE_LABEL_BY_ID = {
 // Module-level render state so collapse/expand/pagination don't re-fetch.
 const PAGE_SIZE = 12;
 const PREVIEW_COUNT = 4;   // shown when collapsed
+const MAX_DISPLAYED = 2;   // matches backend MAX_DISPLAYED_BADGES
 let _state = {
   container: null,
   username: null,
   isSelf: false,
   catalog: [],
   unlocked: new Set(),
-  displayed: null,
+  displayed: new Set(),   // multi-select: up to MAX_DISPLAYED badge ids
+  displayedOrder: [],     // insertion order for FIFO drop when at cap
   counts: {},
   expanded: false,
   page: 1,
@@ -80,7 +82,7 @@ let _state = {
 
 function badgeCardHTML(b, state) {
   const isUnlocked = state.unlocked.has(b.id);
-  const isSelected = state.displayed === b.id;
+  const isSelected = state.displayed.has(b.id);
   const isRare = !!b.rare;
   const cur = state.counts[b.kind] || 0;
   const thr = b.threshold || 0;
@@ -146,7 +148,7 @@ function renderPanel() {
   const cards = visible.map((b) => badgeCardHTML(b, _state)).join("");
 
   const displayNote = isSelf && expanded
-    ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada para mostrá-la junto do seu nome.</p>`
+    ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Você pode escolher até <strong>2 conquistas</strong> para exibir junto do seu nome. Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada.</p>`
     : "";
 
   const arrowSvg = expanded
@@ -213,13 +215,23 @@ export async function mountBadgesSection(container, username, isSelf) {
   const { results: catalog } = await catRes.json();
   const meData = await meRes.json();
 
+  // Normalise displayed → always a list of ≤ MAX_DISPLAYED. Handles both
+  // legacy `displayed` (single id) and new `displayed_badges` (list).
+  let displayedList = [];
+  if (Array.isArray(meData.displayed_badges) && meData.displayed_badges.length) {
+    displayedList = meData.displayed_badges.filter(Boolean).slice(0, MAX_DISPLAYED);
+  } else if (meData.displayed) {
+    displayedList = [meData.displayed];
+  }
+
   _state = {
     container,
     username,
     isSelf,
     catalog,
     unlocked: new Set(meData.unlocked || []),
-    displayed: meData.displayed || null,
+    displayed: new Set(displayedList),
+    displayedOrder: [...displayedList],
     counts: meData.counts || {},
     expanded: false,
     page: 1,
@@ -232,35 +244,54 @@ function wireDisplayButtons() {
   container.querySelectorAll(".kb-badge__action").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const bid = btn.dataset.badgeId;
-      const wasSelected = btn.classList.contains("is-selected");
-      // Optimistic UI — flip the clicked button immediately for snappy feedback.
-      // Also clear any previously-selected button so only one shows "Exibindo".
-      if (!wasSelected) {
-        container.querySelectorAll(".kb-badge__action.is-selected").forEach((b) => {
-          b.classList.remove("is-selected");
-          b.textContent = "Exibir";
-          b.closest(".kb-badge")?.classList.remove("is-displayed");
-        });
-        btn.classList.add("is-selected");
-        btn.textContent = "Exibindo";
-        btn.closest(".kb-badge")?.classList.add("is-displayed");
-        _state.displayed = bid;
+      const wasSelected = _state.displayed.has(bid);
+
+      // Optimistic UI update. Local state mirrors the FIFO cap logic on
+      // the backend so what the user sees is exactly what will persist.
+      let optimistic = [..._state.displayedOrder];
+      if (wasSelected) {
+        optimistic = optimistic.filter((id) => id !== bid);
       } else {
-        btn.classList.remove("is-selected");
-        btn.textContent = "Exibir";
-        btn.closest(".kb-badge")?.classList.remove("is-displayed");
-        _state.displayed = null;
+        optimistic.push(bid);
+        if (optimistic.length > MAX_DISPLAYED) {
+          optimistic = optimistic.slice(-MAX_DISPLAYED);
+        }
       }
+      _state.displayed = new Set(optimistic);
+      _state.displayedOrder = optimistic;
+
+      // Reflect in DOM without a full re-render (snappier). We update ALL
+      // action buttons (not just the clicked one) because a FIFO drop may
+      // have deselected a previously-selected badge on another card.
+      container.querySelectorAll(".kb-badge__action").forEach((b) => {
+        const id = b.dataset.badgeId;
+        const nowSel = _state.displayed.has(id);
+        b.classList.toggle("is-selected", nowSel);
+        b.textContent = nowSel ? "Exibindo" : "Exibir";
+        b.closest(".kb-badge")?.classList.toggle("is-displayed", nowSel);
+      });
+
       btn.disabled = true;
-      const body = wasSelected ? { badge_id: null } : { badge_id: bid };
+      // Backend supports "toggle" mode natively for a single badge_id.
       const r = await apiFetch("/badges/display", {
         method: "POST",
-        body: JSON.stringify(body),
+        body: JSON.stringify({ mode: "toggle", badge_id: bid }),
       });
       btn.disabled = false;
       if (!r.ok) {
-        // Roll back optimistic UI on failure and re-render authoritative state.
+        // Roll back on failure and re-render authoritative state.
         renderPanel();
+        return;
+      }
+      // Sync with server's authoritative response (handles edge cases like
+      // stale unlocked state or concurrent requests from another tab).
+      try {
+        const data = await r.json();
+        const server = Array.isArray(data.displayed_badges) ? data.displayed_badges : [];
+        _state.displayed = new Set(server);
+        _state.displayedOrder = server;
+      } catch {
+        /* ignore parse errors; optimistic view already applied */
       }
     });
   });

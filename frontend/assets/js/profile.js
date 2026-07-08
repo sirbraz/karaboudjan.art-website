@@ -299,17 +299,23 @@ async function render() {
     if (followingLink) followingLink.href = `followers.html?u=${encodeURIComponent(p.username)}&mode=following`;
 
     const handleEl = document.getElementById("profile-handle");
-    // Show ONLY the badge the user has chosen to display (single-badge policy).
-    // If they picked verified/curator, we render that one; if they picked another,
-    // we render that; if nothing selected, no chip appears.
-    let chipHTML = "";
-    if (p.displayed_badge === "verified" && p.verified) {
-      chipHTML = `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>`;
-    } else if (p.displayed_badge === "curator" && p.is_curator) {
-      chipHTML = `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>`;
-    } else if (p.displayed_badge) {
-      chipHTML = badgeInlineHTML(p.displayed_badge);
-    }
+    // Support up to MAX_DISPLAYED (2) badges next to the handle. Backend
+    // returns `displayed_badges` as an ordered list; fall back to the legacy
+    // singular `displayed_badge` if the field is absent (old cached docs).
+    const displayedList = Array.isArray(p.displayed_badges) && p.displayed_badges.length
+      ? p.displayed_badges.slice(0, 2)
+      : (p.displayed_badge ? [p.displayed_badge] : []);
+
+    const chips = displayedList.map((bid) => {
+      if (bid === "verified" && p.verified) {
+        return `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>`;
+      }
+      if (bid === "curator" && p.is_curator) {
+        return `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>`;
+      }
+      return badgeInlineHTML(bid);
+    }).filter(Boolean);
+    const chipHTML = chips.join("");
     handleEl.innerHTML = `@${p.username}${chipHTML ? " " + chipHTML : ""}`;
 
     document.getElementById("profile-bio").textContent = p.userbio || "";
