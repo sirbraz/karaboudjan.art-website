@@ -448,15 +448,28 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
         if not items:
             continue
         preview_posts = []
-        for it in items[:4]:
+        alive_count = 0
+        # Full pass over items to count how many still point to live posts.
+        # `preview_posts` is capped at the first 4 alive posts (mosaic cover).
+        for it in items:
             pid = it.get("post_id")
             if not pid:
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
-            if ps.exists:
-                pd_ = ps.to_dict() or {}
-                if not _is_hidden_post(pd_):
-                    preview_posts.append(_serialize_post(pd_))
+            if not ps.exists:
+                continue
+            pd_ = ps.to_dict() or {}
+            if _is_hidden_post(pd_):
+                continue
+            alive_count += 1
+            if len(preview_posts) < 4:
+                preview_posts.append(_serialize_post(pd_))
+        # Drop empty collections from the popular row entirely — they got
+        # here because raw `items` was non-empty, but every referenced post
+        # is now hidden. Showing "3 itens · Coleção vazia" is worse than
+        # just not showing the card at all.
+        if alive_count == 0:
+            continue
 
         owner = None
         u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
@@ -464,7 +477,9 @@ def _build_popular_results(limit: int, area: Optional[str]) -> List[dict]:
             owner = _serialize_user(d.get("uid", ""), u_snap.to_dict())
 
         results.append({
-            "collection": _serialize(d, items),
+            # Override item_count with the alive-only tally so the card
+            # never says "3 itens" when the mosaic shows "Coleção vazia".
+            "collection": {**_serialize(d, items), "item_count": alive_count},
             "preview_posts": preview_posts,
             "owner": owner,
             "score": entry["score"],
@@ -573,15 +588,24 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
     results = []
     for cid, d, items in candidates[:limit]:
         preview_posts = []
-        for it in items[:4]:
+        alive_count = 0
+        for it in items:
             pid = it.get("post_id")
             if not pid:
                 continue
             ps = fs.collection(POSTS_COL).document(pid).get()
-            if ps.exists:
-                pd_ = ps.to_dict() or {}
-                if not _is_hidden_post(pd_):
-                    preview_posts.append(_serialize_post(pd_))
+            if not ps.exists:
+                continue
+            pd_ = ps.to_dict() or {}
+            if _is_hidden_post(pd_):
+                continue
+            alive_count += 1
+            if len(preview_posts) < 4:
+                preview_posts.append(_serialize_post(pd_))
+        # Skip collections whose posts are all gone — same rationale as
+        # /collections/popular.
+        if alive_count == 0:
+            continue
 
         owner = None
         u_snap = fs.collection(USERS_COL).document(d.get("uid", "")).get()
@@ -589,7 +613,7 @@ async def recent_collections(limit: int = Query(12, ge=1, le=30)):
             owner = _serialize_user(d.get("uid", ""), u_snap.to_dict())
 
         results.append({
-            "collection": _serialize(d, items),
+            "collection": {**_serialize(d, items), "item_count": alive_count},
             "preview_posts": preview_posts,
             "owner": owner,
         })
