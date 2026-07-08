@@ -38,6 +38,29 @@ const FOOTER_HTML = `
         </div>
       </nav>
     </div>
+    <!-- Mini community counters — compact 1-line variant of the transparency
+         page section. Same data source (/api/community/stats, cached 5min
+         server-side). Populated lazily by loadCounters() below. Hidden on
+         first paint via data-loaded="0" so the layout doesn't jump around
+         when the numbers arrive. -->
+    <div class="ka-footer__counters" data-testid="footer-community-counters" data-loaded="0" aria-label="Comunidade em números">
+      <a class="ka-footer__counter" href="/pages/curators.html" data-testid="fc-curators">
+        <strong data-role="num" data-key="curators">—</strong>
+        <span>curadores</span>
+      </a>
+      <a class="ka-footer__counter" href="/pages/gallery.html" data-testid="fc-posts">
+        <strong data-role="num" data-key="posts">—</strong>
+        <span>publicações</span>
+      </a>
+      <a class="ka-footer__counter" href="/pages/library.html" data-testid="fc-collections">
+        <strong data-role="num" data-key="collections">—</strong>
+        <span>coleções</span>
+      </a>
+      <a class="ka-footer__counter" href="/pages/transparency.html" data-testid="fc-comments">
+        <strong data-role="num" data-key="comments">—</strong>
+        <span>comentários</span>
+      </a>
+    </div>
     <div class="ka-footer__base">
       <span>© 2026 Karaboudjan. Todos os direitos reservados.</span>
       <span class="ka-footer__base-sep">·</span>
@@ -65,4 +88,38 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", inject, { once: true });
 } else {
   inject();
+}
+
+/**
+ * Load the mini community counters at the bottom of the footer.
+ * Runs once per pageview — the endpoint is cached 5min server-side so
+ * spamming requests during navigation is cheap. Falls silent on error
+ * (the "—" placeholders stay put).
+ */
+async function loadFooterCounters() {
+  const wrap = document.querySelector('[data-testid="footer-community-counters"]');
+  if (!wrap) return;
+  try {
+    // Same-origin request — frontend + backend share the ingress host,
+    // and /api is routed to FastAPI. No need to know the backend URL.
+    const r = await fetch("/api/community/stats");
+    if (!r.ok) throw new Error(String(r.status));
+    const data = await r.json();
+    wrap.querySelectorAll('[data-role="num"]').forEach((el) => {
+      const key = el.dataset.key;
+      const val = Number(data[key] || 0);
+      el.textContent = val.toLocaleString("pt-BR");
+    });
+    wrap.setAttribute("data-loaded", "1");
+  } catch (e) {
+    // Silent — placeholders stay ("—") and the widget stays hidden via CSS.
+    console.warn("footer counters failed:", e);
+  }
+}
+
+// Kick off after the footer HTML lands in the DOM.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", loadFooterCounters, { once: true });
+} else {
+  setTimeout(loadFooterCounters, 0);
 }

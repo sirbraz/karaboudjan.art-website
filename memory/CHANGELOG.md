@@ -1,5 +1,37 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 59 — Prompt modal Karaboudjan + mini counters no footer (08 Jul 2026)
+
+### 🎨 UX fix — modal styled substitui `prompt()` nativo do browser
+- **Bug reportado com screenshot**: ao clicar em "🔗" (Adicionar link) ou "🖼" (Inserir imagem) no editor, aparecia o `prompt()` nativo do browser ("cover-fetch.preview.emergentagent.com diz — URL do link" com botões OK/Cancelar padrão azul do navegador) — quebrava totalmente a estética Karaboudjan.
+- **Fix**: novo módulo `ui-prompt.js` — `promptModal({ title, description, placeholder, validate, ... })` retorna `Promise<string|null>`. Design 100% Karaboudjan (Libre Baskerville serif, cream + gold accent, backdrop blur, botão gold gradient "Inserir" + ghost "Cancelar").
+- **Features**:
+  - CSS auto-injetado no primeiro uso (não polui pages que nunca abrem o prompt).
+  - Foco automático no input, Enter confirma, Escape cancela.
+  - Validação in-place com mensagem contextual ("A URL precisa começar com http:// ou https://.").
+  - z-index 5000 — fica acima até do modo foco do editor (4100).
+  - Responsivo (desktop, tablet, mobile).
+  - `prefers-reduced-motion` desativa animações.
+- Substituídas as 2 chamadas `window.prompt()` em `editor-lib.js` (link + image). Import dinâmico → não puxa o módulo em editores que nunca abrem o dialog.
+- Testado visualmente em desktop 1440 + mobile 390: modal aparece com estética correta, validação funciona, Escape fecha.
+
+### 📊 Mini widget "Comunidade em números" no footer global
+- Nova linha discreta entre a nav e o copyright: `2 curadores · 27 publicações · 4 coleções · 41 comentários`.
+- Números dourados em Libre Baskerville tabular-nums, labels em cinza claro → hierarquia visual perfeita, nunca compete com o conteúdo.
+- Cada counter é um `<a>` clicável levando para a página relevante (curadores/gallery/library/transparency) — engajamento acionável.
+- **Hidden até fetch retornar** via `opacity: 0` + `data-loaded="1"` — evita layout shift.
+- Reutiliza o endpoint `/api/community/stats` (cache 5min server-side) — zero custo extra por pageview.
+- Mesma origem via `fetch("/api/community/stats")` — nenhum backend URL hardcoded.
+- Falha silenciosa: se o endpoint der erro, os "—" placeholders ficam invisíveis (widget não aparece).
+- Responsivo: 4 em linha desktop → wrap 2×2 mobile.
+- **Aparece em TODAS as páginas** que usam `footer.js` (~ 20 pages).
+
+### Files touched
+- `frontend/assets/js/ui-prompt.js` (NEW, 195 linhas — modal genérico Karaboudjan)
+- `frontend/assets/js/editor-lib.js` (2 chamadas `window.prompt()` → `import("./ui-prompt.js")`)
+- `frontend/assets/js/footer.js` (+ HTML dos counters + fetch async)
+- `frontend/assets/css/style.css` (+ 55 linhas: `.ka-footer__counters` + responsividade)
+
 ## Iteração 58 — Fix: modo foco do editor + Comunidade em números (08 Jul 2026)
 
 ### 🐛 Bug fix — modo "Foco" do editor

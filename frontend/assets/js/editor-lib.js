@@ -562,13 +562,45 @@ export function mountRichEditor(host, opts = {}) {
         case "ol":        exec("insertOrderedList"); break;
         case "quote":     exec("formatBlock", "BLOCKQUOTE"); break;
         case "link": {
-          const url = window.prompt("URL do link (https://...)");
-          if (url && /^https?:\/\//i.test(url)) exec("createLink", url);
+          // Deferred import — keeps the ui-prompt module out of the
+          // hot path for editors that never open a link dialog.
+          import("./ui-prompt.js").then(({ promptModal }) => {
+            promptModal({
+              title:        "Adicionar link",
+              description:  "Cole a URL completa (com https://).",
+              placeholder:  "https://exemplo.com/artigo",
+              confirmLabel: "Inserir",
+              validate: (v) => {
+                if (!v) return "Digite uma URL.";
+                if (!/^https?:\/\//i.test(v)) return "A URL precisa começar com http:// ou https://.";
+                return null;
+              },
+            }).then((url) => {
+              if (url) exec("createLink", url);
+              // Restore selection focus so the link ends up around the
+              // originally-selected text (or at caret) after the modal closes.
+              surface.focus();
+            });
+          });
           break;
         }
         case "image": {
-          const url = window.prompt("URL da imagem (https://...)");
-          if (url && /^https?:\/\//i.test(url)) exec("insertImage", url);
+          import("./ui-prompt.js").then(({ promptModal }) => {
+            promptModal({
+              title:        "Inserir imagem",
+              description:  "Cole a URL pública da imagem (com https://).",
+              placeholder:  "https://exemplo.com/imagem.jpg",
+              confirmLabel: "Inserir",
+              validate: (v) => {
+                if (!v) return "Digite uma URL.";
+                if (!/^https?:\/\//i.test(v)) return "A URL precisa começar com http:// ou https://.";
+                return null;
+              },
+            }).then((url) => {
+              if (url) exec("insertImage", url);
+              surface.focus();
+            });
+          });
           break;
         }
         case "clear":     exec("removeFormat"); break;

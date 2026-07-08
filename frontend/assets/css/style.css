@@ -4243,15 +4243,64 @@ body > #app-footer.app-footer {
 .ka-footer__base a:hover { color: #0088A9; }
 .ka-footer__base-sep { color: #4B5563; }
 
+/* Mini community counters — 1-line strip between the footer columns and
+   the copyright line. Only becomes visible once the fetch succeeds
+   (`data-loaded="1"`) so the layout doesn't jump around with placeholders. */
+.ka-footer__counters {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 22px 4px;
+  display: flex;
+  gap: 22px;
+  justify-content: center;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.ka-footer__counters[data-loaded="1"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ka-footer__counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  text-decoration: none;
+  color: #9CA3AF;
+  font-size: 0.78rem;
+  padding: 4px 2px;
+  border-radius: 4px;
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+.ka-footer__counter:hover {
+  color: #F1D48A;
+  transform: translateY(-1px);
+}
+.ka-footer__counter strong {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: #E7C866;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.ka-footer__counter:hover strong { color: #FDF6E3; }
+
 @media (max-width: 780px) {
   .ka-footer__inner { grid-template-columns: 1fr; gap: 24px; padding: 30px 20px 18px; }
   .ka-footer__nav   { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .ka-footer__tagline { max-width: none; }
+  .ka-footer__counters { gap: 16px; padding: 12px 20px 2px; }
+  .ka-footer__counter { font-size: 0.74rem; }
+  .ka-footer__counter strong { font-size: 0.9rem; }
 }
 @media (max-width: 480px) {
   .ka-footer__nav   { grid-template-columns: 1fr; }
   .ka-footer__base  { flex-direction: column; gap: 4px; }
   .ka-footer__base-sep { display: none; }
+  .ka-footer__counters { gap: 10px 14px; }
 }
 
 

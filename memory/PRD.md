@@ -2080,3 +2080,22 @@ Fix: **portal DOM** para `document.body` ao ativar foco + restore ao original ao
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
 - (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
 - (P3) Se site crescer >10k URLs no sitemap, splitar em sitemap index.
+
+
+## Iteração 59 — Prompt modal Karaboudjan + mini counters no footer (08 Jul 2026)
+
+**UX fix P1**: `window.prompt()` do browser substituído por modal 100% Karaboudjan (Libre Baskerville, cream + gold, validação in-place). Novo módulo genérico `ui-prompt.js` — reutilizável em qualquer lugar que precise pedir texto ao usuário. Substituídas as 2 chamadas em `editor-lib.js` (link + image).
+
+**Feature nova**: mini widget "Comunidade em números" no footer global (todas as ~20 páginas). Linha discreta com `N curadores · X publicações · Y coleções · Z comentários`, números dourados clicáveis levando pra páginas relevantes. Reutiliza `/api/community/stats` (cache 5min). Hidden até fetch resolver (sem layout shift). Responsivo 4-in-line → 2×2 wrap.
+
+**Files**:
+- `frontend/assets/js/ui-prompt.js` (NEW, 195 linhas)
+- `frontend/assets/js/editor-lib.js` (prompt substituído)
+- `frontend/assets/js/footer.js` (+HTML dos counters + fetch)
+- `frontend/assets/css/style.css` (+55 linhas de footer counter styles)
+
+**Backlog remanescente (P2/P3)**:
+- Seed de `name_search_fields` no legado — backfill já rodou.
+- (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
+- (P3) Auditoria: outros `window.prompt()`/`window.confirm()` no codebase que ainda poderiam usar `ui-prompt.js` (curator-details.js e alguns places tem `window.prompt` para reason de moderação).
+- (P3) Sitemap index quando >10k URLs.
