@@ -1506,3 +1506,45 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Auditoria mobile completa (Gallery, Profile) (P2)
 - Fase 5 Moderação (denúncias + 3-strikes + suspensões)
 - Tech debt: denormalizar counters, transactions em votes, cron purge_expired
+
+---
+
+## Iteração 26 — Multi-frente + Curator Pick + Crop Modal Universal (08 Jul 2026)
+
+**🟡 Mobile & Layout:**
+- **Estante pública** (`/pages/library.html`): `pageSize` agora é dinâmico via `matchMedia("(max-width:640px)")` — **12 items/página no mobile**, 15 no desktop. Debounced resize handler re-renderiza ao cruzar o breakpoint.
+- **Hall da fama button mobile**: reorganizado o `.curators-hero` em `flex-column` com `order: 1/2/3` — o botão fica ao final do stack em <620px, não mais sobrepondo o `<h1>`.
+- **Explore coleções (Home)**: `explore-collections.js` agora respeita `c.cover_image` — se a coleção tem capa personalizada, renderiza `.exp-col-card__cover--single` (full-bleed background-image); senão, cai no mosaico 2x2 de posts.
+
+**🎨 Nova Feature — Escolha do Curador (Editorial Pick):**
+- **Backend**: `POST /api/posts/{id}/curator-pick` — toggle. Curador oficial da área do post (ou admin) promove artigo não-oficial de outro usuário. Rejeita `own_post` (400), `already_official` (400), `not_curator_of_area` (403).
+- Campos novos: `picked_by_uid`, `picked_by_username`, `picked_by_name`, `picked_by_image`, `picked_at`. Removidos via `firestore.DELETE_FIELD` em toggle-off (sem órfãos).
+- Notificação `curator_pick` — feed + web push para o autor quando é destacado.
+- **Frontend**: selo alternativo `.post-view__pick-seal` (silver/teal `#3F4E63`, ícone `✦`) rendered SÓ quando `p.picked_by_uid && !p.is_official`. Se ambos setados, gold vence.
+- Botão `.post-view__pick-btn` visível SÓ para curador da área (que NÃO é autor + não é post oficial). Toggle recarrega a página para refetch do payload.
+- Mini-selo no cards do Home Feed (`network-feed.js`): "Oficial" | "Destaque" | none.
+- Popover universal (`badge-popover.js`) reconhece `curator-pick` type com copy diferenciada.
+
+**📎 Crop Modal Universal:**
+- `crop-lib.js` **parametrizado**: `openCropModal(file, {aspectRatio, targetWidth, targetHeight, title, hint, confirmLabel, fillColor, quality})`. Backwards-compatible: sem opções mantém 16:9 / 1600x900.
+- **Coleção → Trocar capa**: agora abre crop modal com aspect 1:1 / 1200x1200. `collection.html` carrega CDN CropperJS.
+- **Perfil → Foto**: `settings.js` abre crop modal 1:1 / 640x640 antes do upload. `settings.html` carrega CDN CropperJS. Se cropper falhar por CDN offline, fallback para o downscale existente.
+- **CSS movido para `style.css` global**: antes vivia em `post-editor.css` (só office/post). Agora `.crop-modal` está disponível site-wide.
+- **Mobile-first no crop modal**:
+  - Painel `max-height: calc(100dvh - 16px)` com `overflow-y: auto`, `-webkit-overflow-scrolling: touch`.
+  - Slide-from-bottom em <640px (`align-items: flex-end`, border-radius 18/12).
+  - Botões de controle 44x44 (Apple HIG); actions viram column-reverse (primary por cima).
+  - CropperJS `.cropper-point` engordado para 12px com `touch-action: none` — melhor precisão do drag no touch.
+  - `-webkit-tap-highlight-color: transparent` + `touch-action: manipulation` nos botões.
+
+**Files touched (Iteração 26):**
+- Backend: `posts.py`, `notifications.py`
+- Frontend JS: `post.js`, `network-feed.js`, `badge-popover.js`, `library.js`, `explore-collections.js`, `collection.js`, `settings.js`, `crop-lib.js`
+- Frontend HTML: `collection.html`, `settings.html`
+- Frontend CSS: `style.css` (crop-modal global + mobile), `post-editor.css` (crop-modal removido)
+
+**Testes**: 
+- Iteração 25 — 9/9 backend + 5/5 frontend (test report 40)
+- Iteração 26 — 6/6 backend + 5/5 frontend (test report 41) — curator pick, library pagination, hall da fama order, explore covers
+- Crop universal validado por curl (CDN carrega em collection + settings)
+

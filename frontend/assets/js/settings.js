@@ -255,11 +255,38 @@ photoInput.addEventListener("change", async () => {
   if (!file.type.startsWith("image/")) { say("Arquivo não é uma imagem.", true); return; }
   if (file.size > 8 * 1024 * 1024) { say("Imagem muito grande (máx 8 MB).", true); return; }
 
+  // Open the shared crop modal so the user can frame their avatar. The
+  // circular avatar is displayed inside a 1:1 slot everywhere on the site,
+  // so we lock the aspect ratio and target 640x640 (retina-friendly).
+  const { openCropModal } = await import("./crop-lib.js");
+  photoStatus.textContent = "Ajuste o recorte…";
+  let cropped;
+  try {
+    cropped = await openCropModal(file, {
+      aspectRatio: 1,
+      targetWidth:  640,
+      targetHeight: 640,
+      title: "Recorte sua foto de perfil",
+      hint:  "Enquadre seu rosto no centro. O avatar aparece como círculo em todo o site.",
+      confirmLabel: "Salvar foto",
+    });
+  } catch { cropped = file; }
+  if (!cropped) {
+    photoStatus.textContent = "";
+    photoInput.value = "";
+    return;
+  }
+
   photoStatus.textContent = "Enviando…";
   photoChoose.disabled = true;
   try {
-    let blob;
-    try { blob = await downscaleToBlob(file); } catch { blob = file; }
+    // Cropper already delivers a normalised 640x640 JPEG blob — no need to
+    // downscale again. Keep the downscale as a fallback if cropping was
+    // skipped (e.g. CropperJS failed to load and we got the raw file back).
+    let blob = cropped;
+    if (!(cropped instanceof Blob) || cropped === file) {
+      try { blob = await downscaleToBlob(file); } catch { blob = file; }
+    }
     const fd = new FormData();
     fd.append("file", blob, "avatar.jpg");
     const r = await apiFetch("/users/me/photo", { method: "POST", body: fd });

@@ -615,10 +615,36 @@ async function wireCoverUploader(colId, collection, owner, posts) {
       hintEl.textContent = "Máximo 8 MB.";
       return;
     }
+    // Open crop modal so the user can frame the cover before upload. The
+    // collection cover renders as a 220x220 square, so we lock aspect 1:1
+    // and target 1200x1200 to keep it sharp on retina.
+    const { openCropModal } = await import("./crop-lib.js");
+    hintEl.textContent = "Ajuste o recorte…";
+    let uploadBlob;
+    try {
+      uploadBlob = await openCropModal(f, {
+        aspectRatio: 1,
+        targetWidth:  1200,
+        targetHeight: 1200,
+        title: "Recorte a capa da coleção",
+        hint:  "Ajuste o quadro. A capa aparece em formato quadrado nas listagens.",
+        confirmLabel: "Salvar capa",
+      });
+    } catch {
+      uploadBlob = f;
+    }
+    if (!uploadBlob) {
+      hintEl.textContent = "";
+      fileInput.value = "";
+      return;
+    }
     hintEl.textContent = "Enviando…";
     try {
       const fd = new FormData();
-      fd.append("file", f);
+      // The backend accepts any image; give a name so multipart parses fine.
+      const name = uploadBlob instanceof Blob && !(uploadBlob instanceof File)
+        ? "collection-cover.jpg" : (uploadBlob.name || "collection-cover.jpg");
+      fd.append("file", uploadBlob, name);
       const rUp = await apiFetch("/collections/covers/upload", { method: "POST", body: fd });
       if (!rUp.ok) {
         hintEl.textContent = `Erro upload (${rUp.status}).`;

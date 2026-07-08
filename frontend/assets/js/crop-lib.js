@@ -1,16 +1,36 @@
 /*
- * crop-lib.js — Shared cropper modal used by the post editor (office.js and
- * post.js). Wraps CropperJS (loaded from the CDN in the page <head>) into a
- * small Promise-returning helper that:
+ * crop-lib.js — Shared cropper modal used across the site (post editor,
+ * collection covers, avatars). Wraps CropperJS (loaded from the CDN in the
+ * page <head>) into a small Promise-returning helper:
  *
- *   openCropModal(file) → Promise<Blob|null>
+ *   openCropModal(file, options?) → Promise<Blob|null>
  *
- * Aspect ratio is locked to 16:9 to match the backend Pillow target
- * (1600×900). Resolves to null when the user cancels; resolves to a JPEG
- * blob when they confirm. Falls back to the untouched file when CropperJS
- * failed to load, so the flow is robust behind flaky CDNs.
+ * `options` is optional:
+ *   aspectRatio   — number; default 16/9. Use 1 for square, 3/2 for photos, etc.
+ *   targetWidth   — output pixel width; default 1600.
+ *   targetHeight  — output pixel height; default 900.
+ *   title         — modal heading; default "Recorte a capa".
+ *   hint          — subtitle; default describes the aspect ratio.
+ *   confirmLabel  — primary button label; default "Recortar e continuar".
+ *   fillColor     — canvas fill for rotated corners; default "#000".
+ *   quality       — JPEG quality 0-1; default 0.9.
+ *
+ * Resolves to null when the user cancels; to a JPEG blob when they confirm.
+ * Falls back to the untouched file when CropperJS failed to load, so the
+ * flow is robust behind flaky CDNs.
  */
-export function openCropModal(file) {
+export function openCropModal(file, options = {}) {
+  const {
+    aspectRatio  = 16 / 9,
+    targetWidth  = 1600,
+    targetHeight = 900,
+    title        = "Recorte a capa",
+    hint         = "Ajuste a área que aparecerá como capa. Aspecto fixo 16:9.",
+    confirmLabel = "Recortar e continuar",
+    fillColor    = "#000",
+    quality      = 0.9,
+  } = options;
+
   return new Promise((resolve) => {
     if (typeof window.Cropper === "undefined") {
       resolve(file);
@@ -28,8 +48,8 @@ export function openCropModal(file) {
         <div class="crop-modal__backdrop" data-close></div>
         <div class="crop-modal__panel">
           <button type="button" class="crop-modal__close" data-close aria-label="Fechar">×</button>
-          <h3>Recorte a capa</h3>
-          <p class="crop-modal__hint">Ajuste a área que aparecerá como capa. Aspecto fixo 16:9.</p>
+          <h3>${title}</h3>
+          <p class="crop-modal__hint">${hint}</p>
           <div class="crop-modal__stage">
             <img id="crop-modal-img" src="${ev.target.result}" alt="Imagem para recorte"/>
           </div>
@@ -41,14 +61,14 @@ export function openCropModal(file) {
           </div>
           <div class="crop-modal__actions">
             <button type="button" class="ui-modal__btn" data-close data-testid="crop-cancel">Cancelar</button>
-            <button type="button" class="ui-modal__btn ui-modal__btn--primary" data-role="apply" data-testid="crop-apply">Recortar e continuar</button>
+            <button type="button" class="ui-modal__btn ui-modal__btn--primary" data-role="apply" data-testid="crop-apply">${confirmLabel}</button>
           </div>
         </div>
       `;
       document.body.appendChild(modal);
       const img = modal.querySelector("#crop-modal-img");
       const cropper = new window.Cropper(img, {
-        aspectRatio: 16 / 9,
+        aspectRatio,
         viewMode: 1,
         autoCropArea: 1,
         background: false,
@@ -59,11 +79,12 @@ export function openCropModal(file) {
       });
       const done = (blob) => {
         try { cropper.destroy(); } catch { /* ignore */ }
+        document.removeEventListener("keydown", onEsc);
         modal.remove();
         resolve(blob);
       };
       modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", () => done(null)));
-      const onEsc = (e) => { if (e.key === "Escape") { document.removeEventListener("keydown", onEsc); done(null); } };
+      const onEsc = (e) => { if (e.key === "Escape") done(null); };
       document.addEventListener("keydown", onEsc);
 
       modal.querySelector('[data-role="zoom-in"]').addEventListener("click", () => cropper.zoom(0.1));
@@ -73,15 +94,15 @@ export function openCropModal(file) {
 
       modal.querySelector('[data-role="apply"]').addEventListener("click", () => {
         const canvas = cropper.getCroppedCanvas({
-          width: 1600, height: 900,
+          width: targetWidth, height: targetHeight,
           imageSmoothingEnabled: true, imageSmoothingQuality: "high",
-          fillColor: "#000",
+          fillColor,
         });
         if (!canvas) { done(null); return; }
         canvas.toBlob((blob) => {
           if (!blob) { done(null); return; }
           done(blob);
-        }, "image/jpeg", 0.9);
+        }, "image/jpeg", quality);
       });
     };
     reader.readAsDataURL(file);

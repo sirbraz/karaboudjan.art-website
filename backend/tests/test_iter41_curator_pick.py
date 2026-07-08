@@ -52,7 +52,8 @@ def _publish(token, area, title_suffix="", is_official=False):
 
 # ---------- Profile shape ----------
 def test_profiles_shape(bob_token, alice_token):
-    b = _me(bob_token); a = _me(alice_token)
+    b = _me(bob_token)
+    a = _me(alice_token)
     print("BOB:", b.get("username"), "areas=", b.get("curator_areas"), "is_admin=", b.get("is_admin"))
     print("ALICE:", a.get("username"), "areas=", a.get("curator_areas"), "is_admin=", a.get("is_admin"))
     assert b.get("username") == "qa_bob"
@@ -62,7 +63,6 @@ def test_profiles_shape(bob_token, alice_token):
 # ---------- Happy path + toggle ----------
 def test_curator_pick_toggle_on_and_off(bob_token, alice_token):
     """Alice publishes a films non-official post; Bob (curator of films) picks it, then toggles OFF."""
-    a_me = _me(alice_token)
     b_me = _me(bob_token)
     # Alice needs to be able to post films non-official — admin can, but is_official=False anyway.
     post = _publish(alice_token, "films", "pickable", is_official=False)
