@@ -1,0 +1,270 @@
+"""
+Badges / Conquistas — Karaboudjan.art.
+
+Simple, lazy badge system:
+- Static catalog of badges (see BADGES below).
+- Each badge has a rule that inspects Firestore counters (favorite_count,
+  publications count, followers, saves, reading lists, etc.) to decide if a
+  user unlocks it. Computation is on-demand (cheap, only when the user opens
+  their badge tab).
+- Users pick ONE badge to display next to their name — stored on
+  Users/{uid}.displayed_badge. `_serialize_user` picks it up automatically.
+
+Endpoints (all under /api):
+    GET    /badges/catalog                — full catalog (id, name, icon, rule text)
+    GET    /badges/me                     — my unlocked badges + displayed badge
+    POST   /badges/display                — { badge_id | null } set/clear displayed
+    GET    /users/{username}/badges       — public unlocked badges for username
+"""
+from __future__ import annotations
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from firebase_admin import firestore
+from pydantic import BaseModel, Field
+
+from auth_firebase import (
+    require_firebase_user, fs, USERS_COL, USERNAMES_COL,
+    normalize_username, is_valid_username,
+)
+
+logger = logging.getLogger(__name__)
+
+POSTS_COL = "curator_posts"
+FAV_COL = "post_favorites"
+COL_COL = "favorite_collections"
+LISTS_COL = "reading_lists"
+FOLLOWS_COL = "follows"
+
+badges_router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Static catalog. `icon` is a short label (kept as text — the frontend maps
+# icon strings to inline SVGs to keep the Karaboudjan aesthetic).
+# ---------------------------------------------------------------------------
+BADGES = [
+    # Verified / Curator are automatic and non-selectable — surfaced separately
+    {"id": "verified", "name": "Verificado", "icon": "verified", "kind": "auto",
+     "desc": "Perfil verificado pela curadoria."},
+    {"id": "curator",  "name": "Curador oficial", "icon": "curator", "kind": "auto",
+     "desc": "Curador oficial Karaboudjan.art."},
+
+    # Creator milestones
+    {"id": "first_post",   "name": "Estreante", "icon": "pen",
+     "desc": "Publicou o primeiro artigo.", "kind": "posts", "threshold": 1},
+    {"id": "creator_5",    "name": "Escritor(a)", "icon": "quill",
+     "desc": "Publicou 5 artigos.", "kind": "posts", "threshold": 5},
+    {"id": "creator_25",   "name": "Voz da casa", "icon": "book-open",
+     "desc": "Publicou 25 artigos.", "kind": "posts", "threshold": 25},
+
+    # Saver milestones (posts the user has saved)
+    {"id": "saver_10",     "name": "Colecionador(a)", "icon": "bookmark",
+     "desc": "Salvou 10 publicações.", "kind": "saves", "threshold": 10},
+    {"id": "saver_50",     "name": "Bibliomaníaco(a)", "icon": "library",
+     "desc": "Salvou 50 publicações.", "kind": "saves", "threshold": 50},
+
+    # Collection creator milestones
+    {"id": "collector_1",  "name": "Primeira coleção", "icon": "folder-plus",
+     "desc": "Criou a primeira coleção.", "kind": "collections", "threshold": 1},
+    {"id": "collector_5",  "name": "Organizador(a)", "icon": "folder-heart",
+     "desc": "Criou 5 coleções.", "kind": "collections", "threshold": 5},
+
+    # Follower milestones (readers of the profile)
+    {"id": "follower_10",  "name": "Comunidade", "icon": "users",
+     "desc": "10 pessoas te seguem.", "kind": "followers", "threshold": 10},
+    {"id": "follower_100", "name": "Influente", "icon": "megaphone",
+     "desc": "100 pessoas te seguem.", "kind": "followers", "threshold": 100},
+
+    # Reading list milestones
+    {"id": "book_lover",   "name": "Amante de livros", "icon": "heart-book",
+     "desc": "Marcou 20 livros como 'Já li'.", "kind": "read_books", "threshold": 20},
+]
+
+BADGE_BY_ID = {b["id"]: b for b in BADGES}
+
+
+# ---------------------------------------------------------------------------
+# Metric fetchers — every one is 1 Firestore query at most.
+# ---------------------------------------------------------------------------
+def _count_posts(uid: str) -> int:
+    q = fs.collection(POSTS_COL).where(
+        filter=firestore.FieldFilter("author_uid", "==", uid)
+    ).where(
+        filter=firestore.FieldFilter("kind", "==", "publication")
+    ).limit(500)
+    return sum(1 for _ in q.stream())
+
+
+def _count_saves(uid: str) -> int:
+    q = fs.collection(FAV_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    ).limit(500)
+    return sum(1 for _ in q.stream())
+
+
+def _count_collections(uid: str) -> int:
+    q = fs.collection(COL_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    ).limit(200)
+    return sum(1 for _ in q.stream())
+
+
+def _count_followers(uid: str) -> int:
+    """Prefer denormalised counter if present."""
+    usnap = fs.collection(USERS_COL).document(uid).get()
+    if usnap.exists:
+        val = (usnap.to_dict() or {}).get("follower_count")
+        if isinstance(val, int):
+            return val
+    q = fs.collection(FOLLOWS_COL).where(
+        filter=firestore.FieldFilter("target_uid", "==", uid)
+    ).limit(500)
+    return sum(1 for _ in q.stream())
+
+
+def _count_read_books(uid: str) -> int:
+    q = fs.collection(LISTS_COL).where(
+        filter=firestore.FieldFilter("uid", "==", uid)
+    ).where(
+        filter=firestore.FieldFilter("list", "==", "read")
+    ).limit(500)
+    return sum(1 for _ in q.stream())
+
+
+METRIC_FETCHERS = {
+    "posts":       _count_posts,
+    "saves":       _count_saves,
+    "collections": _count_collections,
+    "followers":   _count_followers,
+    "read_books":  _count_read_books,
+}
+
+
+def _compute_unlocked(uid: str, user_doc: dict) -> list[str]:
+    """Return list of unlocked badge ids for uid. `user_doc` is used for the
+    'auto' badges (verified / curator)."""
+    unlocked: list[str] = []
+    if user_doc.get("verified"):
+        unlocked.append("verified")
+    if user_doc.get("is_curator"):
+        unlocked.append("curator")
+
+    # Group thresholded badges by kind so we do 1 count() per metric
+    kinds_needed = {b["kind"] for b in BADGES if b.get("kind") in METRIC_FETCHERS}
+    counts: dict[str, int] = {}
+    for kind in kinds_needed:
+        try:
+            counts[kind] = METRIC_FETCHERS[kind](uid)
+        except Exception as e:
+            logger.warning("badge count failed for kind=%s uid=%s: %s", kind, uid, e)
+            counts[kind] = 0
+
+    for b in BADGES:
+        kind = b.get("kind")
+        if kind in METRIC_FETCHERS:
+            if counts.get(kind, 0) >= int(b.get("threshold") or 0):
+                unlocked.append(b["id"])
+    return unlocked
+
+
+class DisplayIn(BaseModel):
+    # Empty string / null clears the selection. Non-empty must be a valid id.
+    badge_id: Optional[str] = Field(default=None, max_length=64)
+
+
+@badges_router.get("/badges/catalog")
+async def catalog():
+    """Public — full badge catalog. Static, cacheable client-side."""
+    return {"results": BADGES}
+
+
+@badges_router.get("/badges/me")
+async def my_badges(user: dict = Depends(require_firebase_user)):
+    """Auth — returns unlocked badge ids + currently displayed selection
+    + progress counts so the UI can show 'X / Y' next to locked badges."""
+    uid = user["uid"]
+    u_snap = fs.collection(USERS_COL).document(uid).get()
+    if not u_snap.exists:
+        raise HTTPException(status_code=404, detail="user_not_found")
+    user_doc = u_snap.to_dict() or {}
+    unlocked = _compute_unlocked(uid, user_doc)
+
+    # Also expose the counts so the UI can render progress bars.
+    counts: dict[str, int] = {}
+    for kind in {b["kind"] for b in BADGES if b.get("kind") in METRIC_FETCHERS}:
+        try:
+            counts[kind] = METRIC_FETCHERS[kind](uid)
+        except Exception:
+            counts[kind] = 0
+    counts["verified"]   = 1 if user_doc.get("verified") else 0
+    counts["curator"]    = 1 if user_doc.get("is_curator") else 0
+
+    # Persist snapshot so other users can see the count in _serialize_user.
+    try:
+        fs.collection(USERS_COL).document(uid).set(
+            {"badges_unlocked": unlocked}, merge=True,
+        )
+    except Exception as e:
+        logger.warning("failed to persist badges_unlocked for %s: %s", uid, e)
+
+    return {
+        "unlocked": unlocked,
+        "displayed": user_doc.get("displayed_badge") or None,
+        "counts": counts,
+    }
+
+
+@badges_router.post("/badges/display")
+async def set_displayed(body: DisplayIn, user: dict = Depends(require_firebase_user)):
+    """Auth — set the badge displayed next to my name (or clear it)."""
+    uid = user["uid"]
+    bid = (body.badge_id or "").strip()
+    if bid and bid not in BADGE_BY_ID:
+        raise HTTPException(status_code=400, detail="unknown_badge")
+    if bid:
+        # Must be actually unlocked
+        u_snap = fs.collection(USERS_COL).document(uid).get()
+        user_doc = u_snap.to_dict() if u_snap.exists else {}
+        unlocked = _compute_unlocked(uid, user_doc)
+        if bid not in unlocked:
+            raise HTTPException(status_code=403, detail="badge_locked")
+    payload = {"displayed_badge": bid or None}
+    fs.collection(USERS_COL).document(uid).set(payload, merge=True)
+    return {"displayed": bid or None}
+
+
+@badges_router.get("/users/{username}/badges")
+async def public_user_badges(username: str):
+    """Public — list of unlocked badges for a user + their displayed one."""
+    if not is_valid_username(username)[0]:
+        raise HTTPException(status_code=400, detail="invalid_username")
+    key = normalize_username(username)
+
+    uid = None
+    r_snap = fs.collection(USERNAMES_COL).document(key).get()
+    if r_snap.exists:
+        uid = r_snap.get("uid")
+    if uid is None:
+        q = fs.collection(USERS_COL).where(
+            filter=firestore.FieldFilter("username", "==", key)
+        ).limit(1)
+        for snap in q.stream():
+            uid = snap.id
+            break
+    if uid is None:
+        raise HTTPException(status_code=404, detail="not_found")
+
+    u_snap = fs.collection(USERS_COL).document(uid).get()
+    if not u_snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    user_doc = u_snap.to_dict() or {}
+    unlocked = _compute_unlocked(uid, user_doc)
+    return {
+        "unlocked": unlocked,
+        "displayed": user_doc.get("displayed_badge") or None,
+    }
+
+
+__all__ = ["badges_router", "BADGES", "BADGE_BY_ID"]

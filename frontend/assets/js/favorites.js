@@ -15,10 +15,14 @@ import { proxied } from "./proxied.js";
 import { promptDialog, alertDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
-const AREAS = ["books", "films", "series", "people"];
+const AREAS = ["films", "series", "people"]; // "books" now uses reading-list sub-shelves
+const LIST_LABELS = { read: "Já li", reading: "Lendo", want: "Quero ler", dropped: "Parei de ler" };
+const LIST_ORDER = ["read", "reading", "want", "dropped"];
 
 let allFavorites = [];
 let collections = [];
+let readingLists = { read: [], reading: [], want: [], dropped: [] };
+let bookSnapshots = {};
 
 function esc(s) {
   return (s || "").replace(/[<>&"']/g, (m) => (
@@ -92,7 +96,7 @@ function favoriteCardHTML(p) {
             <span aria-hidden="true">＋</span> Adicionar à coleção
           </button>
           <button type="button" class="shelf-card__fav-btn" data-role="unfav" data-post="${p.id}" data-testid="shelf-unfav-${p.id}" aria-label="Remover dos salvos" title="Remover dos salvos">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
           </button>
         </div>
       </div>
@@ -144,6 +148,37 @@ function collectionCardHTML(c) {
 }
 
 // ---------------------------------------------------------------------------
+// Book card (for reading-list sub-shelves in the Livros section)
+// ---------------------------------------------------------------------------
+function bookCardHTML(bookId, listKey) {
+  const snap = bookSnapshots[bookId] || {};
+  const title = snap.name || "Livro";
+  const author = snap.author || "";
+  const coverUrl = snap.cover_image || "";
+  const coverHTML = coverUrl
+    ? `<img src="${coverUrl.startsWith('/api/') ? coverUrl : proxied(coverUrl, {w:200,q:82})}" alt="" onerror="this.remove()"/>`
+    : `<span class="shelf-card__cover-initial">${esc((title || "?").slice(0,1).toUpperCase())}</span>`;
+  return `
+    <article class="shelf-card shelf-card--book" data-book-id="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-book-card-${esc(bookId)}">
+      <a class="shelf-card__cover-link" href="details.html?id=${encodeURIComponent(bookId)}" aria-label="Abrir ${esc(title)}">
+        <div class="shelf-card__cover shelf-card__cover--books">${coverHTML}</div>
+      </a>
+      <div class="shelf-card__body">
+        <span class="shelf-card__area">${LIST_LABELS[listKey] || "Livro"}</span>
+        <a class="shelf-card__title-link" href="details.html?id=${encodeURIComponent(bookId)}">
+          <h3 class="shelf-card__title">${esc(title)}</h3>
+        </a>
+        ${author ? `<p class="shelf-card__preview">${esc(author)}</p>` : ""}
+        <div class="shelf-card__actions">
+          <button type="button" class="shelf-card__fav-btn" data-role="unlist" data-book="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-unlist-${esc(bookId)}" aria-label="Remover da lista" title="Remover da lista">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </article>`;
+}
+
+// ---------------------------------------------------------------------------
 // Rendering pipeline
 // ---------------------------------------------------------------------------
 async function render() {
@@ -151,22 +186,63 @@ async function render() {
   await new Promise((r) => { const un = onAuthReady((u) => { un(); r(u); }); });
   if (!auth.currentUser) { window.location.replace("/pages/login.html"); return; }
 
-  const [rF, rC] = await Promise.all([
+  const [rF, rC, rL] = await Promise.all([
     apiFetch("/favorites/me?limit=100"),
     apiFetch("/collections/me"),
+    apiFetch("/lists/me"),
   ]);
   allFavorites = rF.ok ? ((await rF.json()).results || []) : [];
   collections = rC.ok ? ((await rC.json()).results || []) : [];
+  readingLists = rL.ok ? await rL.json() : { read: [], reading: [], want: [], dropped: [] };
+
+  // Batch-fetch book snapshots for all book_ids across the 4 lists.
+  const allBookIds = new Set();
+  for (const k of LIST_ORDER) {
+    for (const it of (readingLists[k] || [])) {
+      if (it.book_id) allBookIds.add(it.book_id);
+    }
+  }
+  if (allBookIds.size > 0) {
+    try {
+      const idsParam = Array.from(allBookIds).join(",");
+      const rB = await apiFetch(`/books/snapshots?ids=${encodeURIComponent(idsParam)}`);
+      if (rB.ok) {
+        const data = await rB.json();
+        bookSnapshots = data.books || {};
+      }
+    } catch (e) { console.warn("book snapshots failed", e); }
+  }
 
   document.getElementById("me-loading").hidden = true;
   document.getElementById("me-content").hidden = false;
 
-  const byArea = { books: [], films: [], series: [], people: [] };
+  // Render Livros section (reading-list sub-shelves)
+  const booksSection = document.querySelector('[data-testid="shelf-section-books"]');
+  const totalBooks = LIST_ORDER.reduce((n, k) => n + (readingLists[k]?.length || 0), 0);
+  let anyContent = totalBooks > 0;
+  if (booksSection) {
+    booksSection.hidden = totalBooks === 0;
+    booksSection.querySelector('[data-role="count"]').textContent = totalBooks;
+    booksSection.querySelectorAll('.shelf-sublist').forEach((sub) => {
+      const listKey = sub.dataset.list;
+      const items = readingLists[listKey] || [];
+      sub.querySelector('[data-role="sub-count"]').textContent = items.length;
+      const track = sub.querySelector('[data-role="track"]');
+      if (items.length) {
+        track.innerHTML = items.map((it) => bookCardHTML(it.book_id, listKey)).join("");
+      } else {
+        track.innerHTML = `<div class="shelf-sublist__empty">Nenhum livro em "${LIST_LABELS[listKey]}".</div>`;
+      }
+      wireCarousel(sub);
+    });
+  }
+
+  // Films / Series / People — saved posts (unchanged, minus books)
+  const byArea = { films: [], series: [], people: [] };
   for (const p of allFavorites) {
     if (byArea[p.area]) byArea[p.area].push(p);
   }
 
-  let anyContent = false;
   for (const area of AREAS) {
     const section = document.querySelector(`[data-testid="shelf-section-${area}"]`);
     const items = byArea[area];
@@ -255,6 +331,32 @@ function wireGlobal() {
           const sec = document.querySelector(`[data-testid="shelf-section-${area}"]`);
           if (sec && !sec.querySelector(".shelf-card")) sec.hidden = true;
         }
+      } else {
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    if (role === "unlist") {
+      const bookId = btn.dataset.book;
+      const listKey = btn.dataset.list;
+      if (!bookId || !listKey) return;
+      btn.disabled = true;
+      const r = await apiFetch(`/lists/${listKey}/${encodeURIComponent(bookId)}`, { method: "DELETE" });
+      if (r.ok) {
+        btn.closest("article.shelf-card")?.remove();
+        readingLists[listKey] = (readingLists[listKey] || []).filter((it) => it.book_id !== bookId);
+        // Update the list's counter
+        const sub = document.querySelector(`.shelf-sublist[data-list="${listKey}"]`);
+        if (sub) sub.querySelector('[data-role="sub-count"]').textContent = readingLists[listKey].length;
+        // Update total Books counter
+        const booksSection = document.querySelector('[data-testid="shelf-section-books"]');
+        const total = LIST_ORDER.reduce((n, k) => n + (readingLists[k]?.length || 0), 0);
+        if (booksSection) {
+          booksSection.querySelector('[data-role="count"]').textContent = total;
+          if (total === 0) booksSection.hidden = true;
+        }
+        showToast("Removido da lista ✓");
       } else {
         btn.disabled = false;
       }

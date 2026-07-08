@@ -81,7 +81,7 @@ function renderItem(n) {
     text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> ${kindLabel}: <em>${esc(n.post_title || "")}</em>`;
     href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
   } else if (n.kind === "post_favorited") {
-    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> favoritou <em>${esc(n.post_title || "")}</em>`;
+    text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> salvou <em>${esc(n.post_title || "")}</em>`;
     href = `/pages/post.html?id=${encodeURIComponent(n.post_id || "")}`;
   } else if (n.kind === "post_shared") {
     text = `<strong>${esc(n.actor_name || n.actor_username)}</strong> compartilhou <em>${esc(n.post_title || "")}</em>`;

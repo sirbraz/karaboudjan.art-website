@@ -43,18 +43,60 @@
       <div id="me-loading" class="shelf-loading" data-testid="me-loading">Montando a sua estante…</div>
 
       <div id="me-content" hidden>
-        <section class="shelf-section" data-testid="shelf-section-books" data-area="books" hidden>
+        <!-- Livros — 4 sub-shelves (Já li / Lendo / Quero ler / Parei de ler) -->
+        <section class="shelf-section shelf-section--books" data-testid="shelf-section-books" data-area="books" hidden>
           <div class="shelf-section__head">
             <div class="shelf-section__title">
               <h2>Livros</h2>
               <span class="shelf-section__count" data-role="count">0</span>
             </div>
-            <div class="shelf-section__nav">
-              <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-books-prev" aria-label="Anterior">←</button>
-              <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-books-next" aria-label="Próximos">→</button>
+          </div>
+          <div class="shelf-sublists" data-testid="shelf-books-sublists">
+            <div class="shelf-sublist" data-list="read">
+              <div class="shelf-sublist__head">
+                <h3 data-testid="shelf-sublist-title-read">✓ Já li</h3>
+                <span class="shelf-sublist__count" data-role="sub-count">0</span>
+                <div class="shelf-sublist__nav">
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="prev" data-testid="shelf-sub-prev-read" aria-label="Anterior">←</button>
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="next" data-testid="shelf-sub-next-read" aria-label="Próximos">→</button>
+                </div>
+              </div>
+              <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-sublist-track-read"></div></div>
+            </div>
+            <div class="shelf-sublist" data-list="reading">
+              <div class="shelf-sublist__head">
+                <h3 data-testid="shelf-sublist-title-reading">📖 Lendo</h3>
+                <span class="shelf-sublist__count" data-role="sub-count">0</span>
+                <div class="shelf-sublist__nav">
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="prev" data-testid="shelf-sub-prev-reading" aria-label="Anterior">←</button>
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="next" data-testid="shelf-sub-next-reading" aria-label="Próximos">→</button>
+                </div>
+              </div>
+              <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-sublist-track-reading"></div></div>
+            </div>
+            <div class="shelf-sublist" data-list="want">
+              <div class="shelf-sublist__head">
+                <h3 data-testid="shelf-sublist-title-want">★ Quero ler</h3>
+                <span class="shelf-sublist__count" data-role="sub-count">0</span>
+                <div class="shelf-sublist__nav">
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="prev" data-testid="shelf-sub-prev-want" aria-label="Anterior">←</button>
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="next" data-testid="shelf-sub-next-want" aria-label="Próximos">→</button>
+                </div>
+              </div>
+              <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-sublist-track-want"></div></div>
+            </div>
+            <div class="shelf-sublist" data-list="dropped">
+              <div class="shelf-sublist__head">
+                <h3 data-testid="shelf-sublist-title-dropped">⏹ Parei de ler</h3>
+                <span class="shelf-sublist__count" data-role="sub-count">0</span>
+                <div class="shelf-sublist__nav">
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="prev" data-testid="shelf-sub-prev-dropped" aria-label="Anterior">←</button>
+                  <button class="shelf-nav-btn shelf-nav-btn--sm" type="button" data-dir="next" data-testid="shelf-sub-next-dropped" aria-label="Próximos">→</button>
+                </div>
+              </div>
+              <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-sublist-track-dropped"></div></div>
             </div>
           </div>
-          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-books-track"></div></div>
         </section>
 
         <section class="shelf-section" data-testid="shelf-section-films" data-area="films" hidden>
@@ -104,7 +146,7 @@
 
         <div id="me-empty" class="shelf-total-empty" data-testid="me-empty" hidden>
           <h3>Sua estante está vazia</h3>
-          <p>Explore a <a href="library.html">Estante geral</a> e clique no coração para guardar livros, filmes, séries e pessoas que você ama.</p>
+          <p>Explore a <a href="library.html">Estante geral</a> e clique em <strong>Salvar</strong> para guardar livros, filmes, séries e pessoas que você ama.</p>
         </div>
       </div>
     </main>

@@ -244,7 +244,7 @@ async function renderOwnerActions(p) {
     const { confirmDialog } = await import("./ui-modal.js");
     const ok = await confirmDialog({
       title: "Apagar publicação",
-      message: "Esta ação não pode ser desfeita. Comentários e favoritos também serão perdidos.",
+      message: "Esta ação não pode ser desfeita. Comentários e itens salvos também serão perdidos.",
       confirmLabel: "Apagar",
       danger: true,
     });
@@ -850,7 +850,7 @@ function setFavState(btn, favorited) {
   btn.disabled = false;
   btn.classList.toggle("is-favorited", favorited);
   const span = btn.querySelector("span");
-  if (span) span.textContent = favorited ? "Favorito" : "Favoritar";
+  if (span) span.textContent = favorited ? "Salvo" : "Salvar";
 }
 
 function showNotFound() {

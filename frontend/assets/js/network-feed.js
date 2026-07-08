@@ -3,7 +3,7 @@
  * Paginated 6 posts per page with prev/next arrows. No follow button on
  * the card (moved to the author profile page).
  */
-import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG } from "./auth-lib.js";
+import { auth, apiFetch, VERIFIED_SVG, CURATOR_SVG, SHARE_SVG, BOOKMARK_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { AREA_LABEL, fmtDate, esc, stripHtml, setFavState } from "./home-common.js";
 
@@ -55,14 +55,14 @@ function renderCard(p) {
       </a>
       <p class="network-post__body">${esc(preview)}${previewTail}</p>
       <div class="network-post__stats" data-testid="network-stats-${p.id}">
-        <span class="stat" data-testid="stat-fav-${p.id}" aria-label="${p.favorite_count || 0} favoritos"><span class="stat__icon" aria-hidden="true">❤</span> ${p.favorite_count || 0}</span>
+        <span class="stat" data-testid="stat-fav-${p.id}" aria-label="${p.favorite_count || 0} salvos"><span class="stat__icon" aria-hidden="true">${BOOKMARK_SVG}</span> ${p.favorite_count || 0}</span>
         <span class="stat" data-testid="stat-cmt-${p.id}" aria-label="${p.comment_count || 0} comentários"><span class="stat__icon" aria-hidden="true">💬</span> ${p.comment_count || 0}</span>
         <span class="stat" data-testid="stat-shr-${p.id}" aria-label="${p.share_count || 0} compartilhamentos"><span class="stat__icon" aria-hidden="true">${SHARE_SVG}</span> ${p.share_count || 0}</span>
       </div>
       <footer class="network-post__footer">
-        <button class="favorite-btn" data-post="${p.id}" data-testid="network-favorite-${p.id}" aria-label="Favoritar">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          <span>Favoritar</span>
+        <button class="favorite-btn" data-post="${p.id}" data-testid="network-favorite-${p.id}" aria-label="Salvar">
+          ${BOOKMARK_SVG}
+          <span>Salvar</span>
         </button>
         <button class="network-post__share" data-share="${shareUrl}" data-testid="network-share-${p.id}" aria-label="Compartilhar">
           ${SHARE_SVG}
@@ -135,7 +135,7 @@ async function wireCardInteractions() {
         if (stat) {
           const cur = parseInt(stat.textContent.replace(/\D/g, ""), 10) || 0;
           const next = Math.max(0, cur + (was ? -1 : 1));
-          stat.innerHTML = `<span class="stat__icon">❤</span> ${next}`;
+          stat.innerHTML = `<span class="stat__icon">${BOOKMARK_SVG}</span> ${next}`;
         }
       } catch {
         setFavState(btn, was);

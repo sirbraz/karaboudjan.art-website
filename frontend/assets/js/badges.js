@@ -1,0 +1,154 @@
+/*
+ * badges.js — Karaboudjan badge helpers.
+ *
+ * - BADGE_ICONS: id → inline SVG (Feather-style, monochrome, ~14×14).
+ * - badgeInlineHTML(badgeId, opts): tiny badge chip shown next to a user's
+ *   name (matches the verified/curator badge visual language).
+ * - mountBadgesSection(container, username, isSelf): renders the badges
+ *   grid + "display next to my name" picker for /pages/profile.html.
+ */
+import { apiFetch, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+
+// SVG catalog — kept as constants so we can preload them. All icons use
+// stroke=currentColor and stay monochrome — the chip color comes from the
+// wrapper class (see minha-estante.css / style.css).
+const SVG = {
+  "pen":         `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>`,
+  "quill":       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20l-8-8"/><path d="M4 20c2-8 6-14 16-16-2 12-8 16-16 16z"/></svg>`,
+  "book-open":   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  "bookmark":    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+  "library":     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16"/><path d="M8 4v16"/><rect x="12" y="4" width="8" height="16" rx="1"/></svg>`,
+  "folder-plus": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>`,
+  "folder-heart":`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 17l-2.5-2.5a2 2 0 1 1 2.5-3 2 2 0 1 1 2.5 3z"/></svg>`,
+  "users":       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  "megaphone":   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8v18l-18-8z"/><path d="M11 15v6H7v-6"/></svg>`,
+  "heart-book":  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h14"/><path d="M18 8l-2 2 2 2 2-2z"/><path d="M12 12l-1.5-1.5a1.5 1.5 0 1 1 1.5-2 1.5 1.5 0 1 1 1.5 2z"/></svg>`,
+};
+
+export const BADGE_ICONS = SVG;
+
+/**
+ * Render an inline badge chip. Used inline next to display name.
+ * Returns "" for unknown ids so callers can safely concat.
+ */
+export function badgeInlineHTML(badgeId, opts = {}) {
+  if (!badgeId) return "";
+  if (badgeId === "verified") return `<span class="verified-badge verified-badge--inline" title="${opts.title || 'Verificado'}">${VERIFIED_SVG}</span>`;
+  if (badgeId === "curator")  return `<span class="curator-badge curator-badge--inline" title="${opts.title || 'Curador oficial'}">${CURATOR_SVG}</span>`;
+  const svg = SVG[BADGE_ICON_BY_ID[badgeId] || ""];
+  if (!svg) return "";
+  const label = BADGE_LABEL_BY_ID[badgeId] || "";
+  const title = opts.title || label;
+  return `<span class="karaboudjan-badge karaboudjan-badge--inline" title="${title}" data-badge-id="${badgeId}">${svg}</span>`;
+}
+
+// Populated after catalog fetch — falls back to hardcoded map for offline
+// scenarios. Kept in sync with backend/badges.py::BADGES.
+const BADGE_ICON_BY_ID = {
+  first_post: "pen", creator_5: "quill", creator_25: "book-open",
+  saver_10: "bookmark", saver_50: "library",
+  collector_1: "folder-plus", collector_5: "folder-heart",
+  follower_10: "users", follower_100: "megaphone",
+  book_lover: "heart-book",
+};
+const BADGE_LABEL_BY_ID = {
+  first_post: "Estreante", creator_5: "Escritor(a)", creator_25: "Voz da casa",
+  saver_10: "Colecionador(a)", saver_50: "Bibliomaníaco(a)",
+  collector_1: "Primeira coleção", collector_5: "Organizador(a)",
+  follower_10: "Comunidade", follower_100: "Influente",
+  book_lover: "Amante de livros",
+  verified: "Verificado", curator: "Curador oficial",
+};
+
+/**
+ * Renders the full "Conquistas" panel inside `container`. Fetches:
+ *   - GET /badges/catalog
+ *   - GET /badges/me (if isSelf)
+ *   - GET /users/{username}/badges (if !isSelf)
+ * When isSelf, adds a "Exibir junto do meu nome" picker.
+ */
+export async function mountBadgesSection(container, username, isSelf) {
+  if (!container) return;
+  container.innerHTML = `<div class="karaboudjan-badges__loading" data-testid="badges-loading">Carregando conquistas…</div>`;
+
+  const [catRes, meRes] = await Promise.all([
+    apiFetch("/badges/catalog"),
+    isSelf ? apiFetch("/badges/me") : apiFetch(`/users/${encodeURIComponent(username)}/badges`),
+  ]);
+  if (!catRes.ok || !meRes.ok) {
+    container.innerHTML = `<div class="karaboudjan-badges__empty">Não foi possível carregar as conquistas.</div>`;
+    return;
+  }
+  const { results: catalog } = await catRes.json();
+  const meData = await meRes.json();
+  const unlocked = new Set(meData.unlocked || []);
+  const displayed = meData.displayed || null;
+  const counts = meData.counts || {};
+
+  const cards = catalog.map((b) => {
+    const isUnlocked = unlocked.has(b.id);
+    const isSelected = displayed === b.id;
+    const cur = counts[b.kind] || 0;
+    const thr = b.threshold || 0;
+    const iconSvg = b.id === "verified" ? VERIFIED_SVG
+                  : b.id === "curator" ? CURATOR_SVG
+                  : (SVG[b.icon] || SVG.bookmark);
+    const progress = thr > 0
+      ? `<div class="kb-badge__progress"><span>${Math.min(cur, thr)} / ${thr}</span></div>`
+      : "";
+    const actionBtn = isSelf && isUnlocked && b.kind !== "auto"
+      ? `<button type="button" class="kb-badge__action ${isSelected ? 'is-selected' : ''}" data-badge-id="${b.id}" data-testid="badge-display-${b.id}">${isSelected ? "Exibindo" : "Exibir"}</button>`
+      : "";
+
+    return `
+      <article class="kb-badge ${isUnlocked ? 'is-unlocked' : 'is-locked'} ${isSelected ? 'is-displayed' : ''}" data-testid="badge-card-${b.id}">
+        <div class="kb-badge__icon" aria-hidden="true">${iconSvg}</div>
+        <div class="kb-badge__body">
+          <h4 class="kb-badge__name">${escapeHTML(b.name)}</h4>
+          <p class="kb-badge__desc">${escapeHTML(b.desc)}</p>
+          ${progress}
+        </div>
+        ${actionBtn}
+      </article>`;
+  }).join("");
+
+  const displayNote = isSelf
+    ? `<p class="karaboudjan-badges__note" data-testid="badges-note">Clique em <strong>Exibir</strong> em qualquer conquista desbloqueada para mostrá-la junto do seu nome.</p>`
+    : "";
+
+  container.innerHTML = `
+    <div class="karaboudjan-badges" data-testid="badges-panel">
+      <div class="karaboudjan-badges__head">
+        <h3>Conquistas</h3>
+        <span class="karaboudjan-badges__count" data-testid="badges-count">${unlocked.size} de ${catalog.length}</span>
+      </div>
+      ${displayNote}
+      <div class="karaboudjan-badges__grid" data-testid="badges-grid">${cards}</div>
+    </div>`;
+
+  if (isSelf) wireDisplayButtons(container, username);
+}
+
+function wireDisplayButtons(container, username) {
+  container.querySelectorAll(".kb-badge__action").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const bid = btn.dataset.badgeId;
+      const wasSelected = btn.classList.contains("is-selected");
+      btn.disabled = true;
+      const body = wasSelected ? { badge_id: null } : { badge_id: bid };
+      const r = await apiFetch("/badges/display", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      btn.disabled = false;
+      if (!r.ok) return;
+      // Re-render the whole panel so exactly one card is marked as selected
+      // (avoids stale "Exibindo" labels on previously-selected badges).
+      await mountBadgesSection(container, username, true);
+    });
+  });
+}
+
+function escapeHTML(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]));
+}

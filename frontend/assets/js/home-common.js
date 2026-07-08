@@ -29,7 +29,7 @@ export function stripHtml(html) {
 export function setFavState(btn, favorited) {
   btn.classList.toggle("is-favorited", favorited);
   const span = btn.querySelector("span");
-  if (span) span.textContent = favorited ? "Favorito" : "Favoritar";
+  if (span) span.textContent = favorited ? "Salvo" : "Salvar";
 }
 
 export function setFollowBtnState(btn, following) {

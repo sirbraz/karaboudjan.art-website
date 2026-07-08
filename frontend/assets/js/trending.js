@@ -4,7 +4,7 @@
  *   - Top 3 in a "podium" hero grid
  *   - Remaining 47 in a 9/page paginated gallery.
  */
-import { API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG, BOOKMARK_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { voteInline } from "./vote-icon.js";
 mountAuthNav();
@@ -97,7 +97,7 @@ function renderTop3(items) {
         </div>
         <div class="podium-card__stats">
           ${voteInline(p.vote_score || 0, { title: "Votos", testid: `podium-vote-${p.id}` })}
-          <span title="Favoritos">❤ ${p.favorite_count || 0}</span>
+          <span title="Salvos">${BOOKMARK_SVG} ${p.favorite_count || 0}</span>
           <span title="Comentários">💬 ${p.comment_count || 0}</span>
         </div>
       </a>`;
@@ -129,7 +129,7 @@ function renderPage() {
         </div>
         <div class="trending-item__stats">
           ${voteInline(p.vote_score || 0, { testid: `trending-vote-${p.id}` })}
-          <span>❤ ${p.favorite_count || 0}</span>
+          <span>${BOOKMARK_SVG} ${p.favorite_count || 0}</span>
           <span>💬 ${p.comment_count || 0}</span>
         </div>
       </a>`;

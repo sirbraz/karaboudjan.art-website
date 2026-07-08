@@ -49,7 +49,7 @@ function renderHero(data) {
           🏆 melhor: <strong>${data.best || 0}</strong> ${data.best === 1 ? "semana" : "semanas"}
         </span>
         <span class="curator-hero__stat" data-testid="curator-favorite-score">
-          ❤ <strong>${data.favorite_score_total || 0}</strong> em favoritos
+          🔖 <strong>${data.favorite_score_total || 0}</strong> em salvos
         </span>
       </div>
       <div class="curator-hero__actions">

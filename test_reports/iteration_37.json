@@ -1,0 +1,31 @@
+{
+  "summary": "Iter43 P1 batch validated end-to-end. Backend: 14/14 pytest passing (badges catalog=12, /badges/me auth+structure, /badges/display 403 locked / 400 unknown / 200 unlocked+clear + public reflection, /users/qa_alice/badges public, reading_lists add/get/delete + /books/snapshots + favorites regression). Frontend flows verified visually: (1) REBRAND — Home network-favorite btn shows 'Salvar' label + bookmark SVG (no ❤ char anywhere on Home/Trending); Settings h2 'Salvos' present; library-my-shelf title 'salvos e coleções'; favorites.html empty-state text mentions 'clique em Salvar'; post.html post-fav-btn label 'Salvar' with bookmark SVG and post-fav-count uses bookmark SVG in stats. (2) BADGES — /pages/profile.html?u=qa_alice renders [data-testid=badges-panel] + [data-testid=badges-grid] with 12 [data-testid^=badge-card-] cards; Conquistas panel visible with '1 DE 12' counter after selection; inline .karaboudjan-badge--inline chip appears next to @qa_alice handle after refresh. (3) LIVROS — favorites.html Livros section renders 4 sub-shelves (shelf-sublist-track-{read,reading,want,dropped}) each with prev/next nav buttons and sub-count; test book 'test_book_abc' visible in 'Lendo' shelf with fallback title 'Livro'. Backend and frontend all green.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Badges panel — EXIBIR button", "issue": "After clicking an unlocked badge's EXIBIR button, the button text did not immediately flip to 'EXIBINDO' in place (still read 'EXIBIR' post-click). The selection did persist (inline chip appeared next to @handle after reload, '1 DE 12' counter shown), so the underlying POST /api/badges/display works. This is a UI-refresh polish item — the panel likely re-renders on reload but not on click.", "selector": "[data-testid^=badge-card-] button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter43_rebrand_badges_livros.py",
+    "/app/test_reports/pytest/iter43.xml"
+  ],
+  "action_items": [
+    "(Optional/LOW) Have the badges panel update the clicked button label to 'EXIBINDO' immediately after successful POST /api/badges/display without waiting for a full page reload — small state refresh in mountBadgesSection() or badges.js click handler."
+  ],
+  "critical_code_review_comments": [
+    "badges.py::_compute_unlocked calls _count_saves / _count_collections / _count_read_books each via a full .stream() with limit(500) — on hot profiles this is 5 sequential collection scans per /badges/me hit. Denormalise counters onto Users doc (like follower_count) or add a short in-process TTL cache keyed by uid.",
+    "badges.py::my_badges computes counts twice — once inside _compute_unlocked and again in the endpoint body — same fetchers run twice per request. Restructure to compute counts once then derive unlocked from counts.",
+    "auth-lib.js exposes BOOKMARK_SVG as a literal SVG string; consider also adding an aria-label to the inline SVG (currently aria-hidden=true is used correctly in network-feed.js but not everywhere e.g. trending.js line 100 lacks aria-hidden — screen readers may read raw SVG).",
+    "favorites.js AREAS constant excludes 'books' but the shelf-sublist rendering relies on hard-coded VALID_LISTS mirroring backend — if backend ever adds a 5th list type (e.g. 'paused'), the frontend silently drops it. Consider fetching list types from a backend catalog endpoint."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter43_rebrand_badges_livros.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% (all 3 P1 flows + rebrand regression)"},
+  "test_credentials": "qa.alice@example.com / Test1234! (has ≥1 collection and 1 book in 'reading' → several badges unlockable).",
+  "seed_data_creation": "Test book id 'test_book_iter43_<ts>' created and removed in TestReadingLists. UI test used pre-seeded 'test_book_abc'.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter43 regression suite: /app/backend/tests/test_iter43_rebrand_badges_livros.py. Badges endpoints live under /api/badges/* + /api/users/{u}/badges (public). Reading lists batch fetcher is GET /api/books/snapshots?ids=csv. For frontend badges display verification, prefer reload-based check (inline chip appears next to @handle) since in-place button label flip is not yet implemented."
+}

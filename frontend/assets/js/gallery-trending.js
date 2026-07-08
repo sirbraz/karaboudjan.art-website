@@ -3,7 +3,7 @@
  * Renders up to 3 top trending posts from /api/posts/trending. Section stays
  * hidden if there's no signal — no empty placeholder in the hall.
  */
-import { API } from "./auth-lib.js";
+import { API, BOOKMARK_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 
 function esc(s) {
@@ -52,7 +52,7 @@ async function loadTrending() {
                 <span class="gt-item__flame" data-testid="gallery-trending-flame">🔥 Em alta</span>
               </span>
               <h3 class="gt-item__title">${esc(title)}</h3>
-              <span class="gt-item__meta">por ${esc(author)} · ❤ ${p.favorite_count || 0} · 💬 ${p.comment_count || 0}</span>
+              <span class="gt-item__meta">por ${esc(author)} · ${BOOKMARK_SVG} ${p.favorite_count || 0} · 💬 ${p.comment_count || 0}</span>
             </div>
           </a>
         </li>`;

@@ -137,6 +137,29 @@ async def book_status(
     return {"list": snap.get("list")}
 
 
+@lists_router.get("/books/snapshots")
+async def books_snapshots(ids: str = Query("", description="Comma-separated book ids")):
+    """Batch snapshot of book metadata (name, author, cover) for the Estante
+    reading-list shelves. Public — book metadata is public in the `books`
+    Firestore collection. Bounded at 60 ids per call."""
+    id_list = [s.strip() for s in ids.split(",") if s.strip()][:60]
+    out: dict[str, dict] = {}
+    for bid in id_list:
+        try:
+            snap = fs.collection("books").document(bid).get()
+            if snap.exists:
+                d = snap.to_dict() or {}
+                out[bid] = {
+                    "id": bid,
+                    "name": d.get("name") or d.get("title") or "",
+                    "author": d.get("author") or "",
+                    "cover_image": d.get("cover_image") or d.get("cover") or "",
+                }
+        except Exception as e:
+            logger.warning("books_snapshots %s failed: %s", bid, e)
+    return {"books": out}
+
+
 @lists_router.get("/users/{username}/lists")
 async def public_user_lists(username: str, viewer: Optional[str] = Query(None)):
     """Return visible lists for a user. Owner viewers get everything, others

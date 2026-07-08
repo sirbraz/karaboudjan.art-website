@@ -1,0 +1,136 @@
+/*
+ * badges.css — "Conquistas" panel + inline chip beside display names.
+ * Aesthetic matches Karaboudjan (dark warm accents, subtle borders).
+ */
+
+/* Section shell -------------------------------------------------------- */
+.karaboudjan-badges {
+  margin: 32px 0;
+  padding: 24px;
+  background: rgba(24, 26, 30, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.karaboudjan-badges__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 12px;
+}
+.karaboudjan-badges__head h3 {
+  margin: 0;
+  font-family: "Libre Baskerville", serif;
+  font-size: 1.5rem;
+  color: #E7E1D2;
+}
+.karaboudjan-badges__count {
+  font-size: 0.85rem;
+  color: #B8860B;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.karaboudjan-badges__note {
+  margin: 12px 0 20px;
+  font-size: 0.85rem;
+  color: rgba(231, 225, 210, 0.55);
+  font-style: italic;
+}
+.karaboudjan-badges__loading,
+.karaboudjan-badges__empty {
+  padding: 40px 0;
+  text-align: center;
+  color: rgba(231, 225, 210, 0.55);
+  font-size: 0.9rem;
+}
+
+.karaboudjan-badges__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+/* Individual card ------------------------------------------------------ */
+.kb-badge {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  background: rgba(36, 37, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.kb-badge:hover { transform: translateY(-2px); }
+.kb-badge.is-locked  { opacity: 0.5; filter: grayscale(0.6); }
+.kb-badge.is-unlocked { border-color: rgba(184, 134, 11, 0.35); background: rgba(46, 40, 30, 0.72); }
+.kb-badge.is-displayed {
+  border-color: #B8860B;
+  background: linear-gradient(135deg, rgba(184, 134, 11, 0.18), rgba(36, 37, 42, 0.7));
+  box-shadow: 0 0 0 1px rgba(184, 134, 11, 0.15);
+}
+.kb-badge__icon {
+  flex: 0 0 40px;
+  width: 40px; height: 40px;
+  border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(184, 134, 11, 0.12);
+  color: #E7C866;
+}
+.kb-badge__icon svg { width: 22px; height: 22px; }
+.kb-badge.is-locked .kb-badge__icon { background: rgba(255,255,255,0.06); color: rgba(231,225,210,0.4); }
+.kb-badge__body { flex: 1; min-width: 0; }
+.kb-badge__name {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  color: #E7E1D2;
+  font-family: "Libre Baskerville", serif;
+}
+.kb-badge__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: rgba(231, 225, 210, 0.65);
+  line-height: 1.35;
+}
+.kb-badge__progress {
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.4);
+  letter-spacing: 0.03em;
+}
+.kb-badge.is-unlocked .kb-badge__progress { color: #B8860B; }
+
+/* Display action button ------------------------------------------------ */
+.kb-badge__action {
+  align-self: flex-start;
+  background: transparent;
+  color: #E7C866;
+  border: 1px solid rgba(184, 134, 11, 0.5);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: background 0.15s ease, color 0.15s ease;
+  font-family: inherit;
+}
+.kb-badge__action:hover { background: rgba(184, 134, 11, 0.15); }
+.kb-badge__action.is-selected {
+  background: #B8860B;
+  color: #24252A;
+  border-color: #B8860B;
+}
+.kb-badge__action:disabled { opacity: 0.5; cursor: default; }
+
+/* Inline chip beside display names ------------------------------------- */
+.karaboudjan-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #B8860B;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.karaboudjan-badge--inline svg { width: 14px; height: 14px; }

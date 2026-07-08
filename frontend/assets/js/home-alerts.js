@@ -41,7 +41,7 @@ function renderVerifyBanner(user) {
       <div class="home-alert__title">Verifique seu email</div>
       <div class="home-alert__msg">
         Sua conta está criada, mas o email <strong>${user.email || ""}</strong> ainda não foi verificado.
-        Algumas ações (comentar, favoritar) exigem verificação.
+        Algumas ações (comentar, salvar) exigem verificação.
       </div>
     </div>
     <div class="home-alert__actions">

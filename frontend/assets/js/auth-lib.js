@@ -220,3 +220,20 @@ export const SHARE_SVG = `
   <path d="M22 2L11 13"/>
   <path d="M22 2l-7 20-4-9-9-4z"/>
 </svg>`;
+
+/**
+ * Bookmark icon (outline) — used across cards, feeds and stats to indicate
+ * "Salvar / Salvos" (the rebrand from "Favoritos/Favoritar").
+ */
+export const BOOKMARK_SVG = `
+<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+</svg>`;
+
+/**
+ * Bookmark icon (filled) — used on active/saved state.
+ */
+export const BOOKMARK_SVG_FILLED = `
+<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
+  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+</svg>`;

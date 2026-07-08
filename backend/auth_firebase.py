@@ -206,6 +206,7 @@ def _serialize_user(uid: str, doc: dict, include_email: bool = False) -> dict:
         "posts_streak_weeks": int(doc.get("posts_streak_weeks") or 0),
         "posts_streak_best":  int(doc.get("posts_streak_best")  or 0),
         "favorite_score_total": int(doc.get("favorite_score_total") or 0),
+        "displayed_badge": doc.get("displayed_badge") or None,
         "created_at": doc.get("created_at"),
         **({"email": doc.get("email")} if include_email else {}),
     }

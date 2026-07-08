@@ -5,7 +5,7 @@
  * with optional ?area=books|films|series filter. Each card links to the
  * curator's profile.
  */
-import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
+import { API, VERIFIED_SVG, CURATOR_SVG, BOOKMARK_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
 import { voteIcon, voteInline } from "./vote-icon.js";
 
@@ -58,7 +58,7 @@ function renderCard(entry) {
         <strong class="curator-card__tvp-title">${esc(tvp.title || "Sem título")}</strong>
         <span class="curator-card__tvp-stats">
           ${voteInline(tvp.vote_score || 0, { testid: `curator-tvp-vote-${c.username}` })}
-          <span>❤ ${tvp.favorite_count || 0}</span>
+          <span>${BOOKMARK_SVG} ${tvp.favorite_count || 0}</span>
           <span>💬 ${tvp.comment_count || 0}</span>
         </span>
       </a>`

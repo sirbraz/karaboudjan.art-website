@@ -3,6 +3,7 @@
  */
 import { auth, apiFetch, API, mountAuthNav, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { badgeInlineHTML, mountBadgesSection } from "./badges.js";
 import {
   getFirestore, doc, getDoc,
 } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
@@ -301,6 +302,10 @@ async function render() {
     const badges = [
       p.verified   ? `<span class="verified-badge verified-badge--profile" title="Perfil verificado pela curadoria" data-testid="profile-verified-badge">${VERIFIED_SVG}</span>` : "",
       p.is_curator ? `<span class="curator-badge curator-badge--profile" title="Curador Karaboudjan.art" data-testid="profile-curator-badge">${CURATOR_SVG}</span>` : "",
+      // Custom user-selected badge (skip verified/curator, already shown)
+      (p.displayed_badge && p.displayed_badge !== "verified" && p.displayed_badge !== "curator")
+        ? badgeInlineHTML(p.displayed_badge)
+        : "",
     ].filter(Boolean).join(" ");
     handleEl.innerHTML = `@${p.username}${badges ? " " + badges : ""}`;
 
@@ -359,6 +364,9 @@ async function render() {
 
     // Public collections (visible to everyone; owner also sees private).
     loadPublicCollections(p.username, viewer && viewer === p.uid);
+
+    // Conquistas (badges) — public panel; owner sees action buttons.
+    loadBadges(p.username, !!(viewer && viewer === p.uid));
 
     // Curator's articles — appear FIRST on curator profiles.
     if (p.is_curator) {
@@ -647,4 +655,20 @@ function renderPublicCollectionCard(entry) {
         </div>
       </div>
     </a>`;
+}
+
+
+// ---------------------------------------------------------------------------
+// Conquistas / Badges
+// ---------------------------------------------------------------------------
+async function loadBadges(uname, isSelf) {
+  const section = document.getElementById("profile-badges");
+  if (!section) return;
+  section.hidden = false;
+  try {
+    await mountBadgesSection(section, uname, isSelf);
+  } catch (e) {
+    console.warn("badges mount failed", e);
+    section.hidden = true;
+  }
 }
