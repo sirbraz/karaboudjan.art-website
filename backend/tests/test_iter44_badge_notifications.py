@@ -8,7 +8,12 @@ Covers:
     follow) — award_new_badges is fire-and-forget behind try/except.
 """
 from __future__ import annotations
-import os, time, requests, pytest, re, pathlib
+import os
+import time
+import requests
+import pytest
+import re
+import pathlib
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
@@ -136,7 +141,6 @@ class TestBadgeUnlockNotification:
         # We'll discover the notif id after creating collections.
         colls = requests.get(f"{BASE}/api/collections/me", headers=alice_headers, timeout=15)
         assert colls.status_code == 200
-        existing = len(colls.json().get("results", []) or colls.json() if isinstance(colls.json(), list) else colls.json().get("results", []))
         # Determine how many to create to reach >= 5
         try:
             cur_count = len(colls.json().get("results", []))

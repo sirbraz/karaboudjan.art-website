@@ -1174,3 +1174,89 @@ FRONTEND_URL=https://karaboudjan.art
 - **Fase 5 — Moderação**: denúncias, restrições, 3-strikes.
 - **Tech Debt**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`, rate-limiting anti-spam pra voto anônimo, denormalização de contadores para badges.
 
+
+---
+
+## Iteração 44 — Reações + Conquistas colapsáveis + Livros redesign + Notificação de badge + Single-badge display + Bulk Purgar (08 Feb 2026)
+
+### Solicitações do usuário
+1. Emoji 😂 na barra de reações de comentários (penúltima posição, antes do 🎯).
+2. Painel de Conquistas colapsável — preview de 2-4 conquistas, expandir mostra todas (paginado 12/página com setas ← → se > 12).
+3. Redesign dos cards de "Livros" na Minha Estante para replicar o visual da Estante pública (capa dura 2:3 limpa + título + ano, sem pill/botão visível). Único adorno: marcador de página no canto superior colorido por lista.
+4. Notificação in-app + web push quando usuário desbloqueia badge ("Você desbloqueou 'X'!").
+5. Apenas 1 conquista pode ser exibida por vez ao lado do @handle no perfil.
+6. Botão "Purgar agora" em ações em massa da Fiscalização com modal Karaboudjan de confirmação (cancelar preserva seleção, confirmar apaga permanentemente).
+
+### Implementações
+
+**(1) Reactions 😂**
+- `post.js:603` — `REACTION_EMOJIS = ["❤️", "👏", "😮", "🤔", "😂", "🎯"]`.
+
+**(2) Conquistas colapsáveis + paginação**
+- `badges.js` reescrito com module-level `_state` (expanded, page, catalog, unlocked, displayed, counts).
+- `PREVIEW_COUNT = 4` quando collapsed; `PAGE_SIZE = 12` quando expandido.
+- Head clicável (button semantic com `aria-expanded`) + chevron SVG que rotaciona.
+- Pager (`[data-testid=badges-pager]`) só aparece se `total > 12`.
+- Cards priorizam unlocked primeiro, depois padded com locked.
+- Optimistic UI update no clique EXIBIR preservado.
+
+**(3) Livros redesign**
+- `favorites.js:35+` — `bookCardHTML` reescrito: `.shelf-book` > `.shelf-book__link` > `.shelf-book__cover` (aspect 2/3 hardcover) + `.shelf-book__title` + `.shelf-book__year`.
+- `.shelf-book__ribbon` — marcador de página no canto (top-right), cor por lista:
+  - `read` → #4CAF50 verde
+  - `reading` → #0088A9 azul
+  - `want` → #B8860B dourado
+  - `dropped` → #6B7280 cinza
+- `.shelf-book__remove` × button — `opacity:0` por padrão, `opacity:1` no `:hover`/`:focus-within`. Sem pill de categoria (só o marcador).
+- Backend `reading_lists.books/snapshots` inclui `date` para exibir o ano.
+- `minha-estante.css:504+` — ~130 linhas de estilos para .shelf-book (spine highlight, hardcover shadow, initial letter fallback).
+
+**(4) Badge unlock notification**
+- Backend `notifications.py` novo helper `create_badge_unlocked_notification(uid, badge_id, badge_name)`:
+  - Id determinístico `badge_<uid>_<badge_id>` (idempotente — nunca notifica duas vezes o mesmo badge).
+  - Kind `badge_unlocked`.
+  - Web push via `send_push_to_user` com título "Nova conquista desbloqueada!".
+- Backend `badges.py` novo helper `award_new_badges(uid) -> list[str]`:
+  - Compara unlocked atual com snapshot persistido em `Users/{uid}.badges_unlocked`.
+  - Persiste novo snapshot + dispara notification para cada novo badge.
+  - Idempotente e seguro para chamar de qualquer handler.
+- Hooked em 5 pontos:
+  - `favorites.py:62` — após favoritar post (saver_10/saver_50)
+  - `favorite_collections.py:370` — após criar coleção (collector_1/collector_5)
+  - `posts.py:161,247` — após criar publication/recommendation (creator/first_post)
+  - `follows.py:96` — após novo seguidor (para o followee — follower_10/follower_100)
+  - `reading_lists.py:103` — após adicionar livro em "read" (book_lover)
+- Frontend `notifications.js:104` — renderiza kind='badge_unlocked' com "🏆 Você desbloqueou a conquista 'X'" + link pra /profile.html.
+- Validado E2E: alice com 3 coleções → criou 2 → collector_5 disparou → notif criada com `badge_id=collector_5, badge_name=Organizador(a)`.
+
+**(5) Single-badge policy no @handle**
+- `profile.js:301+` — reescrito: mostra APENAS `p.displayed_badge` (não empilha mais verified/curator). Se displayed=verified/curator, renderiza aquela; caso contrário, renderiza a customizada via `badgeInlineHTML`. Sem badge selecionado → só @username.
+- `badges.js:renderPanel` — botão EXIBIR agora aparece para QUALQUER badge unlocked (verified/curator inclusive), permitindo escolha genuína de qual mostrar.
+
+**(6) Purgar agora em bulk actions**
+- `office.html:109` — novo botão `<button class="fisc-bulk-btn fisc-bulk-btn--purge" data-role="fisc-bulk-purge" data-testid="fisc-bulk-purge">⚡ Purgar agora</button>`.
+- `office.js:866` — handler estendido para `fisc-bulk-purge`:
+  - Modal Karaboudjan (`confirmDialog`): título "⚠️ Purgar permanentemente?" + warning "NÃO PODE ser desfeita" + label "Purgar N definitivamente".
+  - **Cancelar preserva seleção** (return early sem tocar em `fiscSelected`).
+  - Confirmar: `POST /api/admin/posts/{pid}/purge` em paralelo para cada id selecionado.
+- `admin.css:392` — `.fisc-bulk-btn--purge` estilo vermelho sólido (#B91C1C hover #7F1D1D).
+
+### Testes
+- **Backend endpoints validados via curl**: `POST /api/lists/read` + `POST /api/collections` (2×) dispararam badge award, notification criada com id determinístico, snapshot atualizado. Cleanup automático.
+- **Frontend E2E validado** por testing_agent_v3 (iter38 report): T1-T6 todos PASS. Reactions bar mostra 6 emojis na ordem correta. Conquistas colapsa/expande, pager esconde com 12 badges. Livros com ribbon colorido, sem pill, × só em hover. Notif badge_unlocked renderiza corretamente.
+- **Iter39 report**: Single-badge policy validada (plain @handle sem displayed, chip único após EXIBIR, chip removido no toggle off). Bulk Purgar validado — modal ⚠️, cancel preserva seleção (fisc-bulk-count intacto), confirm dispara parallel POST /admin/posts/{id}/purge e valida com GET 404 após.
+
+### Arquivos alterados nesta iteração
+- Backend: `badges.py` (award_new_badges + __all__), `notifications.py` (create_badge_unlocked_notification), `favorites.py`, `favorite_collections.py`, `posts.py` (_award_badges_bg), `follows.py`, `reading_lists.py`.
+- Frontend JS: `post.js` (😂 emoji), `badges.js` (colapsável + pager), `favorites.js` (bookCardHTML redesign), `profile.js` (single-badge), `office.js` (bulk purge), `notifications.js` (badge_unlocked kind).
+- HTML: `office.html` (Purgar agora btn).
+- CSS: `badges.css` (head button + pager), `minha-estante.css` (+130 linhas .shelf-book), `admin.css` (.fisc-bulk-btn--purge).
+
+### Code-review notes (pre-existente, fora do escopo desta iteração)
+- `office.js` cover upload response usa `url` mas `/posts/covers/upload` retorna `{cover_image}` — quebra edit-cover flow. Não é regressão, é bug antigo. Vale corrigir em iteração futura.
+
+## 🟠 Próximas iterações
+- **Página Contato ativa (P2)**: feed público moderado, filtros palavrões/dados sensíveis, postagem anônima vs @username.
+- **Fase 5 — Moderação**: denúncias, restrições temp/permanente, 3-strikes com pop-ups + emails.
+- **Tech Debt**: correção do `url` vs `cover_image` no office.js edit-cover, denormalização de contadores em user doc para acelerar `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`, rate-limiting anti-spam.
+
