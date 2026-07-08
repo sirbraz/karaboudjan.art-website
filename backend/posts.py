@@ -332,11 +332,12 @@ def _bump_streak(uid: str) -> None:
 
 
 def _fanout_new_post(author_uid: str, doc: dict) -> None:
-    try:
-        from notifications import create_new_post_notifications
-        create_new_post_notifications(author_uid, doc)
-    except Exception as e:
-        logger.warning("post notif fanout skipped: %s", e)
+    """DISABLED (Iteration 33). The "user I follow made a new post" fan-out
+    was flagged as noisy: users prefer to discover new posts organically
+    through the timeline instead of a per-follower notification blast. The
+    function is kept as a stub so existing call sites don't need editing.
+    """
+    return None
 
 
 @posts_router.get("/posts/me")

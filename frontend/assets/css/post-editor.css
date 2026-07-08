@@ -1096,3 +1096,89 @@
   .rich-editor.rich-editor--preview .rich-editor__preview  { min-height: 220px; }
   .rich-editor__preview-label { display: none; }
 }
+
+/* --- Focus mode (fullscreen writing studio) ----------------------------- */
+.rich-editor__focus-toggle.is-active {
+  background: linear-gradient(135deg, #0088A9 0%, #005f7a 100%) !important;
+  color: #fff !important;
+  border-color: rgba(0, 136, 169, 0.55) !important;
+  font-weight: 600;
+}
+.rich-editor__focus-label { font-size: 0.78rem; }
+
+.rich-editor-focus-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4090;
+  background: rgba(15, 20, 40, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: focusBackdropIn 0.24s ease;
+}
+@keyframes focusBackdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.rich-editor.rich-editor--focus {
+  position: fixed;
+  z-index: 4100;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1180px, 96vw);
+  max-height: 92vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.65),
+              0 8px 24px -6px rgba(0, 0, 0, 0.35);
+  animation: focusPanelIn 0.28s cubic-bezier(0.34, 1.28, 0.64, 1);
+  background: #fff;
+}
+@keyframes focusPanelIn {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.985); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.rich-editor.rich-editor--focus .rich-editor__pane {
+  flex: 1;
+  min-height: 0;   /* essential for the surface's own scroll behaviour */
+  overflow: hidden;
+}
+.rich-editor.rich-editor--focus .rich-editor__surface {
+  min-height: 60vh;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 24px 28px 32px;
+  -webkit-overflow-scrolling: touch;
+}
+/* Inside focus mode, when preview is also on, keep the split proportions
+   but let each side scroll independently. */
+.rich-editor.rich-editor--focus.rich-editor--preview .rich-editor__preview {
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 24px 28px;
+}
+
+/* Lock the background scroll while focus is active. */
+html.rich-editor-focus-lock,
+html.rich-editor-focus-lock body {
+  overflow: hidden !important;
+}
+
+@media (max-width: 640px) {
+  .rich-editor.rich-editor--focus {
+    top: 2vh;
+    width: 98vw;
+    max-height: 96vh;
+    border-radius: 12px;
+  }
+  .rich-editor.rich-editor--focus .rich-editor__surface {
+    min-height: 50vh;
+    padding: 16px 14px 24px;
+  }
+  .rich-editor__focus-label,
+  .rich-editor__preview-label { display: none; }
+}

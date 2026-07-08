@@ -181,6 +181,9 @@ export function mountRichEditor(host, opts = {}) {
       <button type="button" data-cmd="preview"     class="rich-editor__preview-toggle" title="Alternar preview lado a lado" data-testid="rich-preview-toggle" aria-pressed="false">
         <span aria-hidden="true">👁</span> <span class="rich-editor__preview-label">Preview</span>
       </button>
+      <button type="button" data-cmd="focus"       class="rich-editor__focus-toggle"   title="Modo foco — tela cheia" data-testid="rich-focus-toggle" aria-pressed="false">
+        <span aria-hidden="true">⛶</span> <span class="rich-editor__focus-label">Foco</span>
+      </button>
     </div>
     <div class="rich-editor__pane">
       <div class="rich-editor__surface" contenteditable="true" role="textbox"
@@ -360,6 +363,59 @@ export function mountRichEditor(host, opts = {}) {
   try {
     if (localStorage.getItem("karaboudjan:editor:preview") === "1") setPreview(true);
   } catch { /* ignore */ }
+
+  // ---- Focus mode (fullscreen writing studio) ----------------------------
+  // Toggles a fixed-position overlay that fills the viewport, hiding the
+  // page header/sidebar so the caller can concentrate on long-form text.
+  // Works great combined with preview split-pane. Escape exits. A single
+  // <div class="rich-editor-focus-backdrop"> is added to body when active.
+  const focusBtn = host.querySelector('[data-cmd="focus"]');
+  let focusBackdrop = null;
+  const isFocusOn = () => host.classList.contains("rich-editor--focus");
+  const setFocus = (on) => {
+    host.classList.toggle("rich-editor--focus", !!on);
+    if (focusBtn) {
+      focusBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      focusBtn.classList.toggle("is-active", !!on);
+    }
+    if (on) {
+      // Prevent background scroll while focused — feels natural for a modal.
+      document.documentElement.classList.add("rich-editor-focus-lock");
+      if (!focusBackdrop) {
+        focusBackdrop = document.createElement("div");
+        focusBackdrop.className = "rich-editor-focus-backdrop";
+        focusBackdrop.dataset.testid = "rich-focus-backdrop";
+        document.body.appendChild(focusBackdrop);
+      }
+      focusBackdrop.hidden = false;
+      // Focus into the surface so the caret is ready to type immediately.
+      setTimeout(() => surface.focus(), 40);
+    } else {
+      document.documentElement.classList.remove("rich-editor-focus-lock");
+      if (focusBackdrop) focusBackdrop.hidden = true;
+    }
+    // Note: focus mode is NOT persisted between mounts on purpose — opening
+    // the editor and being slapped into fullscreen would feel disruptive.
+  };
+  if (focusBtn) {
+    focusBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      setFocus(!isFocusOn());
+    });
+  }
+  // Escape exits focus mode if it's active — even if the caret is deep
+  // inside a nested element. Only intercepts when we're actually the
+  // active focus target, so we don't steal Escape from unrelated modals.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFocusOn()) {
+      // Only exit if the event target is inside our host — avoids stealing
+      // Escape from unrelated modals that may be layered above.
+      if (host.contains(e.target) || document.activeElement === document.body) {
+        e.preventDefault();
+        setFocus(false);
+      }
+    }
+  });
   void pane;
 
   const renderHistoryBar = () => {
@@ -464,9 +520,9 @@ export function mountRichEditor(host, opts = {}) {
   host.querySelectorAll(".rich-editor__toolbar button").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       const cmd = btn.dataset.cmd;
-      // Preview toggle has its own handler above — don't run execCommand
-      // and don't preventDefault twice.
-      if (cmd === "preview") return;
+      // Preview + focus toggles have dedicated handlers above — don't run
+      // execCommand and don't preventDefault twice.
+      if (cmd === "preview" || cmd === "focus") return;
       e.preventDefault();
       switch (cmd) {
         case "bold":      exec("bold"); break;

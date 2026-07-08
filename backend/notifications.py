@@ -230,117 +230,23 @@ def create_follow_notification(followee_uid: str, follower_uid: str) -> None:
 
 def create_collection_item_notifications(follower_uids: List[str], actor_uid: str,
                                           collection_doc: dict, post_doc: dict) -> None:
-    """Notify every follower of the collection that a new item was added.
-    `follower_uids` should already exclude the actor and the collection owner.
+    """DISABLED — this used to fan out a notification to every follower of a
+    collection whenever a new item was added. Users reported it as a privacy
+    leak (why should everyone I follow know I just bookmarked a book?), so
+    the fan-out was removed in Iteration 33.
+
+    We keep the function as a no-op shim so existing callers don't need to
+    be edited; the write endpoints still call it, it just does nothing now.
     """
-    if not follower_uids:
-        return
-    try:
-        actor = _actor_snapshot(actor_uid)
-        col_id = collection_doc.get("id") or ""
-        col_name = collection_doc.get("name") or "Coleção"
-        post_title = post_doc.get("title") or ""
-
-        push_title = f"Nova adição em '{col_name}'"
-        push_body = (
-            f"{actor.get('actor_name') or actor.get('actor_username')} adicionou "
-            f"'{post_title}'."
-        )
-        push_url = f"/pages/collection.html?id={col_id}"
-        try:
-            from webpush_module import send_push_to_user
-            _pusher = send_push_to_user
-        except Exception:
-            _pusher = None
-
-        batch = fs.batch()
-        n = 0
-        for uid in follower_uids:
-            if uid == actor_uid:
-                continue
-            nid = uuid.uuid4().hex
-            doc = {
-                "id": nid,
-                "user_uid": uid,
-                "kind": "collection_new_item",
-                "col_id": col_id,
-                "col_name": col_name,
-                "post_id": post_doc.get("id") or "",
-                "post_title": post_title,
-                "post_area": post_doc.get("area"),
-                "created_at": _now(),
-                "read": False,
-                **actor,
-            }
-            batch.set(fs.collection(NOTIF_COL).document(nid), doc)
-            if _pusher is not None:
-                try:
-                    _pusher(uid, push_title, push_body, push_url)
-                except Exception as e:
-                    logger.warning("push (collection item) skipped: %s", e)
-            n += 1
-            if n % 400 == 0:
-                batch.commit()
-                batch = fs.batch()
-        batch.commit()
-    except Exception as e:
-        logger.warning("collection item notif fanout failed: %s", e)
+    return None
 
 
 def create_new_post_notifications(author_uid: str, post_doc: dict) -> None:
-    """Notify everyone who follows the author about a new curator post."""
-    try:
-        # Everybody who follows author_uid
-        q = fs.collection(FOLLOWS_COL).where(
-            filter=firestore.FieldFilter("followee_uid", "==", author_uid)
-        ).limit(2000)
-
-        followers: List[str] = [snap.get("follower_uid") for snap in q.stream()]
-        if not followers:
-            return
-        actor = _actor_snapshot(author_uid)
-
-        # Prepare push payload once
-        push_title = f"Novo post de {actor.get('actor_name') or actor.get('actor_username')}"
-        push_body = post_doc.get("title", "")
-        push_url = f"/pages/post.html?id={post_doc.get('id', '')}"
-        try:
-            from webpush_module import send_push_to_user  # noqa
-            _pusher = send_push_to_user
-        except Exception:
-            _pusher = None
-
-        batch = fs.batch()
-        n = 0
-        for uid in followers:
-            if uid == author_uid:
-                continue
-            nid = uuid.uuid4().hex
-            doc = {
-                "id": nid,
-                "user_uid": uid,
-                "kind": "new_post",
-                "post_id":    post_doc.get("id"),
-                "post_title": post_doc.get("title", ""),
-                "post_kind":  post_doc.get("kind"),
-                "post_area":  post_doc.get("area"),
-                "created_at": _now(),
-                "read": False,
-                **actor,
-            }
-            batch.set(fs.collection(NOTIF_COL).document(nid), doc)
-            if _pusher is not None:
-                try:
-                    _pusher(uid, push_title, push_body, push_url)
-                except Exception as e:
-                    logger.warning("push (post) skipped: %s", e)
-            n += 1
-            if n % 400 == 0:
-                batch.commit()
-                batch = fs.batch()
-        batch.commit()
-    except Exception as e:
-        logger.warning("post notif fanout failed: %s", e)
+    """DISABLED — analogous to `create_collection_item_notifications`. New
+    posts by users I follow show up organically in the timeline; no need
+    to also push a notification for each one. Removed in Iteration 33.
+    """
+    return None
 
 
 def create_curator_archive_watch_notifications(curator_uid: str) -> int:
@@ -494,6 +400,10 @@ async def list_my_notifications(
     # 7-day rolling window — anything older is hidden from the panel.
     from datetime import timedelta as _td
     cutoff = (datetime.now(timezone.utc) - _td(days=7)).isoformat()
+    # Kinds we intentionally NO LONGER notify (see notifications.py docs).
+    # Kept as a filter so legacy documents from before iteration 33 don't
+    # leak into the panel either — they simply disappear.
+    LEGACY_HIDDEN_KINDS = {"new_post", "collection_new_item"}
     q = fs.collection(NOTIF_COL).where(
         filter=firestore.FieldFilter("user_uid", "==", user["uid"])
     ).limit(limit * 4)
@@ -504,6 +414,8 @@ async def list_my_notifications(
             continue
         if (d.get("created_at") or "") < cutoff:
             continue
+        if d.get("kind") in LEGACY_HIDDEN_KINDS:
+            continue
         items.append(d)
     items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
     return {"results": items[:limit]}
@@ -513,6 +425,7 @@ async def list_my_notifications(
 async def unread_count(user: dict = Depends(require_firebase_user)):
     from datetime import timedelta as _td
     cutoff = (datetime.now(timezone.utc) - _td(days=7)).isoformat()
+    LEGACY_HIDDEN_KINDS = {"new_post", "collection_new_item"}
     q = fs.collection(NOTIF_COL).where(
         filter=firestore.FieldFilter("user_uid", "==", user["uid"])
     ).limit(200)
@@ -520,6 +433,8 @@ async def unread_count(user: dict = Depends(require_firebase_user)):
     for snap in q.stream():
         d = snap.to_dict() or {}
         if not d.get("read") and (d.get("created_at") or "") >= cutoff:
+            if d.get("kind") in LEGACY_HIDDEN_KINDS:
+                continue
             count += 1
     return {"count": count}
 

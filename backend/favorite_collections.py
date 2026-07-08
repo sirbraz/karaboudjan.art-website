@@ -274,28 +274,13 @@ def _follow_doc_id(col_id: str, uid: str) -> str:
 
 
 def _fanout_new_item_notification(col_id: str, col_doc: dict, post_id: str, actor_uid: str) -> None:
-    """Notify every follower (except the actor and the owner) about a new item."""
-    try:
-        owner_uid = col_doc.get("uid")
-        q = fs.collection(COL_FOLLOWS_COL).where(
-            filter=firestore.FieldFilter("col_id", "==", col_id)
-        ).limit(2000)
-        follower_uids = [(snap.to_dict() or {}).get("follower_uid") for snap in q.stream()]
-        follower_uids = [u for u in follower_uids if u and u != actor_uid and u != owner_uid]
-        if not follower_uids:
-            return
-        from notifications import create_collection_item_notifications
-        # Fetch post title for a friendlier body
-        ps = fs.collection(POSTS_COL).document(post_id).get()
-        post_doc = ps.to_dict() if ps.exists else {"id": post_id, "title": ""}
-        create_collection_item_notifications(
-            follower_uids,
-            actor_uid=actor_uid,
-            collection_doc=col_doc,
-            post_doc=post_doc or {},
-        )
-    except Exception as e:
-        logger.warning("collection follow fanout failed: %s", e)
+    """DISABLED (Iteration 33). Users considered the "someone I follow just
+    added a book to their collection" fan-out to be a privacy leak — plus
+    it added Firestore write pressure with little value. Kept as a no-op
+    stub so callers don't need to be edited if we ever want to restore it
+    behind a preference toggle.
+    """
+    return None
 
 
 def _push_recent_follower(col_ref, col_doc: dict, follower_uid: str, when_iso: str) -> None:

@@ -1735,3 +1735,93 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Frontend JS: `editor-lib.js` (history + preview)
 - Frontend CSS: `post-editor.css` (~180 linhas — history chips, preview split-pane), `gallery.css` (~65 linhas — mobile), `auth.css` (~80 linhas — profile mobile)
 
+
+---
+
+## Iteração 32 — Modo Foco + Fase 5 Moderação (08 Jul 2026)
+
+**🎯 Modo Foco no editor:**
+- Botão `⛶ Foco` no toolbar. `.rich-editor--focus` classe fixed inset com backdrop.
+- Backdrop blur + trava scroll do body enquanto ativo.
+- Escape sai. Não persistido entre sessões (UX proposital).
+- Combinável com preview split-pane — split 50/50 no modo foco desktop; swap panes no mobile.
+- CSS animações: `focusBackdropIn` fade + `focusPanelIn` bounce cubic-bezier.
+
+**🛡️ Fase 5 Moderação — Denúncias + 3-strikes + Suspensões:**
+
+### Backend `/app/backend/moderation.py`:
+- **`POST /api/moderation/reports`** — user cria denúncia:
+  - Rate limit: 5 abertas/hora (client-side filter, evita índice composto)
+  - 400 `own_target` — não pode denunciar próprio conteúdo
+  - 400 `duplicate_report` — mesma target já com report open
+  - Reasons: spam, harassment, hate, porn, illegal, misinfo, off_topic, other
+- **`GET /api/moderation/reports?status=`** (admin) — lista com filtro em memória
+- **`POST /api/moderation/reports/{id}/resolve`** — admin escolhe:
+  - `dismiss` → sem strike
+  - `strike` → aplica strike ao autor; severity escala automaticamente
+  - `purge` → strike + `delete` do post
+- **`POST /api/moderation/strikes`** — admin issue manual strike
+- **`GET /api/users/me/strikes`** — user vê próprio histórico
+- **`GET /api/moderation/users/{uid}/strikes`** — admin vê histórico de qq user
+- **`POST /api/moderation/lift`** — admin remove suspensão/ban
+
+### Escalação automática (3-strikes ladder):
+| Strikes antes | Severity aplicada | Efeito |
+|---|---|---|
+| 0 → 1 | `warn` | Aviso apenas |
+| 1 → 2 | `susp7` | Suspenso por 7 dias (`suspended_until`) |
+| 2 → 3 | `susp30` | Suspenso por 30 dias |
+| ≥ 3 | `perma` | `banned=true`, indefinido |
+
+### Frontend:
+- Botão "⚠ Denunciar" em `.post-view__meta` — só aparece para logged-in não-autor.
+- Modal `report-modal` com 8 razões + textarea 500 chars + validação.
+- Mapping de erros amigáveis: duplicate_report, own_target, rate_limited.
+
+### Testes: **7/7 pytest passando** (`tests/test_moderation.py`) — cobre reports, duplicates, own_target, admin_only, dismiss, manual strike, lift.
+
+**Files touched:**
+- Backend: `moderation.py` (NEW ~280 linhas), `server.py` (mount router), `tests/test_moderation.py` (NEW)
+- Frontend JS: `editor-lib.js` (focus mode ~60 linhas), `post.js` (renderReportAction + openReportModal ~110 linhas)
+- Frontend CSS: `post-editor.css` (~70 linhas focus mode), `style.css` (~110 linhas report modal + button)
+
+**Pendente para próxima iteração:**
+- 🔵 Middleware que bloqueia calls de users suspensos/banidos (403 `suspended`)
+- 🔵 Admin panel UI — queue visual + resolver com dropdown de ações (hoje via API direto)
+- 🔵 UI em /pages/settings.html para user ver os próprios strikes com friendly copy
+- 🔵 Denúncia de comments + users (hoje só posts têm botão)
+
+
+---
+
+## Iteração 33 — Notificações: privacidade + performance (08 Jul 2026)
+
+**🔒 Filtro de notificações por privacidade:**
+Usuário reportou que as notificações estavam expondo a atividade dos usuários que ele seguia (salvar itens, criar coleção, novo post) — um vazamento de privacidade + processamento desnecessário. Regra nova: **notificar APENAS interações diretas com o destinatário.**
+
+### Notificações MANTIDAS (interações diretas):
+- `follow` — alguém te seguiu
+- `post_favorited` — alguém favoritou SEU post
+- `post_shared` — alguém compartilhou SEU post
+- `post_commented` — alguém comentou no SEU post
+- `curator_pick` — curador oficial destacou SEU post
+- `badge_unlocked` — SUA conquista
+- `streak_at_risk` — SEU streak em risco
+- `curator_archive_watch` — alerta admin (moderação)
+
+### Notificações REMOVIDAS (broadcast a seguidores):
+- **`new_post`** — usuário que sigo publicou algo → REMOVIDO. Timeline organiza isso naturalmente.
+- **`collection_new_item`** — usuário que sigo adicionou item à coleção → REMOVIDO. Era vazamento de atividade privada.
+
+### Implementação:
+1. **Produtores viraram no-ops**: `create_new_post_notifications` e `create_collection_item_notifications` em `notifications.py` retornam None imediatamente. Chamadas em `posts.py::_fanout_new_post` e `favorite_collections.py::_fanout_new_item_notification` também no-op'd (double defence).
+2. **Filtro na listagem**: `GET /api/notifications/me` e `GET /api/notifications/me/unread-count` excluem docs legados com `kind in {"new_post", "collection_new_item"}`. Notifs criadas antes da iteração 33 desaparecem automaticamente da UI.
+
+### Impacto:
+- **Privacidade**: minha atividade em coleções/favoritos volta a ser privada (só EU vejo, no meu perfil).
+- **Performance**: elimina o fan-out (potencialmente 2000 writes por post) do caminho crítico de criação. Menos pressure em Firestore, menos push notifications.
+- **Testado via curl**: Alice criou post novo; Bob (que segue Alice) NÃO recebeu notificação. Contagem: 0 antes e 0 depois. Apenas os 5 tipos de interação direta aparecem no feed.
+
+**Files touched:**
+- Backend: `notifications.py` (2 producers viraram stubs, list + count filtram legacy), `posts.py` (`_fanout_new_post` stub), `favorite_collections.py` (`_fanout_new_item_notification` stub)
+

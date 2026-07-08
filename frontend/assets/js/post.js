@@ -177,6 +177,7 @@ async function render() {
     // Owner actions (Edit / Archive / Delete) — visible to author OR admin
     await renderOwnerActions(p);
     await renderCuratorPickAction(p);
+    await renderReportAction(p);
     await mountVoteWidget(p);
 
     // Archived banner
@@ -1065,6 +1066,118 @@ function showNotFound() {
 }
 
 render();
+
+/**
+ * renderReportAction — shows a "Denunciar" affordance for logged-in users
+ * who are NOT the author. Opens a small modal that lets the reporter pick
+ * a reason (spam / harassment / hate / porn / illegal / misinfo / off_topic
+ * / other) and add an optional 500-char note, then POSTs to
+ * /api/moderation/reports.
+ */
+async function renderReportAction(p) {
+  await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
+  const me = auth.currentUser;
+  if (!me || me.uid === p.author_uid) return;
+  const host = document.getElementById("post-owner-actions") || document.querySelector(".post-view__meta");
+  if (!host) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "post-view__report-btn";
+  btn.dataset.testid = "post-report-btn";
+  btn.innerHTML = `⚠ Denunciar`;
+  host.appendChild(btn);
+
+  btn.addEventListener("click", () => openReportModal({
+    target_kind: "post",
+    target_id: p.id,
+    target_title: p.title,
+  }));
+}
+
+async function openReportModal({ target_kind, target_id, target_title }) {
+  const reasons = [
+    ["spam",       "Spam ou repetição"],
+    ["harassment", "Assédio / agressão pessoal"],
+    ["hate",       "Discurso de ódio / preconceito"],
+    ["porn",       "Conteúdo sexual explícito / nudez"],
+    ["illegal",    "Ilegal (pirataria, ameaças, etc.)"],
+    ["misinfo",    "Desinformação / fake news"],
+    ["off_topic", "Fora do escopo da plataforma"],
+    ["other",      "Outro motivo (explique abaixo)"],
+  ];
+
+  const overlay = document.createElement("div");
+  overlay.className = "ui-modal report-modal";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.dataset.testid = "report-modal";
+  overlay.innerHTML = `
+    <div class="ui-modal__backdrop" data-close></div>
+    <div class="ui-modal__panel report-modal__panel">
+      <button type="button" class="ui-modal__close" data-close aria-label="Fechar">×</button>
+      <h3 class="ui-modal__title">Denunciar publicação</h3>
+      <p class="ui-modal__desc">Selecione o motivo. Sua identidade não é revelada ao autor — apenas nossa moderação vê a denúncia.</p>
+      ${target_title ? `<p class="report-modal__target">"${target_title.replace(/[<>&]/g, "")}"</p>` : ""}
+      <div class="report-modal__reasons" role="radiogroup">
+        ${reasons.map(([k, label], i) => `
+          <label class="report-modal__reason" data-testid="report-reason-${k}">
+            <input type="radio" name="reason" value="${k}" ${i === 0 ? "checked" : ""} />
+            <span>${label}</span>
+          </label>
+        `).join("")}
+      </div>
+      <label class="report-modal__notes-label">
+        Detalhes (opcional):
+        <textarea data-testid="report-details" maxlength="500" rows="3" placeholder="Contexto adicional para a moderação…"></textarea>
+      </label>
+      <div class="ui-modal__actions">
+        <button type="button" class="ui-modal__btn" data-close data-testid="report-cancel">Cancelar</button>
+        <button type="button" class="ui-modal__btn ui-modal__btn--primary" data-role="submit" data-testid="report-submit">Enviar denúncia</button>
+      </div>
+      <p class="report-modal__error" data-role="error" hidden></p>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  overlay.querySelector('[data-role="submit"]').addEventListener("click", async () => {
+    const reason = overlay.querySelector('input[name="reason"]:checked').value;
+    const details = overlay.querySelector('textarea').value.trim();
+    const errEl = overlay.querySelector('[data-role="error"]');
+    errEl.hidden = true;
+    try {
+      const r = await apiFetch("/moderation/reports", {
+        method: "POST",
+        body: JSON.stringify({ target_kind, target_id, reason, details: details || null }),
+      });
+      if (!r.ok) {
+        const { detail } = await r.json().catch(() => ({}));
+        const map = {
+          duplicate_report: "Você já denunciou este item — nossa moderação vai analisar.",
+          own_target:       "Não é possível denunciar seu próprio conteúdo.",
+          rate_limited:     "Muitas denúncias em pouco tempo. Tente novamente em uma hora.",
+        };
+        errEl.textContent = map[detail] || `Erro ${r.status}. Tente novamente.`;
+        errEl.hidden = false;
+        return;
+      }
+      const { alertDialog } = await import("./ui-modal.js");
+      close();
+      await alertDialog({
+        title: "Denúncia enviada ✓",
+        message: "Obrigado. Nossa equipe de moderação vai analisar em breve. Sua identidade não é revelada ao autor.",
+      });
+    } catch (e) {
+      errEl.textContent = `Erro: ${e.message}`;
+      errEl.hidden = false;
+    }
+  });
+}
 
 /**
  * renderCuratorPickAction — shows a small "Selecionar como destaque" pill
