@@ -177,19 +177,95 @@ body > footer p {
 
 /* Responsividade para a seção de detalhes */
 @media (max-width: 768px) {
+    /* Reduce the aggressive 5%/10% padding so the content fits comfortably
+       on phones. 5% side padding (~19px @ 390px) leaves the whole viewport
+       usable. */
+    main {
+        padding: 24px 16px;
+    }
     .details {
         flex-direction: column;
         align-items: center;
+        padding: 0;
+        gap: 12px;
     }
 
+    /* Cover — clamp to a sensible portrait format that never touches the
+       edge and preserves the 313:478 aspect ratio. */
     .cover {
-        width: min(313px, 70vw);
+        width: min(220px, 60vw);
     }
 
     .details-content {
-        padding: 20px;
+        padding: 8px 4px 0;
         text-align: center;
+        max-width: 100%;
+        width: 100%;
     }
+    .details-content h1 {
+        font-size: 1.5em;
+        word-break: break-word;
+        line-height: 1.2;
+    }
+    .details-content p {
+        font-size: 0.95em;
+        word-break: break-word;
+    }
+    .synopsis { padding: 0 4px; }
+
+    /* Reading-list buttons — center them and keep each pill compact. */
+    #reading-lists-mount { width: 100%; }
+    .rl-wrap {
+        justify-content: center;
+        gap: 8px;
+        margin: 14px 0 4px;
+    }
+    .rl-btn {
+        padding: 8px 12px;
+        font-size: 0.8rem;
+    }
+
+    /* Book-details grid — 2x2 grid instead of single row so nothing gets
+       clipped. Remove the right-border dividers and use a subtle bottom
+       dashed line between rows. */
+    .book-details {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 8px;
+        padding: 14px 8px;
+        margin-top: 18px;
+    }
+    .detail-item {
+        padding: 8px 4px;
+        border-right: none !important;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.02);
+    }
+    .detail-item h3 {
+        font-size: 0.72rem;
+        letter-spacing: 0.05em;
+        margin-bottom: 4px;
+    }
+    .detail-item p {
+        font-size: 0.95rem;
+        word-break: break-word;
+        line-height: 1.3;
+    }
+
+    /* More-books carousel — trim horizontal padding to align with the new
+       main padding and give the row breathing space. */
+    .more-books { padding: 20px 0 10px; }
+    .more-books h2 { font-size: 1.15em; }
+    .book-item { flex: 0 0 120px; width: 120px; }
+    .book-item img { height: 172px; }
+}
+
+/* Very small phones — even tighter */
+@media (max-width: 380px) {
+    main { padding: 18px 12px; }
+    .details-content h1 { font-size: 1.35em; }
+    .rl-btn { padding: 7px 10px; font-size: 0.75rem; }
+    .rl-btn__label { font-size: 0.78rem; }
 }
 
 /* .search-container / #search-input / .suggestions-list — provided by

@@ -247,8 +247,10 @@ async function render() {
     anyContent = true;
     section.hidden = false;
     section.querySelector('[data-role="count"]').textContent = items.length;
-    section.querySelector('[data-role="track"]').innerHTML = items.map(favoriteCardHTML).join("");
-    wireCarousel(section);
+    wirePaginatedSection(section, items, {
+      renderCard: favoriteCardHTML,
+      matchesFilter: matchesFavorite,
+    });
   }
 
   const colSection = document.querySelector('[data-testid="shelf-section-collections"]');
@@ -256,8 +258,10 @@ async function render() {
     anyContent = true;
     colSection.hidden = false;
     colSection.querySelector('[data-role="count"]').textContent = collections.length;
-    colSection.querySelector('[data-role="track"]').innerHTML = collections.map(collectionCardHTML).join("");
-    wireCarousel(colSection);
+    wirePaginatedSection(colSection, collections, {
+      renderCard: collectionCardHTML,
+      matchesFilter: matchesCollection,
+    });
   } else {
     colSection.hidden = true;
   }
@@ -267,7 +271,8 @@ async function render() {
 }
 
 // ---------------------------------------------------------------------------
-// Carousel — scroll by exactly the width of the visible viewport
+// Carousel — used ONLY by the reading-list sub-shelves inside "Livros" now.
+// Scroll by exactly the width of the visible viewport.
 // ---------------------------------------------------------------------------
 function wireCarousel(section) {
   const track = section.querySelector('[data-role="track"]');
@@ -287,7 +292,7 @@ function wireCarousel(section) {
 
   const scrollByAmount = (dir) => {
     // Prefer scrolling by whole "cards" — measure the first card's width + gap
-    const first = track.querySelector(".shelf-card");
+    const first = track.querySelector(".shelf-card, .shelf-book");
     if (!first) return;
     const style = getComputedStyle(track);
     const gap = parseFloat(style.columnGap || style.gap || "16") || 16;
@@ -298,9 +303,107 @@ function wireCarousel(section) {
   prev.addEventListener("click", () => scrollByAmount("prev"));
   next.addEventListener("click", () => scrollByAmount("next"));
   track.addEventListener("scroll", updateArrows, { passive: true });
-  // Recompute after content settles (fonts etc.)
   requestAnimationFrame(updateArrows);
   setTimeout(updateArrows, 300);
+}
+
+// ---------------------------------------------------------------------------
+// Paginated section — used by the 4 top-level shelves (Filmes / Séries /
+// Pessoas / Coleções). Provides:
+//   • debounced search input (case-insensitive match on title/blurb/author)
+//   • client-side pagination (8 cards desktop, 4 mobile)
+//   • prev/next PAGE arrows + "n/m" indicator
+//   • empty-state when the filter matches nothing
+// ---------------------------------------------------------------------------
+const PAGE_SIZE_DESKTOP = 8;
+const PAGE_SIZE_MOBILE  = 4;
+function shelfPageSize() {
+  return window.matchMedia && window.matchMedia("(max-width: 640px)").matches
+    ? PAGE_SIZE_MOBILE
+    : PAGE_SIZE_DESKTOP;
+}
+
+function matchesFavorite(p, q) {
+  if (!q) return true;
+  const hay = [
+    p.title, p.blurb, p.body, p.author_name, p.author_username,
+  ].map((s) => (s || "").toLowerCase()).join(" ");
+  return hay.includes(q);
+}
+function matchesCollection(c, q) {
+  if (!q) return true;
+  const hay = [
+    c.name, c.description,
+    ...(c.items || []).map((it) => it.title || ""),
+  ].map((s) => (s || "").toLowerCase()).join(" ");
+  return hay.includes(q);
+}
+
+function wirePaginatedSection(section, items, { renderCard, matchesFilter }) {
+  const track       = section.querySelector('[data-role="track"]');
+  const searchInput = section.querySelector('[data-role="search"]');
+  const prevBtn     = section.querySelector('[data-dir="prev"]');
+  const nextBtn     = section.querySelector('[data-dir="next"]');
+  const pageInd     = section.querySelector('[data-role="page-indicator"]');
+  const emptyEl     = section.querySelector('[data-role="empty-filter"]');
+
+  const state = { query: "", page: 1, all: items };
+  section._paginatedState = state;
+
+  const doRender = () => {
+    const q = state.query.trim().toLowerCase();
+    const filtered = state.all.filter((it) => matchesFilter(it, q));
+    const size = shelfPageSize();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / size));
+    if (state.page > totalPages) state.page = totalPages;
+    if (state.page < 1) state.page = 1;
+    const start = (state.page - 1) * size;
+    const slice = filtered.slice(start, start + size);
+    track.innerHTML = slice.map(renderCard).join("");
+    pageInd.textContent = `${filtered.length ? state.page : 0}/${totalPages}`;
+    prevBtn.disabled = state.page <= 1;
+    nextBtn.disabled = state.page >= totalPages;
+    // Show empty message only when there's a filter yielding zero results.
+    // If items are exhausted without a filter, the section itself is hidden
+    // by the caller — we don't need to render a message here.
+    if (q && filtered.length === 0) {
+      emptyEl.hidden = false;
+      track.hidden = true;
+    } else {
+      emptyEl.hidden = true;
+      track.hidden = false;
+    }
+  };
+
+  let searchTimer = null;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.query = searchInput.value || "";
+      state.page = 1;
+      doRender();
+    }, 180);
+  });
+  prevBtn.addEventListener("click", () => { state.page -= 1; doRender(); });
+  nextBtn.addEventListener("click", () => { state.page += 1; doRender(); });
+
+  // Re-render when the viewport crosses the mobile breakpoint so the
+  // page size adapts (4 items on phone, 8 on desktop).
+  let resizeTimer = null;
+  let lastMobile = window.matchMedia("(max-width: 640px)").matches;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const now = window.matchMedia("(max-width: 640px)").matches;
+      if (now !== lastMobile) {
+        lastMobile = now;
+        state.page = 1;
+        doRender();
+      }
+    }, 200);
+  });
+
+  doRender();
 }
 
 // ---------------------------------------------------------------------------
@@ -325,12 +428,19 @@ function wireGlobal() {
       btn.disabled = true;
       const r = await apiFetch(`/favorites/${pid}`, { method: "DELETE" });
       if (r.ok) {
-        btn.closest("article.shelf-card")?.remove();
         allFavorites = allFavorites.filter((f) => f.id !== pid);
-        // If the shelf becomes empty, hide it
+        // Re-render each area section that holds this post — the paginated
+        // state needs to be rebuilt so pagination indicators stay accurate.
         for (const area of AREAS) {
           const sec = document.querySelector(`[data-testid="shelf-section-${area}"]`);
-          if (sec && !sec.querySelector(".shelf-card")) sec.hidden = true;
+          if (!sec) continue;
+          const remain = allFavorites.filter((f) => f.area === area);
+          if (!remain.length) { sec.hidden = true; continue; }
+          sec.querySelector('[data-role="count"]').textContent = remain.length;
+          wirePaginatedSection(sec, remain, {
+            renderCard: favoriteCardHTML,
+            matchesFilter: matchesFavorite,
+          });
         }
       } else {
         btn.disabled = false;
@@ -495,8 +605,10 @@ function openAddToCollectionPopover(anchor, postId) {
       if (colSection) {
         colSection.hidden = false;
         colSection.querySelector('[data-role="count"]').textContent = collections.length;
-        colSection.querySelector('[data-role="track"]').innerHTML = collections.map(collectionCardHTML).join("");
-        wireCarousel(colSection);
+        wirePaginatedSection(colSection, collections, {
+          renderCard: collectionCardHTML,
+          matchesFilter: matchesCollection,
+        });
       }
     } catch (e) {
       await alertDialog({ title: "Erro", message: `Falha: ${e.message}` });

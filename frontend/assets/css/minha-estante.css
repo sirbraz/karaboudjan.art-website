@@ -774,3 +774,122 @@
     .shelf-book__title { font-size: 0.85rem; }
 }
 
+
+/* ============================================================
+   Paginated shelf sections — Filmes/Séries/Pessoas/Coleções
+   Search input inside header, prev/next page + "n/m" indicator
+   below or inline. Track becomes a wrapping grid (not horizontal
+   scroll) so pagination fully controls what's visible.
+   ============================================================ */
+.shelf-section__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.shelf-search {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 320px;
+}
+.shelf-search__icon {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    font-size: 1.05rem;
+    color: #94A3B8;
+    pointer-events: none;
+    font-weight: 700;
+}
+.shelf-search__input {
+    width: 100%;
+    padding: 9px 14px 9px 34px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(0, 0, 0, 0.10);
+    background: #fff;
+    font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.86rem;
+    color: #24252A;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.shelf-search__input::placeholder { color: #94A3B8; }
+.shelf-search__input:focus {
+    border-color: #0088A9;
+    box-shadow: 0 0 0 3px rgba(0, 136, 169, 0.18);
+    background: #FAFDFE;
+}
+.shelf-page-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #6b7280;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+.shelf-empty-filter {
+    margin: 12px 4px 0;
+    padding: 22px 16px;
+    text-align: center;
+    color: #6b7280;
+    font-size: 0.88rem;
+    background: rgba(0, 0, 0, 0.02);
+    border: 1px dashed rgba(0, 0, 0, 0.10);
+    border-radius: 12px;
+}
+
+/* When paginated: convert the horizontal-scroll track into a wrapping grid.
+   Applied to any section that has .shelf-page-indicator (i.e. the 4 top
+   shelves we paginated). Books sub-shelves keep the carousel behavior. */
+.shelf-section:has(.shelf-page-indicator) .shelf-carousel__track {
+    display: grid;
+    grid-auto-flow: initial;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-columns: initial;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 4px;
+}
+
+@media (max-width: 900px) {
+    .shelf-section:has(.shelf-page-indicator) .shelf-carousel__track {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 640px) {
+    .shelf-section__toolbar {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .shelf-search {
+        min-width: 0;
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+    .shelf-section__nav {
+        gap: 6px;
+    }
+    .shelf-section:has(.shelf-page-indicator) .shelf-carousel__track {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .shelf-page-indicator {
+        min-width: 36px;
+        font-size: 0.74rem;
+    }
+    .shelf-search__input {
+        padding: 8px 12px 8px 32px;
+        font-size: 0.83rem;
+    }
+}

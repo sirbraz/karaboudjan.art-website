@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 42 — validated (a) all 10 back-nav-btn pages standardised to exactly 'Voltar' (details/collection/hall-of-fame/reading-list/followers/favorites/curator/blocked/collection-new/collection-followers all render <span>Voltar</span>). (b) /pages/favorites.html 4 top shelves (films/series/people/collections) now have search input [data-role=search] + [data-role=page-indicator] + prev/next; the books section (reading-list sub-shelves) correctly has NEITHER. (c) Case-insensitive search with ~180ms debounce works: 'OFFICIAL' returned 1/1 match, 'zzzznotexisting...' rendered [data-testid=shelf-films-empty-filter] with pageInd '0/1'. (d) Pagination works: desktop 1280px shows 8/page (5/5 films in one page '1/1'); resize to 390px re-renders within 200ms to 4/page ('1/2', 4 cards), next→'2/2' (1 card). (e) Unfav via [data-role=unfav] re-renders section correctly (people count 4→3, tracks 4→3). (f) Bob seeded with 5 films + 4 people favorites + 3 collections; 3 backend regression tests pass.  CRITICAL BUG FOUND on /pages/details.html mobile: .book-details computes display:flex (NOT grid) because the base rule at details.css:275 comes AFTER the @media (max-width:768px) block at line 179 with equal specificity, so source order overrides the mobile grid. Result: 4 detail-items render in a single row spanning left=40→right=458 on a 390px viewport (EDITORA is clipped, body.scrollWidth=458 vs viewport 390).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "details.css .book-details / .detail-item",
+        "issue": "Mobile 2x2 grid never applies — base .book-details {display:flex;...} at line 275 and .detail-item {padding: 0 15px} at line 284 come AFTER the @media (max-width:768px) block at line 179. Equal specificity + later source order wins, so grid-template-columns:'1fr 1fr' is set but display stays flex. EDITORA renders at x=361..458 (clipped by 68px on a 390px viewport). body.scrollWidth=458 > innerWidth=390. Fix: move the base .book-details / .detail-item rules ABOVE the @media block (or wrap the mobile rules with a higher-specificity selector such as .details .book-details, or add !important to display:grid).",
+        "selector": ".book-details, .detail-item",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/pages/details.html @ 390x844",
+        "issues": [
+          "Because .book-details is flex not grid, EDITORA column is clipped by right viewport edge; visible horizontal overflow of body content even though documentElement.scrollWidth remains 390 (html-level overflow is hidden but body.scrollWidth = 458).",
+          "Note: the task-spec assertion 'document.documentElement.scrollWidth ≤ clientWidth' PASSES literally (390≤390), but the visible layout is broken. Suggest also asserting body.scrollWidth ≤ innerWidth in future to catch this."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter42_favorites_seed.py",
+    "/app/test_reports/pytest/iter42.xml"
+  ],
+  "action_items": [
+    "Fix CSS specificity/source-order for .book-details on mobile so grid 2x2 layout actually applies (either move base rules above the @media block, add !important, or use a higher-specificity selector inside the media query).",
+    "Same fix should ensure .detail-item mobile padding/background overrides the base .detail-item {padding:0 15px} rule."
+  ],
+  "critical_code_review_comments": [
+    "favorites.js:342 wirePaginatedSection is well-scoped: uses debounce 180ms, correctly hides emptyEl when q is empty (avoids showing 'no results' when a section is genuinely empty — that case relies on caller hiding the whole section, which it does at favorites.js:438).",
+    "favorites.js:394 resize listener recomputes matchMedia(max-width:640px) and only re-renders on crossing — good perf. Note breakpoint is 640px not 768px; matches PAGE_SIZE_MOBILE threshold.",
+    "favorites.js:394 resize listener is attached ONCE per wirePaginatedSection invocation; when unfav re-runs wirePaginatedSection for the same section (line 440), a NEW resize listener is added without removing the old one → potential listener leak (mild; each unfav adds one more listener per section). Suggest storing/removing prior listener on section._paginatedState.",
+    "details.css: rule ordering bug documented above. Prefer keeping @media queries AT THE BOTTOM of the file, or scope base rules to non-mobile via min-width media query.",
+    "favorites.html: identical toolbar markup repeats 4 times (films/series/people/collections). Consider extracting to a small template helper for maintainability."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100% (3/3)",
+    "frontend": "85% — 6/7 spec items pass; only the 2x2 book-details grid on mobile fails"
+  },
+  "test_credentials": "qa.bob@example.com / Test1234! (curator books/films/series)",
+  "seed_data_creation": "For Bob (qa_bob): favorited 5 films posts + 4 people posts via POST /api/favorites/{post_id}; created 3 collections 'TEST_iter42 Coll 1/2/3' via POST /api/collections. Persisted so next iteration can reuse.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bob has 5 films + 4 people favorites + 3 collections at time of writing. The favorites paginated shelves work fully (search+debounce+pagination+resize+unfav rerender). The details.html mobile grid bug is a pure CSS source-order issue in details.css — the fix is a 1-line CSS rearrangement. Once fixed, verify @390px: .book-details computed display should be 'grid', bd_items should occupy 2 rows (unique tops = 2 values), and body.scrollWidth should equal 390.",
+  "rca_of_book_details_bug": "In details.css, the mobile media query at line 179 sets .book-details { display: grid; grid-template-columns: 1fr 1fr; ... }. However at line 275 (BELOW the media query) there is another rule: .book-details { display: flex; ... } with equal specificity. CSS cascade: same specificity → later declaration wins, INCLUDING for the mobile viewport (media queries do NOT add specificity, only source-order matters). Consequently on mobile the browser applies display:flex (from line 275) even though grid-template-columns:1fr 1fr (from line 231) also applies but has no effect on flex. Same story for .detail-item padding/border-right. Fix option A: move lines 275–305 to BEFORE line 179. Option B: change line 232 to `display: grid !important;`. Option C: raise specificity: replace `.book-details {` in the media query with `.details .book-details {`. Option C is cleanest."
+}
