@@ -133,25 +133,13 @@ SCORE_TTL_SECONDS = 15 * 60          # 15 min lazy refresh
 SCORE_ITEM_CAP    = 30               # look at first N items only
 
 # In-memory rate-limit for /collections/reorder — 30 reorders / minute / uid.
-# Matches the light-weight approach used in posts.py for share.
+# Backed by the shared distributed limiter (Firestore) — see rate_limiter.py.
 _REORDER_COOLDOWN_SEC = 60
 _REORDER_MAX_PER_WINDOW = 30
-_reorder_hits: dict[str, list[float]] = {}
 
 def _rate_limit_reorder(uid: str) -> None:
-    import time
-    now = time.time()
-    bucket = [t for t in _reorder_hits.get(uid, []) if now - t < _REORDER_COOLDOWN_SEC]
-    if len(bucket) >= _REORDER_MAX_PER_WINDOW:
-        raise HTTPException(status_code=429, detail="rate_limited")
-    bucket.append(now)
-    _reorder_hits[uid] = bucket
-    # Cheap size cap — prune stale users occasionally so the dict stays bounded.
-    if len(_reorder_hits) > 5000:
-        cutoff = now - _REORDER_COOLDOWN_SEC
-        for k in list(_reorder_hits.keys()):
-            if not any(t > cutoff for t in _reorder_hits[k]):
-                _reorder_hits.pop(k, None)
+    from rate_limiter import check
+    check("reorder", uid, _REORDER_MAX_PER_WINDOW, _REORDER_COOLDOWN_SEC)
 
 def _compute_score(col_doc: dict, col_id: str) -> tuple[int, Optional[str]]:
     """Sum favorite_count of the first SCORE_ITEM_CAP items and derive the

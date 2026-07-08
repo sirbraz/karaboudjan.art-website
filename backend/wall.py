@@ -23,9 +23,7 @@ import hashlib
 import logging
 import time
 import uuid
-from collections import defaultdict, deque
 from datetime import datetime, timezone, timedelta
-from threading import Lock
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -47,11 +45,10 @@ wall_router = APIRouter()
 ALLOWED_REACTIONS = ("heart", "clap", "wow", "think", "laugh", "target")
 
 # ---- Anti-spam rate limiter for anonymous reactions --------------------
-# 20 reactions per 60s per anon fingerprint (IP + UA + msg batch).
+# 20 reactions per 60s per anon fingerprint. Backed by the shared distributed
+# limiter (Firestore) — see rate_limiter.py.
 _REACT_MAX = 20
 _REACT_WINDOW = 60
-_react_hits: dict[str, deque] = defaultdict(deque)
-_react_lock = Lock()
 
 
 def _anon_key(request: Request) -> str:
@@ -65,19 +62,8 @@ def _anon_key(request: Request) -> str:
 
 
 def _check_react_rate_limit(voter_key: str) -> None:
-    now = time.time()
-    cutoff = now - _REACT_WINDOW
-    with _react_lock:
-        dq = _react_hits[voter_key]
-        while dq and dq[0] < cutoff:
-            dq.popleft()
-        if len(dq) >= _REACT_MAX:
-            retry_after = int(max(1, dq[0] + _REACT_WINDOW - now))
-            raise HTTPException(
-                status_code=429, detail="react_rate_limited",
-                headers={"Retry-After": str(retry_after)},
-            )
-        dq.append(now)
+    from rate_limiter import check
+    check("wall_react", voter_key, _REACT_MAX, _REACT_WINDOW)
 
 
 class WallPostIn(BaseModel):

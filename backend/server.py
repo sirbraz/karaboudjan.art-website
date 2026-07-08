@@ -607,6 +607,7 @@ _popular_warmer_task: Optional[asyncio.Task] = None
 _streak_reminder_task: Optional[asyncio.Task] = None
 _streak_in_app_reminder_task: Optional[asyncio.Task] = None
 _auto_freeze_task: Optional[asyncio.Task] = None
+_rate_limits_janitor_task: Optional[asyncio.Task] = None
 _streak_reminder_last_sent_iso_week: Optional[str] = None
 _streak_in_app_last_sent_iso_week: Optional[str] = None
 
@@ -803,21 +804,41 @@ async def _auto_freeze_streaks():
             logger.warning("auto-freeze error: %s", e)
 
 
+async def _rate_limits_janitor():
+    """Periodically prune expired rate_limits buckets (best-effort).
+
+    Runs hourly. Without cleanup the collection would grow unbounded — with
+    it, only actively-used buckets and 1h of past history are retained.
+    """
+    while True:
+        try:
+            await asyncio.sleep(3600)  # every 1h
+            from rate_limiter import cleanup_expired
+            deleted = await asyncio.to_thread(cleanup_expired, 500)
+            if deleted:
+                logger.info("rate_limits janitor pruned %d expired buckets", deleted)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("rate_limits janitor error: %s", e)
+
+
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
     _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
     _streak_in_app_reminder_task = asyncio.create_task(_streak_at_risk_in_app_reminder())
     _auto_freeze_task = asyncio.create_task(_auto_freeze_streaks())
+    _rate_limits_janitor_task = asyncio.create_task(_rate_limits_janitor())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task
-    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task):
         if t is not None:
             t.cancel()
             try:

@@ -1,5 +1,34 @@
 # Karaboudjan.art — CHANGELOG
 
+
+## Iteração 50 — Cache invalidation wiring + Rate limit distribuído (08 Jul 2026)
+
+### 🔗 Fix rápido no header do My Office
+- `pages/office.html` estava sem o link para `curators.html`. Adicionado entre "Gallery" e "Sobre", alinhando com todas as outras páginas.
+
+### ⚡ Wiring do `invalidate_badge_counts_cache` (roadmap P2 — DONE)
+- Antes: cache de counts em `Users/{uid}._badge_counts_cache` tinha TTL de 5 min. Após um novo post/save/follow, o número no `/badges/me` ficava desatualizado até o TTL expirar.
+- Depois: invalidação **imediata** em toda ação que muda o count.
+- **CREATE sites**: `award_new_badges()` agora chama `invalidate_badge_counts_cache(uid)` no topo — cobre 5 handlers de uma vez (`posts.py`, `favorites.py`, `favorite_collections.py`, `follows.py`, `reading_lists.py`).
+- **DELETE sites**: chamadas explícitas em `delete_post`, `remove_favorite`, `delete_collection`, `unfollow_user`, `remove_from_list` (só quando list=='read').
+- Testes: `tests/test_badge_cache_invalidation.py` — 3/3 passando (follow, unfollow, favorite add+remove).
+
+### 🚦 Rate limit distribuído (roadmap P2 — DONE, sem terceiros)
+- Novo módulo `backend/rate_limiter.py`: sliding-window counter (padrão Cloudflare/GitHub) usando **Firestore** como backend distribuído — sem Redis, sem serviço externo.
+- **Sliding window counter**: para cada janela, mantém 2 buckets (`cur` + `prev`). Effective count = `prev.count * prev_weight + cur.count`, onde `prev_weight = 1 - (now % window) / window`. Handles fronteira de janela corretamente (31 requisições 9+22 = 31, não 22).
+- **Fallback in-memory** se o Firestore falhar (log + degradação graciosa, nunca fail-open silencioso).
+- Migrados 3 limiters ad-hoc para o novo módulo:
+  - `favorite_collections._rate_limit_reorder` (30/60s per uid)
+  - `wall._check_react_rate_limit` (20/60s per anon fingerprint)
+  - `votes._check_anon_rate_limit` (5/60s per anon voter_key)
+- Img proxy (`server._check_rate_limit` 300/60s) fica in-memory — volume muito alto pra Firestore-per-hit fazer sentido econômico.
+- **Janitor periódico**: `_rate_limits_janitor()` roda 1×/hora no supervisor lifecycle, expurga buckets com `expires_at` no passado.
+- Testes: `tests/test_rate_limiter.py` (4/4) + regressão em `tests/test_iteration10_flows.py::test_reorder_rate_limit` e `tests/test_iter45_streaks_ratelimit_audit.py::TestAnonVoteRateLimit` — tudo verde.
+
+### 🗄 Nova coleção
+- `rate_limits/{scope}_{sha1(key)[:16]}_{bucket_index}` — TTL efetivo de 2× a janela; janitor podinha automaticamente.
+
+
 ## Iteração 49 — Reactions em comentários (08 Jul 2026)
 
 ### 🎨 Emojis de reação — CSS finalizado

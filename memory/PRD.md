@@ -1871,3 +1871,27 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 - Frontend JS: `auth-lib.js` (streak ping + pill)
 - Frontend CSS: `style.css` (~25 linhas — streak pill + glow animation)
 
+
+
+## Iteração 50 — Cache invalidation wiring + Rate limit distribuído (08 Jul 2026)
+
+**Header fix**: `pages/office.html` estava sem o link para `curators.html`. Adicionado entre "Gallery" e "Sobre", consistente com o resto das páginas.
+
+**🔗 `invalidate_badge_counts_cache` wiring (roadmap P2 — DONE):**
+- Cache de counts em `Users/{uid}._badge_counts_cache` agora invalida imediatamente após qualquer ação que muda os counts (antes tinha só o TTL de 5 min).
+- **CREATE sites (5 handlers cobertos automaticamente)**: `award_new_badges()` chama `invalidate_badge_counts_cache(uid)` no topo. Como `award_new_badges` já rodava em posts.py/favorites.py/favorite_collections.py/follows.py/reading_lists.py, um único point-of-change wireou tudo.
+- **DELETE sites (chamadas explícitas)**: `delete_post`, `remove_favorite`, `delete_collection`, `unfollow_user`, `remove_from_list` (só quando list=='read').
+- Testes: `tests/test_badge_cache_invalidation.py` (3/3 passando).
+
+**🚦 Rate limit distribuído (roadmap P2 — DONE, sem terceiros):**
+- Novo módulo `backend/rate_limiter.py`: **sliding-window counter** com backend Firestore (sem Redis, sem serviço externo). Mantém escopo dentro da stack existente do usuário.
+- Effective count = `prev.count * prev_weight + cur.count` onde `prev_weight = 1 - (now%window)/window`. Correto na fronteira de janelas (31 requisições 9+22 = 31, não 22).
+- Fallback in-memory (`RATE_LIMIT_BACKEND=memory` ou em caso de erro Firestore) — degradação graciosa.
+- Migrados 3 limiters ad-hoc: `_rate_limit_reorder`, `_check_react_rate_limit`, `_check_anon_rate_limit`.
+- Img proxy (300/60s por IP) permanece in-memory — volume alto demais pra Firestore-per-hit fazer sentido.
+- Janitor periódico `_rate_limits_janitor()` (1×/hora) purga buckets expirados via `cleanup_expired()`.
+- Nova coleção: `rate_limits/{scope}_{sha1(key)[:16]}_{bucket_index}` (auto-podável).
+- Testes: `tests/test_rate_limiter.py` (4/4) + regressão em `test_iteration10_flows.py::test_reorder_rate_limit` (agora exato mesmo cruzando bucket boundary) — tudo verde.
+
+**Backlog restante:**
+- P2 — Seed de `name_search_fields` no legado (opcional; backfill já foi rodado, manter caso apareçam dados legados novos).

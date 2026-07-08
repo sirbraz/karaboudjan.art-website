@@ -11,8 +11,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
-from collections import defaultdict, deque
-from threading import Lock
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -32,30 +30,15 @@ POSTS_COL = "curator_posts"
 # Values are conservative — legit anon readers rarely vote >5/min.
 ANON_RATE_MAX = 5           # votes allowed
 ANON_RATE_WINDOW_SEC = 60   # per this many seconds
-_anon_vote_hits: dict[str, deque] = defaultdict(deque)
-_anon_vote_lock = Lock()
 
 
 def _check_anon_rate_limit(voter_key: str) -> None:
     """Raise HTTPException(429) if this anon voter has exceeded the sliding
     window budget. Signed-in users bypass this (called only for voter_type=='anon').
-    Kept in-memory (per-worker) — acceptable for spam deterrence; sophisticated
-    attackers would need a distributed backend."""
-    now = time.time()
-    cutoff = now - ANON_RATE_WINDOW_SEC
-    with _anon_vote_lock:
-        dq = _anon_vote_hits[voter_key]
-        # Drop expired hits from the left.
-        while dq and dq[0] < cutoff:
-            dq.popleft()
-        if len(dq) >= ANON_RATE_MAX:
-            retry_after = int(max(1, dq[0] + ANON_RATE_WINDOW_SEC - now))
-            raise HTTPException(
-                status_code=429,
-                detail="anon_vote_rate_limited",
-                headers={"Retry-After": str(retry_after)},
-            )
-        dq.append(now)
+    Backed by the shared distributed limiter (Firestore) — see rate_limiter.py.
+    Falls back to per-worker in-memory tracking if Firestore is unreachable."""
+    from rate_limiter import check
+    check("anon_vote", voter_key, ANON_RATE_MAX, ANON_RATE_WINDOW_SEC)
 
 
 def _vote_id(voter_key: str, post_id: str) -> str:
