@@ -134,6 +134,22 @@ function wireDisplayButtons(container, username) {
     btn.addEventListener("click", async () => {
       const bid = btn.dataset.badgeId;
       const wasSelected = btn.classList.contains("is-selected");
+      // Optimistic UI — flip the clicked button immediately for snappy feedback.
+      // Also clear any previously-selected button so only one shows "Exibindo".
+      if (!wasSelected) {
+        container.querySelectorAll(".kb-badge__action.is-selected").forEach((b) => {
+          b.classList.remove("is-selected");
+          b.textContent = "Exibir";
+          b.closest(".kb-badge")?.classList.remove("is-displayed");
+        });
+        btn.classList.add("is-selected");
+        btn.textContent = "Exibindo";
+        btn.closest(".kb-badge")?.classList.add("is-displayed");
+      } else {
+        btn.classList.remove("is-selected");
+        btn.textContent = "Exibir";
+        btn.closest(".kb-badge")?.classList.remove("is-displayed");
+      }
       btn.disabled = true;
       const body = wasSelected ? { badge_id: null } : { badge_id: bid };
       const r = await apiFetch("/badges/display", {
@@ -141,10 +157,10 @@ function wireDisplayButtons(container, username) {
         body: JSON.stringify(body),
       });
       btn.disabled = false;
-      if (!r.ok) return;
-      // Re-render the whole panel so exactly one card is marked as selected
-      // (avoids stale "Exibindo" labels on previously-selected badges).
-      await mountBadgesSection(container, username, true);
+      if (!r.ok) {
+        // Roll back optimistic UI on failure and re-render authoritative state.
+        await mountBadgesSection(container, username, true);
+      }
     });
   });
 }

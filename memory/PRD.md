@@ -1117,3 +1117,60 @@ FRONTEND_URL=https://karaboudjan.art
 - Total suite: **~38 testes passando**.
 
 
+
+---
+
+## Iteração 43 — Rebrand "Salvos" + Badges/Conquistas + Livros → Listas de Leitura (08 Feb 2026)
+
+**Contexto**: batch P1 completo em ordem (a → b → c) conforme solicitado pelo usuário. Modais/popups mantiveram padrão Karaboudjan.
+
+### (a) Rebrand "Favoritos" → "Salvos" (UI/UX only)
+- Escopo: apenas texto visível ao usuário + ícones. Backend/DB (`post_favorites`, `favorite_collections`) intencionalmente não renomeados para evitar migração de risco.
+- `auth-lib.js`: novos exports `BOOKMARK_SVG` e `BOOKMARK_SVG_FILLED`.
+- Substituições globais: `Favoritar` → `Salvar`, `Favorito` → `Salvo`, `Favoritos` → `Salvos`, `favoritou` → `salvou`. Ícones ❤ → bookmark SVG em: `network-feed.js`, `trending.js`, `trending-hero.js`, `gallery-trending.js`, `curators.js`, `collection.js`, `post.html`, `favorites.js`, `curator-details.js`.
+- Reactions bar (❤️ 👏 😮 🤔 🎯) NÃO alterada.
+
+### (b) Sistema de Badges / Conquistas
+- Backend novo: `backend/badges.py` (12 badges no catálogo):
+  - Auto: `verified`, `curator`.
+  - Thresholded: `first_post`/`creator_5`/`creator_25`, `saver_10`/`saver_50`, `collector_1`/`collector_5`, `follower_10`/`follower_100`, `book_lover` (20+ em "Já li").
+- Endpoints: `GET /api/badges/catalog`, `GET /api/badges/me` (auth), `POST /api/badges/display` (auth, 400/403), `GET /api/users/{username}/badges` (público).
+- `auth_firebase._serialize_user` inclui `displayed_badge`.
+- Frontend novo: `assets/js/badges.js` (`badgeInlineHTML`, `mountBadgesSection`) + `assets/css/badges.css` (cards com locked/unlocked/displayed, progress bars).
+- Integrado em `profile.js` — painel após "Coleções que sigo"; chip inline do badge escolhido aparece ao lado do @handle.
+- Optimistic UI update no clique de EXIBIR (feedback imediato + rollback em falha).
+
+### (c) Reforma "Livros" na Estante → 4 sub-shelves de leitura
+- Backend novo: `GET /api/lists/books/snapshots?ids=csv` em `reading_lists.py` — batch fetch metadata (name, author, cover_image) da coleção `books`.
+- `favorites.html`: seção "Livros" reestruturada em 4 `.shelf-sublist`:
+  - `read` (✓ Já li), `reading` (📖 Lendo), `want` (★ Quero ler), `dropped` (⏹ Parei de ler).
+  - Cada sub-shelf com header (título + count + prev/next) e carrossel horizontal.
+- `favorites.js`: `AREAS` excluir `books`. `render()` fetch paralelo de `/favorites/me`, `/collections/me`, `/lists/me`, `/books/snapshots?ids=...`. Nova `bookCardHTML(bookId, listKey)` com fallback "Livro" quando book_id ausente. Ação `unlist` → `DELETE /api/lists/{list}/{book_id}`.
+- `minha-estante.css` +58 linhas de `.shelf-sublist`.
+
+### Bug fix pré-existente
+- `backend/tests/test_iter42_e2e_flows.py`: 5 erros ruff `E701` corrigidos (linhas 51, 97, 197).
+
+### Testes iter43
+- Backend: `test_iter43_rebrand_badges_livros.py` — 14/14 pytest passing (catalog, me, display flow 400/403/200, public reflection, reading lists CRUD, favorites regression).
+- Frontend: testing_agent_v3 validou 100% dos 3 fluxos + regressões visuais (ícones bookmark, labels "Salvar", painel Conquistas com 12 cards, sub-shelves funcionais).
+
+### Arquivos criados
+- `/app/backend/badges.py`, `/app/backend/tests/test_iter43_rebrand_badges_livros.py`
+- `/app/frontend/assets/js/badges.js`, `/app/frontend/assets/css/badges.css`
+
+### Arquivos alterados
+- Backend: `server.py`, `auth_firebase.py`, `reading_lists.py`.
+- Frontend JS: `auth-lib.js`, `home-common.js`, `network-feed.js`, `trending.js`, `trending-hero.js`, `gallery-trending.js`, `curators.js`, `collection.js`, `post.js`, `profile.js`, `favorites.js`, `notifications.js`, `home-alerts.js`, `curator-details.js`.
+- Frontend HTML: `post.html`, `settings.html`, `library.html`, `favorites.html`, `settings-export.html`, `export-during-deletion.html`, `profile.html`.
+- CSS: `minha-estante.css`, `badges.css` (novo).
+
+### Tech-debt observado (não bloqueia)
+- `badges.py::_compute_unlocked` faz 5 counts sequenciais por request — considerar denormalização em user doc ou TTL cache.
+- `favorites.js` valida contra `LIST_ORDER` hardcoded — se backend adicionar 5º tipo, front-end dropa silenciosamente.
+
+## 🟠 Próximas iterações
+- **Página Contato ativa (P2)**: feed público moderado, filtros de palavrões/dados sensíveis, postagem anônima vs @username.
+- **Fase 5 — Moderação**: denúncias, restrições, 3-strikes.
+- **Tech Debt**: Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`, rate-limiting anti-spam pra voto anônimo, denormalização de contadores para badges.
+
