@@ -1548,3 +1548,36 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - Iteração 26 — 6/6 backend + 5/5 frontend (test report 41) — curator pick, library pagination, hall da fama order, explore covers
 - Crop universal validado por curl (CDN carrega em collection + settings)
 
+
+---
+
+## Iteração 27 — Back Navigation (08 Jul 2026)
+
+**🟡 P0 — Botão "Voltar" reutilizável:**
+- Novo módulo `/app/frontend/assets/js/back-nav.js` — event delegation global. Qualquer elemento com `[data-back-nav]` vira um botão inteligente:
+  - Se referrer for same-origin E `window.history.length > 1` → `history.back()` (preserva scroll + estado).
+  - Senão → navega para `data-fallback` (URL segura de destino).
+- Novo componente CSS `.back-nav-btn` + `.back-nav-row` — pill dourado sutil com arrow ← animado no hover. Mobile-first (44px touch target, oculta label longa em <640px via `.back-nav-btn__label--long`).
+- Variante dark: `.back-nav-btn--on-dark` para páginas com hero escuro.
+- Import side-effect via `notifications.js` — zero mudanças de infra necessárias nos HTMLs.
+
+**Páginas com back-nav (10 no total):**
+| Página | Fallback | data-testid |
+|---|---|---|
+| collection.html | /pages/profile.html | collection-back-btn |
+| post.html | / | post-back-btn |
+| hall-of-fame.html | /pages/curators.html | hof-back-btn |
+| reading-list.html | /pages/profile.html | reading-list-back-btn |
+| collection-new.html | /pages/profile.html | collection-new-back-btn |
+| collection-followers.html | / | collection-followers-back-btn |
+| followers.html | /pages/profile.html | followers-back-btn |
+| favorites.html | /pages/profile.html | favorites-back-btn |
+| curator.html | /pages/curators.html | curator-back-btn |
+| blocked.html | /pages/settings.html | blocked-back-btn |
+| moderation-report.html | / | mod-report-back-btn |
+
+**Files touched:**
+- Frontend JS: `back-nav.js` (NEW), `notifications.js` (import shim)
+- Frontend HTML: `collection.html`, `post.html`, `hall-of-fame.html`, `reading-list.html`, `collection-new.html`, `collection-followers.html`, `followers.html`, `favorites.html`, `curator.html`, `blocked.html`, `moderation-report.html`
+- Frontend CSS: `style.css` (~90 linhas — `.back-nav-btn*`, `.back-nav-row`, mobile media query)
+

@@ -14,6 +14,10 @@ import { proxied } from "./proxied.js";
 // delegation on every page that ships notifications.js — i.e. every page
 // that has a <header>).
 import "./badge-popover.js";
+// Side-effect import: mounts the global back-nav click handler. Any page
+// that renders [data-back-nav] anchors gets smart history.back() with a
+// safe fallback URL.
+import "./back-nav.js";
 
 const BELL_SVG = `
 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"

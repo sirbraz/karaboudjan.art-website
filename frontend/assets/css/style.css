@@ -4874,3 +4874,98 @@ body > #app-footer.app-footer {
     opacity: 0.9 !important;
   }
 }
+
+/* ============================================================
+   Back nav pill — reusable across pages that need "voltar".
+   ============================================================ */
+.back-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #24252A;
+  font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid rgba(36, 37, 42, 0.10);
+  box-shadow: 0 1px 2px rgba(15, 20, 40, 0.04);
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  line-height: 1;
+}
+.back-nav-btn:hover,
+.back-nav-btn:focus-visible {
+  background: #fff;
+  border-color: rgba(36, 37, 42, 0.22);
+  transform: translateX(-2px);
+  box-shadow: 0 4px 12px -6px rgba(15, 20, 40, 0.28);
+  outline: none;
+}
+.back-nav-btn:active { transform: translateX(-2px) scale(0.97); }
+.back-nav-btn__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(36, 37, 42, 0.06);
+  font-size: 1rem;
+  font-weight: 700;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.back-nav-btn:hover .back-nav-btn__arrow,
+.back-nav-btn:focus-visible .back-nav-btn__arrow {
+  background: #24252A;
+  color: #fff;
+}
+
+/* Row wrapper — keeps the button aligned to the top-left of a page shell
+   with breathing room around it. Pages that already have a title container
+   can drop this and place the button directly. */
+.back-nav-row {
+  display: flex;
+  align-items: center;
+  padding: 18px 0 8px;
+  margin-bottom: 2px;
+}
+
+/* Dark shell variants (pages with a dark hero/backdrop) */
+.back-nav-btn--on-dark {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.back-nav-btn--on-dark:hover,
+.back-nav-btn--on-dark:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.30);
+}
+.back-nav-btn--on-dark .back-nav-btn__arrow {
+  background: rgba(255, 255, 255, 0.14);
+}
+.back-nav-btn--on-dark:hover .back-nav-btn__arrow {
+  background: #f4f4f5;
+  color: #24252A;
+}
+
+@media (max-width: 640px) {
+  .back-nav-row {
+    padding: 12px 0 6px;
+  }
+  .back-nav-btn {
+    padding: 7px 12px 7px 8px;
+    font-size: 0.82rem;
+  }
+  .back-nav-btn__arrow {
+    width: 20px; height: 20px;
+    font-size: 0.9rem;
+  }
+  /* Hide the long label on very narrow screens if there's not enough room */
+  .back-nav-btn__label--long { display: none; }
+}
