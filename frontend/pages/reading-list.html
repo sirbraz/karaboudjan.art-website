@@ -55,13 +55,23 @@
           <input type="checkbox" data-testid="rl-select-all" data-role="select-all" />
           <span>Selecionar todos</span>
         </label>
-        <button type="button" class="rl-toolbar__btn" data-role="invert" data-testid="rl-invert">
-          Inverter seleção
+        <button type="button" class="rl-toolbar__btn" data-role="clear-selection" data-testid="rl-clear-selection">
+          Cancelar seleção
         </button>
         <span class="rl-toolbar__hint" data-testid="rl-selected-count">0 selecionados</span>
       </div>
 
       <div id="rl-grid" class="reading-list-grid" data-testid="rl-grid" role="list"></div>
+
+      <nav class="reading-list-pagination" data-testid="rl-pagination" aria-label="Paginação da lista" hidden>
+        <button type="button" class="rl-pagination__btn" data-role="page-prev" data-testid="rl-page-prev" aria-label="Página anterior">
+          <span aria-hidden="true">←</span>
+        </button>
+        <span class="rl-pagination__indicator" data-testid="rl-page-indicator">1 / 1</span>
+        <button type="button" class="rl-pagination__btn" data-role="page-next" data-testid="rl-page-next" aria-label="Próxima página">
+          <span aria-hidden="true">→</span>
+        </button>
+      </nav>
 
       <div id="rl-empty" class="reading-list-empty" data-testid="rl-empty" hidden>
         <h3>Nada nesta lista ainda</h3>

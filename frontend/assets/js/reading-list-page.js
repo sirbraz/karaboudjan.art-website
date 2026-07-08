@@ -37,9 +37,21 @@ const esc = (s) => String(s ?? "")
 
 let bookSnapshots = {};
 let currentOrder = []; // Ordered array of book_ids in this list
-// Set of currently-selected book_ids. Persists across renders so re-render
-// (e.g. after a reorder) keeps the selection intact.
+// Set of currently-selected book_ids. Persists across renders (and across
+// pages) so the user can accumulate a selection while paginating.
 const selected = new Set();
+// Anchor for Shift+click range selection (last book toggled ON).
+let lastSelectedBid = null;
+
+// Pagination
+const PAGE_SIZE = 9;
+let currentPage = 1;
+
+const totalPages = () => Math.max(1, Math.ceil(currentOrder.length / PAGE_SIZE));
+const pageSlice  = () => {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  return currentOrder.slice(start, start + PAGE_SIZE);
+};
 
 // ---------------------------------------------------------------------------
 // Init: guard invalid params, require auth, then load data.
@@ -99,7 +111,14 @@ async function loadList() {
 function renderGrid() {
   T("rl-empty").hidden = true;
   T("rl-count").textContent = `${currentOrder.length} ${currentOrder.length === 1 ? "livro" : "livros"}`;
-  T("rl-grid").innerHTML = currentOrder.map((bid) => bookCardHTML(bid)).join("");
+
+  // Clamp page after mutations (e.g. bulk-remove that shrinks the list).
+  const pages = totalPages();
+  if (currentPage > pages) currentPage = pages;
+  if (currentPage < 1) currentPage = 1;
+
+  T("rl-grid").innerHTML = pageSlice().map((bid) => bookCardHTML(bid)).join("");
+
   // Purge stale selections (books that no longer exist in this list)
   for (const bid of Array.from(selected)) {
     if (!currentOrder.includes(bid)) selected.delete(bid);
@@ -107,6 +126,14 @@ function renderGrid() {
   // Toolbar visible whenever the list has at least 1 book (so the owner can
   // discover the bulk feature). Actionbar only shows when a selection exists.
   T("rl-toolbar").hidden = currentOrder.length === 0;
+
+  // Pagination visibility + indicator update.
+  const pag = T("rl-pagination");
+  pag.hidden = pages <= 1;
+  T("rl-page-indicator").textContent = `${currentPage} / ${pages}`;
+  pag.querySelector('[data-role="page-prev"]').disabled = currentPage <= 1;
+  pag.querySelector('[data-role="page-next"]').disabled = currentPage >= pages;
+
   wireCards();
   updateSelectionUI();
 }
@@ -187,13 +214,42 @@ function wireCards() {
   grid.querySelectorAll(".rl-card").forEach((card) => {
     const bid = card.dataset.bookId;
 
-    // Selection checkbox
+    // Selection checkbox — supports Shift+click for OS-like range selection.
     const checkbox = card.querySelector('[data-role="select"]');
     if (checkbox) {
-      checkbox.addEventListener("click", (e) => e.stopPropagation());
+      checkbox.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (e.shiftKey && lastSelectedBid && lastSelectedBid !== bid) {
+          // Range-select between last anchor and this card in the full
+          // ordered list (crosses page boundaries intentionally so power
+          // users can span a big range with two clicks).
+          const from = currentOrder.indexOf(lastSelectedBid);
+          const to   = currentOrder.indexOf(bid);
+          if (from >= 0 && to >= 0) {
+            const [lo, hi] = from < to ? [from, to] : [to, from];
+            // Determine target state from the anchor: if anchor is selected,
+            // select the range; otherwise deselect.
+            const wantOn = selected.has(lastSelectedBid);
+            for (let i = lo; i <= hi; i++) {
+              const rb = currentOrder[i];
+              if (wantOn) selected.add(rb); else selected.delete(rb);
+            }
+            // Prevent the default toggle so the click doesn't double-flip.
+            e.preventDefault();
+            reflectSelectionOnCards();
+            updateSelectionUI();
+            lastSelectedBid = bid;
+            return;
+          }
+        }
+      });
       checkbox.addEventListener("change", () => {
-        if (checkbox.checked) selected.add(bid);
-        else selected.delete(bid);
+        if (checkbox.checked) {
+          selected.add(bid);
+          lastSelectedBid = bid;
+        } else {
+          selected.delete(bid);
+        }
         card.classList.toggle("is-selected", checkbox.checked);
         updateSelectionUI();
       });
@@ -356,20 +412,19 @@ function wireBulkToolbar() {
   const toolbar = T("rl-toolbar");
   if (!toolbar) return;
   const allBox = toolbar.querySelector('[data-role="select-all"]');
-  const invertBtn = toolbar.querySelector('[data-role="invert"]');
+  const clearBtn = toolbar.querySelector('[data-role="clear-selection"]');
 
   allBox.addEventListener("change", () => {
     if (allBox.checked) currentOrder.forEach((b) => selected.add(b));
     else selected.clear();
+    lastSelectedBid = null;
     reflectSelectionOnCards();
     updateSelectionUI();
   });
 
-  invertBtn.addEventListener("click", () => {
-    for (const b of currentOrder) {
-      if (selected.has(b)) selected.delete(b);
-      else selected.add(b);
-    }
+  clearBtn.addEventListener("click", () => {
+    selected.clear();
+    lastSelectedBid = null;
     reflectSelectionOnCards();
     updateSelectionUI();
   });
@@ -488,10 +543,64 @@ function disableActionbar(disabled) {
   bar.classList.toggle("is-busy", disabled);
 }
 
+function wirePagination() {
+  const pag = T("rl-pagination");
+  if (!pag) return;
+  pag.querySelector('[data-role="page-prev"]').addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      renderGrid();
+      // Scroll grid into view smoothly for quick re-orientation
+      T("rl-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+  pag.querySelector('[data-role="page-next"]').addEventListener("click", () => {
+    if (currentPage < totalPages()) {
+      currentPage += 1;
+      renderGrid();
+      T("rl-grid").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+}
+
+function wireKeyboardShortcuts() {
+  document.addEventListener("keydown", (e) => {
+    // Skip when user is typing in an input/textarea/contenteditable
+    const t = e.target;
+    const inField = t && (
+      t.tagName === "INPUT" ||
+      t.tagName === "TEXTAREA" ||
+      t.isContentEditable
+    );
+    if (inField) return;
+
+    // Esc → cancel selection
+    if (e.key === "Escape" && selected.size > 0) {
+      selected.clear();
+      lastSelectedBid = null;
+      reflectSelectionOnCards();
+      updateSelectionUI();
+      e.preventDefault();
+      return;
+    }
+
+    // Ctrl/Cmd+A → select all in list (across pages)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+      if (currentOrder.length === 0) return;
+      currentOrder.forEach((b) => selected.add(b));
+      reflectSelectionOnCards();
+      updateSelectionUI();
+      e.preventDefault();
+    }
+  });
+}
+
 // One-time wiring for the toolbar + actionbar. Cards will call
 // updateSelectionUI() to sync counts and toggle bar visibility.
 wireBulkToolbar();
 wireBulkActionbar();
+wirePagination();
+wireKeyboardShortcuts();
 
 // ---------------------------------------------------------------------------
 // Status toast (auto-dismiss).

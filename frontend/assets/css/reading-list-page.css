@@ -134,6 +134,50 @@
     text-underline-offset: 3px;
 }
 
+/* Pagination --------------------------------------------------------- */
+.reading-list-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 28px 0 8px;
+    padding: 8px 4px;
+}
+.rl-pagination__btn {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #FAF6ED;
+    border: 1px solid rgba(36, 37, 42, 0.15);
+    color: #24252A;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.rl-pagination__btn:hover:not(:disabled) {
+    background: #24252A;
+    border-color: #24252A;
+    color: #FAF6ED;
+    transform: translateY(-1px);
+}
+.rl-pagination__btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+.rl-pagination__indicator {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    color: #24252A;
+    font-size: 0.95rem;
+    min-width: 60px;
+    text-align: center;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Card --------------------------------------------------------------- */
 .rl-card {
     position: relative;
