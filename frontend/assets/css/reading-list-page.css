@@ -342,5 +342,232 @@
    people don't need :hover which isn't available on touch devices.    */
 @media (hover: none), (max-width: 640px) {
     .rl-card__handle,
-    .rl-menu__trigger { opacity: 1; }
+    .rl-menu__trigger,
+    .rl-card__checkbox { opacity: 1; }
+}
+
+/* ================================================================== */
+/* Selection mode: checkbox, toolbar, floating actionbar               */
+/* ================================================================== */
+
+/* Card checkbox (top-left, above handle when both visible) */
+.rl-card__checkbox {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.rl-card:hover .rl-card__checkbox,
+.rl-card.is-selected .rl-card__checkbox { opacity: 1; }
+.rl-card__checkbox input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.rl-card__checkbox-box {
+    width: 22px;
+    height: 22px;
+    background: rgba(36, 37, 42, 0.72);
+    border: 2px solid rgba(250, 246, 237, 0.55);
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.rl-card__checkbox:hover .rl-card__checkbox-box {
+    border-color: var(--rl-accent, #B08D57);
+    transform: scale(1.06);
+}
+.rl-card__checkbox input:checked ~ .rl-card__checkbox-box {
+    background: var(--rl-accent, #B08D57);
+    border-color: var(--rl-accent, #B08D57);
+}
+.rl-card__checkbox input:checked ~ .rl-card__checkbox-box::after {
+    content: "✓";
+    color: #FAF6ED;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Whole card highlight when selected */
+.rl-card.is-selected {
+    background: rgba(176, 141, 87, 0.12);
+    outline: 2px solid rgba(176, 141, 87, 0.55);
+    outline-offset: 2px;
+}
+.rl-card.is-selected .rl-card__handle {
+    /* Move handle so it doesn't sit under the checked checkbox */
+    left: 42px;
+}
+
+/* When selected, the checkbox stays put on top */
+.rl-card.is-selected .rl-card__checkbox { opacity: 1; }
+
+/* Toolbar above the grid ------------------------------------------- */
+.reading-list-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    padding: 12px 16px;
+    margin: 0 0 20px;
+    background: rgba(176, 141, 87, 0.06);
+    border: 1px solid rgba(176, 141, 87, 0.25);
+    border-radius: 10px;
+}
+.rl-toolbar__checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: #24252A;
+    font-size: 0.9rem;
+    font-family: "Libre Baskerville", Georgia, serif;
+    user-select: none;
+}
+.rl-toolbar__checkbox input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--rl-accent, #B08D57);
+    cursor: pointer;
+}
+.rl-toolbar__btn {
+    background: transparent;
+    border: 1px solid rgba(36, 37, 42, 0.2);
+    color: #24252A;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    font-family: inherit;
+}
+.rl-toolbar__btn:hover {
+    background: #24252A;
+    border-color: #24252A;
+    color: #FAF6ED;
+}
+.rl-toolbar__hint {
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: rgba(36, 37, 42, 0.55);
+    font-style: italic;
+    font-family: "Libre Baskerville", Georgia, serif;
+}
+@media (max-width: 640px) {
+    .rl-toolbar__hint { margin-left: 0; flex-basis: 100%; }
+}
+
+/* Floating action bar (fixed bottom) -------------------------------- */
+.reading-list-actionbar {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 100;
+    max-width: calc(100vw - 32px);
+    animation: rlActionbarSlide 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes rlActionbarSlide {
+    from { opacity: 0; transform: translate(-50%, 20px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.rl-actionbar__inner {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 16px 12px 22px;
+    background: #24252A;
+    color: #FAF6ED;
+    border-radius: 999px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.06) inset,
+        0 22px 40px -18px rgba(0, 0, 0, 0.55),
+        0 4px 12px -4px rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(176, 141, 87, 0.3);
+}
+.reading-list-actionbar.is-busy .rl-actionbar__inner { opacity: 0.7; }
+.rl-actionbar__count {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 0.9rem;
+    color: #E7C866;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+}
+.rl-actionbar__buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.rl-actionbar__btn {
+    background: transparent;
+    border: 1px solid rgba(250, 246, 237, 0.3);
+    color: #FAF6ED;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+    font-family: inherit;
+    white-space: nowrap;
+}
+.rl-actionbar__btn:hover:not(:disabled) {
+    background: #FAF6ED;
+    color: #24252A;
+    border-color: #FAF6ED;
+    transform: translateY(-1px);
+}
+.rl-actionbar__btn:disabled { opacity: 0.5; cursor: wait; }
+.rl-actionbar__btn--danger:hover:not(:disabled) {
+    background: #B22222;
+    color: #FAF6ED;
+    border-color: #B22222;
+}
+.rl-actionbar__btn--ghost {
+    border-color: transparent;
+    color: rgba(250, 246, 237, 0.6);
+}
+.rl-actionbar__btn--ghost:hover:not(:disabled) {
+    background: transparent;
+    color: #FAF6ED;
+    border-color: transparent;
+    transform: none;
+}
+/* Bulk-move panel appears upward from the button */
+.rl-menu__panel--up {
+    top: auto;
+    bottom: calc(100% + 8px);
+}
+
+/* Actionbar takes full width on narrow screens */
+@media (max-width: 640px) {
+    .reading-list-actionbar {
+        left: 8px;
+        right: 8px;
+        transform: none;
+        max-width: none;
+    }
+    @keyframes rlActionbarSlide {
+        from { opacity: 0; transform: translateY(20px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .rl-actionbar__inner {
+        border-radius: 14px;
+        padding: 10px 14px;
+        gap: 12px;
+    }
+    .rl-actionbar__buttons { flex: 1; justify-content: flex-end; }
+    .rl-actionbar__btn { padding: 7px 10px; font-size: 0.8rem; }
 }

@@ -50,6 +50,17 @@
 
       <div id="rl-status" class="reading-list-status" data-testid="rl-status" hidden></div>
 
+      <div class="reading-list-toolbar" data-testid="rl-toolbar" hidden>
+        <label class="rl-toolbar__checkbox">
+          <input type="checkbox" data-testid="rl-select-all" data-role="select-all" />
+          <span>Selecionar todos</span>
+        </label>
+        <button type="button" class="rl-toolbar__btn" data-role="invert" data-testid="rl-invert">
+          Inverter seleção
+        </button>
+        <span class="rl-toolbar__hint" data-testid="rl-selected-count">0 selecionados</span>
+      </div>
+
       <div id="rl-grid" class="reading-list-grid" data-testid="rl-grid" role="list"></div>
 
       <div id="rl-empty" class="reading-list-empty" data-testid="rl-empty" hidden>
@@ -57,6 +68,26 @@
         <p>Volte para <a href="library.html">Estante geral</a> e adicione livros à sua lista.</p>
       </div>
     </main>
+
+    <div class="reading-list-actionbar" data-testid="rl-actionbar" hidden>
+      <div class="rl-actionbar__inner">
+        <span class="rl-actionbar__count" data-testid="rl-actionbar-count">0 selecionados</span>
+        <div class="rl-actionbar__buttons">
+          <div class="rl-menu">
+            <button type="button" class="rl-actionbar__btn" data-role="bulk-move-toggle" data-testid="rl-bulk-move-toggle">
+              Mover para… <span aria-hidden="true">▾</span>
+            </button>
+            <div class="rl-menu__panel rl-menu__panel--up" data-role="bulk-move-panel" hidden></div>
+          </div>
+          <button type="button" class="rl-actionbar__btn rl-actionbar__btn--danger" data-role="bulk-remove" data-testid="rl-bulk-remove">
+            Remover
+          </button>
+          <button type="button" class="rl-actionbar__btn rl-actionbar__btn--ghost" data-role="bulk-clear" data-testid="rl-bulk-clear">
+            Cancelar seleção
+          </button>
+        </div>
+      </div>
+    </div>
 
     <footer><p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
 

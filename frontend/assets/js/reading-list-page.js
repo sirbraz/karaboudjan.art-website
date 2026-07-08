@@ -37,6 +37,9 @@ const esc = (s) => String(s ?? "")
 
 let bookSnapshots = {};
 let currentOrder = []; // Ordered array of book_ids in this list
+// Set of currently-selected book_ids. Persists across renders so re-render
+// (e.g. after a reorder) keeps the selection intact.
+const selected = new Set();
 
 // ---------------------------------------------------------------------------
 // Init: guard invalid params, require auth, then load data.
@@ -97,7 +100,15 @@ function renderGrid() {
   T("rl-empty").hidden = true;
   T("rl-count").textContent = `${currentOrder.length} ${currentOrder.length === 1 ? "livro" : "livros"}`;
   T("rl-grid").innerHTML = currentOrder.map((bid) => bookCardHTML(bid)).join("");
+  // Purge stale selections (books that no longer exist in this list)
+  for (const bid of Array.from(selected)) {
+    if (!currentOrder.includes(bid)) selected.delete(bid);
+  }
+  // Toolbar visible whenever the list has at least 1 book (so the owner can
+  // discover the bulk feature). Actionbar only shows when a selection exists.
+  T("rl-toolbar").hidden = currentOrder.length === 0;
   wireCards();
+  updateSelectionUI();
 }
 
 function bookCardHTML(bookId) {
@@ -117,12 +128,18 @@ function bookCardHTML(bookId) {
 
   return `
     <article
-      class="rl-card"
+      class="rl-card ${selected.has(bookId) ? 'is-selected' : ''}"
       role="listitem"
       draggable="true"
       data-book-id="${esc(bookId)}"
       data-testid="rl-card-${esc(bookId)}"
     >
+      <label class="rl-card__checkbox" data-testid="rl-check-label-${esc(bookId)}" title="Selecionar">
+        <input type="checkbox" data-role="select" data-book="${esc(bookId)}"
+               data-testid="rl-check-${esc(bookId)}"
+               ${selected.has(bookId) ? "checked" : ""} />
+        <span class="rl-card__checkbox-box" aria-hidden="true"></span>
+      </label>
       <span class="rl-card__handle" aria-hidden="true" title="Arraste para reordenar">☰</span>
 
       <a class="rl-card__link" href="details.html?id=${encodeURIComponent(bookId)}&area=books" aria-label="${esc(title)}">
@@ -169,6 +186,18 @@ function wireCards() {
 
   grid.querySelectorAll(".rl-card").forEach((card) => {
     const bid = card.dataset.bookId;
+
+    // Selection checkbox
+    const checkbox = card.querySelector('[data-role="select"]');
+    if (checkbox) {
+      checkbox.addEventListener("click", (e) => e.stopPropagation());
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selected.add(bid);
+        else selected.delete(bid);
+        card.classList.toggle("is-selected", checkbox.checked);
+        updateSelectionUI();
+      });
+    }
 
     // Menu toggle
     const trigger = card.querySelector('[data-role="menu-toggle"]');
@@ -296,6 +325,173 @@ async function removeBook(bookId, cardEl) {
   renderGrid();
   showStatus("Livro removido.", "ok");
 }
+
+// ---------------------------------------------------------------------------
+// Bulk selection: toolbar (select-all / invert) + floating actionbar
+// (bulk move / bulk remove). Wired once on module load; the actionbar's
+// "Mover para…" panel is populated dynamically based on the current list.
+// ---------------------------------------------------------------------------
+function updateSelectionUI() {
+  const n = selected.size;
+  const toolbar = T("rl-toolbar");
+  const actionbar = T("rl-actionbar");
+  const selCountEl = T("rl-selected-count");
+  const actCountEl = T("rl-actionbar-count");
+  if (selCountEl) selCountEl.textContent = `${n} ${n === 1 ? "selecionado" : "selecionados"}`;
+  if (actCountEl) actCountEl.textContent = `${n} ${n === 1 ? "selecionado" : "selecionados"}`;
+
+  if (actionbar) actionbar.hidden = n === 0;
+
+  // "Select all" checkbox reflects the state: none / all / indeterminate.
+  if (toolbar) {
+    const allBox = toolbar.querySelector('[data-role="select-all"]');
+    if (allBox) {
+      allBox.checked = n > 0 && n === currentOrder.length;
+      allBox.indeterminate = n > 0 && n < currentOrder.length;
+    }
+  }
+}
+
+function wireBulkToolbar() {
+  const toolbar = T("rl-toolbar");
+  if (!toolbar) return;
+  const allBox = toolbar.querySelector('[data-role="select-all"]');
+  const invertBtn = toolbar.querySelector('[data-role="invert"]');
+
+  allBox.addEventListener("change", () => {
+    if (allBox.checked) currentOrder.forEach((b) => selected.add(b));
+    else selected.clear();
+    reflectSelectionOnCards();
+    updateSelectionUI();
+  });
+
+  invertBtn.addEventListener("click", () => {
+    for (const b of currentOrder) {
+      if (selected.has(b)) selected.delete(b);
+      else selected.add(b);
+    }
+    reflectSelectionOnCards();
+    updateSelectionUI();
+  });
+}
+
+function reflectSelectionOnCards() {
+  document.querySelectorAll(".rl-card").forEach((card) => {
+    const b = card.dataset.bookId;
+    const on = selected.has(b);
+    card.classList.toggle("is-selected", on);
+    const cb = card.querySelector('[data-role="select"]');
+    if (cb) cb.checked = on;
+  });
+}
+
+function wireBulkActionbar() {
+  const actionbar = T("rl-actionbar");
+  if (!actionbar) return;
+
+  const moveToggle = actionbar.querySelector('[data-role="bulk-move-toggle"]');
+  const movePanel  = actionbar.querySelector('[data-role="bulk-move-panel"]');
+  const removeBtn  = actionbar.querySelector('[data-role="bulk-remove"]');
+  const clearBtn   = actionbar.querySelector('[data-role="bulk-clear"]');
+
+  // Populate the move panel with the OTHER 3 lists once.
+  const otherLists = VALID_LISTS.filter((l) => l !== listKey);
+  movePanel.innerHTML = otherLists.map((lk) =>
+    `<button type="button" class="rl-menu__item" data-role="bulk-move" data-target="${lk}" data-testid="rl-bulk-move-${lk}">${LIST_META[lk].icon} Mover para <strong>${esc(LIST_META[lk].title)}</strong></button>`
+  ).join("");
+
+  moveToggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    movePanel.hidden = !movePanel.hidden;
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest('[data-role="bulk-move-toggle"], [data-role="bulk-move-panel"]')) return;
+    movePanel.hidden = true;
+  });
+  movePanel.querySelectorAll('[data-role="bulk-move"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const target = btn.dataset.target;
+      movePanel.hidden = true;
+      await bulkMove(target);
+    });
+  });
+
+  removeBtn.addEventListener("click", async () => {
+    await bulkRemove();
+  });
+  clearBtn.addEventListener("click", () => {
+    selected.clear();
+    reflectSelectionOnCards();
+    updateSelectionUI();
+  });
+}
+
+async function bulkMove(targetList) {
+  const ids = Array.from(selected);
+  if (ids.length === 0) return;
+  disableActionbar(true);
+  // Fire in parallel — each move POST rewrites the single doc's `list`
+  // field so this is atomic per-book. Failures are collected and reported.
+  const results = await Promise.allSettled(
+    ids.map((bid) => apiFetch(`/lists/${targetList}`, {
+      method: "POST",
+      body: JSON.stringify({ book_id: bid }),
+    })),
+  );
+  const okIds = ids.filter((_, i) => results[i].status === "fulfilled" && results[i].value.ok);
+  const failCount = ids.length - okIds.length;
+
+  currentOrder = currentOrder.filter((b) => !okIds.includes(b));
+  okIds.forEach((b) => selected.delete(b));
+  renderGrid();
+  disableActionbar(false);
+
+  if (failCount === 0) {
+    showStatus(`${okIds.length} ${okIds.length === 1 ? "livro movido" : "livros movidos"} para ${LIST_META[targetList].title}.`, "ok");
+  } else if (okIds.length === 0) {
+    showStatus("Não foi possível mover os livros. Tente novamente.", "error");
+  } else {
+    showStatus(`${okIds.length} movidos, ${failCount} falharam.`, "error");
+  }
+}
+
+async function bulkRemove() {
+  const ids = Array.from(selected);
+  if (ids.length === 0) return;
+  disableActionbar(true);
+  const results = await Promise.allSettled(
+    ids.map((bid) => apiFetch(`/lists/${listKey}/${encodeURIComponent(bid)}`, {
+      method: "DELETE",
+    })),
+  );
+  const okIds = ids.filter((_, i) => results[i].status === "fulfilled" && results[i].value.ok);
+  const failCount = ids.length - okIds.length;
+
+  currentOrder = currentOrder.filter((b) => !okIds.includes(b));
+  okIds.forEach((b) => selected.delete(b));
+  renderGrid();
+  disableActionbar(false);
+
+  if (failCount === 0) {
+    showStatus(`${okIds.length} ${okIds.length === 1 ? "livro removido" : "livros removidos"}.`, "ok");
+  } else if (okIds.length === 0) {
+    showStatus("Não foi possível remover os livros. Tente novamente.", "error");
+  } else {
+    showStatus(`${okIds.length} removidos, ${failCount} falharam.`, "error");
+  }
+}
+
+function disableActionbar(disabled) {
+  const bar = T("rl-actionbar");
+  if (!bar) return;
+  bar.querySelectorAll("button").forEach((b) => (b.disabled = disabled));
+  bar.classList.toggle("is-busy", disabled);
+}
+
+// One-time wiring for the toolbar + actionbar. Cards will call
+// updateSelectionUI() to sync counts and toggle bar visibility.
+wireBulkToolbar();
+wireBulkActionbar();
 
 // ---------------------------------------------------------------------------
 // Status toast (auto-dismiss).
