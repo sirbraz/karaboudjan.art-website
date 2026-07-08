@@ -978,26 +978,15 @@ function openEditCollectionModal(colId, collection) {
     // — nothing was ever sent to the backend. If the timer expires we fire
     // the real DELETE and redirect to the user's collections listing.
     const { showUndoToast } = await import("./undo-toast.js");
-    // Hide the collection from the UI immediately so the deletion feels
-    // instant. The redirect happens only after the 10s window expires.
-    document.body.style.opacity = "0.4";
-    document.body.style.pointerEvents = "none";
-
-    const restore = () => {
-      document.body.style.opacity = "";
-      document.body.style.pointerEvents = "";
-    };
-
     showUndoToast({
       message: "Coleção excluída",
       seconds: 10,
-      onUndo: async () => { restore(); },
+      onUndo: async () => { /* nothing was sent — just dismiss */ },
       onExpire: async () => {
         try {
           const r = await apiFetch(`/collections/${encodeURIComponent(colId)}`, { method: "DELETE" });
-          if (!r.ok) { restore(); return; }
-        } catch { restore(); return; }
-        // Redirect to the owner's collections list (favorites/my area).
+          if (!r.ok) return;
+        } catch { return; }
         window.location.href = "/pages/favorites.html";
       },
     });

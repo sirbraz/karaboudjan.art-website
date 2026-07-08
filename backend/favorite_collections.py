@@ -69,6 +69,28 @@ def _load_items(col_doc: dict, col_id: str) -> List[dict]:
     return list(col_doc.get("items") or [])
 
 
+def _prune_dead_items(col_ref, col_doc: dict, col_id: str, alive_pids: set) -> None:
+    """Remove entries whose post is no longer visible (soft-deleted / purged)
+    from the collection. Idempotent — safe to call every time the page loads.
+
+    Applies to both storage flavours:
+      • Array-backed collections: rewrite `items` with alive entries only.
+      • Sub-collection-backed: delete each dead item doc individually.
+    """
+    if col_doc.get("uses_subcol"):
+        subcol = col_ref.collection(ITEMS_SUBCOL)
+        for snap_i in subcol.limit(500).stream():
+            d = snap_i.to_dict() or {}
+            pid = d.get("post_id")
+            if pid and pid not in alive_pids:
+                snap_i.reference.delete()
+        return
+    old = list(col_doc.get("items") or [])
+    new = [it for it in old if it.get("post_id") in alive_pids]
+    if len(new) != len(old):
+        col_ref.set({"items": new}, merge=True)
+
+
 def _migrate_to_subcol(col_id: str, current_items: List[dict]) -> None:
     """Two-phase promotion:
       1) Set `subcol_migrating=true` so any concurrent reader / writer knows
@@ -920,6 +942,7 @@ async def get_collection(
     items = _load_items(doc, col_id)[:limit]
 
     out_posts = []
+    alive_pids: set[str] = set()
     for it in items:
         pid = it.get("post_id")
         if not pid:
@@ -933,6 +956,17 @@ async def get_collection(
         if _is_hidden_post(pd):
             continue
         out_posts.append(_serialize_post(pd))
+        alive_pids.add(pid)
+
+    # Lazy cleanup — if items reference dead posts, prune them from the
+    # collection doc so future reads are correct and counters stay honest.
+    # We only touch the doc when there's actual drift, and we don't block
+    # the response on the write.
+    if len(items) != len(alive_pids):
+        try:
+            _prune_dead_items(ref, doc, col_id, alive_pids)
+        except Exception as e:  # pragma: no cover — best-effort cleanup
+            logger.warning("collection %s cleanup failed: %s", col_id, e)
 
     # Owner snapshot for the public page
     owner = None
@@ -945,7 +979,10 @@ async def get_collection(
         owner = None
 
     return {
-        "collection": _serialize(doc, items),
+        # `item_count` reflects the ALIVE items (out_posts) — soft-deleted /
+        # archived posts are already filtered out above. Prevents ghost
+        # counters like "3 posts" on a page that shows an empty list.
+        "collection": {**_serialize(doc, items), "item_count": len(out_posts)},
         "posts": out_posts,
         "owner": owner,
     }
