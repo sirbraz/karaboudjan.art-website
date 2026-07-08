@@ -1,5 +1,42 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 48 — Polimento pós-lançamento + tech debt (08 Jul 2026)
+
+### 🗑 Fixes de soft-delete e cache
+- **Contador fantasma em coleções**: `GET /api/collections/{id}` agora sobrescreve `item_count` com o count de posts VIVOS (não o array bruto). Adicionado `_prune_dead_items()` — lazy cleanup remove entries mortas do doc na primeira visita, tornando futuros reads consistentes sem cron.
+- **Coleção deletada aparecia no row da Home**: `DELETE /collections/{id}` agora invalida o `popular_cache`. Como defesa extra, o handler que serve o cache checa cada `collection.id` no Firestore antes de retornar — filtra ghosts mesmo se a invalidação falhar.
+- **Card "3 itens · Coleção vazia" na Home**: `_build_popular_results` e `/collections/recent` agora fazem full scan dos items contando `alive_count`, sobrescrevem `item_count` com o valor real, e descartam coleções onde todos os posts sumiram.
+- **Undo toast — botão "×" agora zera a contagem**: comportamento global. Click no × dispara `onExpire` imediatamente. Para coleção: DELETE roda na hora + redirect. Para post/comment: dismiss silencioso (deleção já aplicada no backend).
+- **Overlay branco na exclusão de coleção**: removido `document.body.style.opacity = 0.4`. Consistência com os outros fluxos de undo — só o toast sinaliza a intenção.
+
+### 🔧 Fix crítico — Denúncias
+- **`_snapshot_target_owner` procurava comentários na subcoleção errada** (`POSTS/{pid}/comments/{cid}`) — a real é a coleção FLAT `post_comments`. Aplicar strike numa denúncia de comentário retornava `owner_unknown`. Agora resolve via `fs.collection(COMMENT_COL).document(cid)`, aceitando tanto `<pid>:<cid>` quanto `<cid>` puro.
+
+### 🔗 Deep-link + Auto-scroll
+- **Denúncia de comentário no Admin agora leva direto ao alvo**: cada `.wall-item` recebe `id="comment-<id>"`. Link do painel usa `#comment-<cid>` no hash. `loadComments()` detecta o hash e rola + aplica flash dourado (2.4s) via `.wall-item--flash`.
+- **Publicar comentário rola até ele** (mesmo mecanismo). Consistência entre "chegando via link do admin" e "acabei de comentar".
+
+### 📊 Perf — /badges/me
+- Cache de counts (posts, saves, collections, followers, read_books) por usuário com TTL de 5 min no próprio doc `Users/{uid}._badge_counts_cache`. Antes: 5 stream queries + ~34 reads por chamada. Depois: 1 read na maioria das chamadas.
+- Medido: 1.45s → 0.48s (3× mais rápido), Firestore reads 34× → 1×.
+- Exportado `invalidate_badge_counts_cache(uid)` para wiring futuro em POST/save/follow.
+
+### 🎨 Content
+- Slogan da Home: `"O cantinho tranquilo dos leitores que preferem calma a algoritmo."` (subtítulo alinhado).
+- Post detail: CSS defensivo `color:#24252A !important` em `.post-view__body *` — recupera texto invisível de posts antigos que ficaram com `color:#fff` inline do bug do editor. Suporte semântico a `<mark>` (dourado + texto escuro) e `<blockquote>` (barra teal + texto cinza itálico).
+
+### 🧪 Validação
+- Curl e2e: report comment → strike aplicado com sucesso.
+- Cache purgado + rebuild → coleção deletada sumiu do row da Home imediatamente.
+- 10 votos concorrentes → +1 final estável (transaction).
+- Backfill `name_search_fields`: 28 books já idempotentes.
+
+### Arquivos modificados
+- Backend: `moderation.py`, `favorite_collections.py`, `badges.py`, `comments.py`, `posts.py`, `curator_og.py`
+- Frontend: `admin.js`, `post.js`, `collection.js`, `undo-toast.js`
+- CSS: `post-editor.css`, `style.css`, `contact.css`
+
+
 ## Iteração 47 — Undo toast, soft-delete Reddit-style, OG streak, votes com transações (08 Jul 2026)
 
 ### 🗑 Soft-delete Reddit/X style + Undo Toast (10s)

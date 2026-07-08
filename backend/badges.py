@@ -144,6 +144,21 @@ def _count_read_books(uid: str) -> int:
     return sum(1 for _ in q.stream())
 
 
+def invalidate_badge_counts_cache(uid: str) -> None:
+    """Wipe the `/badges/me` counts cache for `uid`. Callers should invoke
+    this after any write that changes one of the tracked counts (new post,
+    save, collection, follow, or read-book mark). Best-effort — a failure
+    only means the cache lives another 5 min, not that the write breaks.
+    """
+    try:
+        fs.collection(USERS_COL).document(uid).set(
+            {"_badge_counts_cache": firestore.DELETE_FIELD},
+            merge=True,
+        )
+    except Exception as e:
+        logger.warning("badge cache invalidate failed for %s: %s", uid, e)
+
+
 METRIC_FETCHERS = {
     "posts":       _count_posts,
     "saves":       _count_saves,
@@ -291,7 +306,13 @@ async def catalog():
 @badges_router.get("/badges/me")
 async def my_badges(user: dict = Depends(require_firebase_user)):
     """Auth — returns unlocked badge ids + currently displayed selection
-    + progress counts so the UI can show 'X / Y' next to locked badges."""
+    + progress counts so the UI can show 'X / Y' next to locked badges.
+
+    Perf: os 5 counts (posts, saves, collections, followers, read books)
+    são cacheados no doc do próprio user por 5 min. A Home invoca este
+    endpoint em toda navegação — sem cache, um usuário com 500 posts
+    gerava 500 reads a cada chamada. Cache reduz para ~1 read.
+    """
     uid = user["uid"]
     u_snap = fs.collection(USERS_COL).document(uid).get()
     if not u_snap.exists:
@@ -299,13 +320,31 @@ async def my_badges(user: dict = Depends(require_firebase_user)):
     user_doc = u_snap.to_dict() or {}
     unlocked = _compute_unlocked(uid, user_doc)
 
-    # Also expose the counts so the UI can render progress bars.
-    counts: dict[str, int] = {}
-    for kind in {b["kind"] for b in BADGES if b.get("kind") in METRIC_FETCHERS}:
+    # Try the cached counts first (TTL 5 min).
+    import time
+    cache = user_doc.get("_badge_counts_cache") or {}
+    cache_ts = cache.get("ts") or 0
+    fresh = (time.time() - cache_ts) < 300
+    if fresh and isinstance(cache.get("data"), dict):
+        counts = dict(cache["data"])
+    else:
+        counts = {}
+        for kind in {b["kind"] for b in BADGES if b.get("kind") in METRIC_FETCHERS}:
+            try:
+                counts[kind] = METRIC_FETCHERS[kind](uid)
+            except Exception:
+                counts[kind] = 0
+        # Write back best-effort — a failure here only means the next call
+        # re-computes, not that the response fails.
         try:
-            counts[kind] = METRIC_FETCHERS[kind](uid)
-        except Exception:
-            counts[kind] = 0
+            fs.collection(USERS_COL).document(uid).set(
+                {"_badge_counts_cache": {"data": counts, "ts": time.time()}},
+                merge=True,
+            )
+        except Exception as e:
+            logger.warning("failed to cache badge counts for %s: %s", uid, e)
+
+    # Verified/curator flags are cheap boolean reads — no caching needed.
     counts["verified"]   = 1 if _is_verified(user_doc.get("verified")) else 0
     counts["curator"]    = 1 if _is_verified(user_doc.get("curator")) else 0
 
@@ -462,4 +501,4 @@ async def public_user_badges(username: str):
     }
 
 
-__all__ = ["badges_router", "BADGES", "BADGE_BY_ID", "award_new_badges"]
+__all__ = ["badges_router", "BADGES", "BADGE_BY_ID", "award_new_badges", "invalidate_badge_counts_cache"]
