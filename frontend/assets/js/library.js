@@ -19,7 +19,7 @@ let allBooks = [];   // cached in-memory for pagination
 let currentPage = 1;
 let currentArea = "books"; // books | films | series
 const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
-const AREA_COLLECTIONS = { books: "books", films: "films", series: "series" };
+const AREA_COLLECTIONS = { books: "books", films: "films", series: "series", people: "people" };
 
 // window.searchBooks is provided globally by search-lib.js — no local override
 // so the Estante can search books+films+series+usuários like every other page.

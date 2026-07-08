@@ -80,6 +80,29 @@ async function render() {
     document.getElementById("post-area").textContent = AREA_LABEL[p.area] || p.area;
     document.getElementById("post-kind").textContent = p.kind === "recommendation" ? "Recomendação" : "Publicação";
     document.getElementById("post-time").textContent = fmtDate(p.created_at);
+
+    // "Curadoria oficial" — subtle gold pill next to the area, shown only when
+    // the author is officially responsible for this area (has it in
+    // curator_areas). Requires a lightweight fetch to the public author
+    // profile since the post payload doesn't carry the curator_areas list.
+    // Failure is silent — if we can't confirm, we don't render the badge.
+    if (p.author_username && p.area) {
+      apiFetch(`/users/${encodeURIComponent(p.author_username)}`).then(async (r) => {
+        if (!r.ok) return;
+        const prof = await r.json();
+        const areas = Array.isArray(prof.curator_areas) ? prof.curator_areas : [];
+        if (!areas.includes(p.area)) return;
+        const areaEl = document.getElementById("post-area");
+        if (!areaEl) return;
+        // Insert AFTER the area chip so it reads: "Filmes ◈ curadoria oficial"
+        const seal = document.createElement("span");
+        seal.className = "post-view__official-seal";
+        seal.dataset.testid = "post-official-curation";
+        seal.title = `Curador(a) oficial de ${AREA_LABEL[p.area] || p.area}`;
+        seal.innerHTML = `<span class="post-view__official-seal-icon" aria-hidden="true">◈</span><span class="post-view__official-seal-label">curadoria oficial</span>`;
+        areaEl.insertAdjacentElement("afterend", seal);
+      }).catch(() => { /* silent */ });
+    }
     if (p.edited_at) {
       const editedEl = document.getElementById("post-edited");
       if (editedEl) {

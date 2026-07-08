@@ -6,6 +6,18 @@
   max-width: 900px;
   margin: 40px auto 80px;
   padding: 0 20px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* Mobile: tighter side padding + smaller top margin */
+@media (max-width: 640px) {
+  .admin-shell {
+    margin: 24px auto 60px;
+    padding: 0 12px;
+  }
+  .admin-shell h1 { font-size: 1.5rem; }
+  .admin-subtitle { font-size: 0.88rem; margin-bottom: 18px; }
 }
 
 .admin-shell h1 {
@@ -59,6 +71,34 @@
   grid-template-columns: 1fr auto;
   gap: 14px;
   align-items: center;
+}
+
+/* Mobile: stack the toggle below the identity row so nothing gets clipped
+   or squeezed on iPhone/small viewports. */
+@media (max-width: 640px) {
+  .admin-user {
+    grid-template-columns: 1fr;
+    padding: 14px 14px;
+    gap: 12px;
+  }
+  .admin-user__ctrl {
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid #f3f4f6;
+  }
+  .admin-user__id { min-width: 0; }
+  .admin-user__name,
+  .admin-user__handle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Area chips wrap to 2 columns instead of a single overflowing row */
+  .admin-user__areas { gap: 6px; }
+  .area-chip {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
 }
 
 .admin-user__id {
