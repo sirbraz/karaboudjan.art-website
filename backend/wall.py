@@ -223,6 +223,74 @@ async def react_to_message(
     return {"msg_id": msg_id, "kind": kind, "count": total}
 
 
+@wall_router.get("/wall/messages/top-by-author/{username}")
+async def top_messages_by_author(
+    username: str,
+    limit: int = Query(3, ge=1, le=10),
+    days: int = Query(7, ge=1, le=90),
+):
+    """Public — top messages authored by `username` ranked by total reactions
+    received in the last `days` window. Powers the "Seus recados mais amados
+    esta semana" widget on the profile page. Reuses existing wall_reactions.
+
+    - Only messages authored by the target user are considered.
+    - Ranking key: sum of ALL reaction counts (all 6 emojis) whose `last_ts`
+      falls within the window. Ties broken by created_at DESC.
+    - Returns [] when the author has no messages or no reactions in window.
+    """
+    uname = (username or "").strip().lower()
+    if not uname:
+        raise HTTPException(status_code=400, detail="invalid_username")
+
+    # 1. Fetch this author's messages (cap 200 — plenty for the widget).
+    msg_q = fs.collection(WALL_COL).where(
+        filter=firestore.FieldFilter("author_username", "==", uname)
+    ).limit(200)
+    msgs: dict[str, dict] = {}
+    for snap in msg_q.stream():
+        d = snap.to_dict() or {}
+        d["id"] = snap.id
+        msgs[snap.id] = d
+    if not msgs:
+        return {"results": []}
+
+    # 2. Sum recent reactions per msg_id.
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    per_msg_recent: dict[str, int] = {mid: 0 for mid in msgs}
+    per_msg_reactions: dict[str, dict[str, int]] = {mid: {k: 0 for k in ALLOWED_REACTIONS} for mid in msgs}
+    try:
+        # Firestore `where in` supports up to 30 values — chunk if needed.
+        mid_list = list(msgs.keys())
+        for i in range(0, len(mid_list), 30):
+            chunk = mid_list[i:i+30]
+            react_q = fs.collection(WALL_REACT_COL).where(
+                filter=firestore.FieldFilter("msg_id", "in", chunk)
+            )
+            for snap in react_q.stream():
+                rd = snap.to_dict() or {}
+                mid = rd.get("msg_id")
+                kind = rd.get("kind")
+                cnt = int(rd.get("count") or 0)
+                if mid in per_msg_reactions and kind in ALLOWED_REACTIONS:
+                    per_msg_reactions[mid][kind] = cnt
+                    if (rd.get("last_ts") or "") >= week_ago:
+                        per_msg_recent[mid] += cnt
+    except Exception as e:
+        logger.warning("top_messages_by_author react scan failed: %s", e)
+
+    # 3. Rank by recent count DESC, tiebreak by created_at DESC.
+    ranked = sorted(
+        msgs.values(),
+        key=lambda m: (per_msg_recent.get(m["id"], 0), m.get("created_at", "")),
+        reverse=True,
+    )
+    top = [m for m in ranked if per_msg_recent.get(m["id"], 0) > 0][:limit]
+    for m in top:
+        m["reactions"] = per_msg_reactions.get(m["id"], {})
+        m["reactions_recent"] = per_msg_recent.get(m["id"], 0)
+    return {"results": top, "days": days}
+
+
 @wall_router.delete("/wall/messages/{msg_id}")
 async def delete_message(msg_id: str, user: dict = Depends(require_firebase_user)):
     ref = fs.collection(WALL_COL).document(msg_id)

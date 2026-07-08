@@ -371,6 +371,9 @@ async function render() {
     // Conquistas (badges) — public panel; owner sees action buttons.
     loadBadges(p.username, !!(viewer && viewer === p.uid));
 
+    // Widget: seus recados mais amados esta semana (top 3 wall messages).
+    loadWallLoved(p.username, !!(viewer && viewer === p.uid));
+
     // Curator's articles — appear FIRST on curator profiles.
     if (p.is_curator) {
       loadCuratorArticles(p.username);
@@ -674,4 +677,67 @@ async function loadBadges(uname, isSelf) {
     console.warn("badges mount failed", e);
     section.hidden = true;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Widget — Seus recados mais amados esta semana
+// ---------------------------------------------------------------------------
+const WALL_REACTION_EMOJI = {
+  heart: "❤️", clap: "👏", wow: "😮", think: "🤔", laugh: "😂", target: "🎯",
+};
+
+async function loadWallLoved(uname, isSelf) {
+  const section = document.getElementById("profile-wall-loved");
+  if (!section) return;
+  try {
+    const r = await fetch(`${API}/wall/messages/top-by-author/${encodeURIComponent(uname)}?limit=3&days=7`);
+    if (!r.ok) throw new Error("http_" + r.status);
+    const data = await r.json();
+    const items = data.results || [];
+    if (!items.length) { section.hidden = true; return; }
+
+    const heading = isSelf
+      ? "Seus recados mais amados esta semana"
+      : `Recados mais amados de @${uname} esta semana`;
+
+    const cards = items.map((m) => {
+      const emojis = Object.entries(m.reactions || {})
+        .filter(([, c]) => c > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, c]) => `<span class="wall-loved__react" title="${k}">${WALL_REACTION_EMOJI[k] || "•"} <b>${c}</b></span>`)
+        .join(" ");
+      const dt = new Date(m.created_at);
+      const when = isFinite(dt) ? dt.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }) : "";
+      return `
+        <article class="wall-loved-card" data-testid="wall-loved-card-${m.id}">
+          <a class="wall-loved-card__link" href="contact.html#msg-${m.id}">
+            <h4 class="wall-loved-card__topic">${escapeHTML(m.topic)}</h4>
+            <p class="wall-loved-card__body">${escapeHTML((m.body || "").slice(0, 140))}${(m.body || "").length > 140 ? "…" : ""}</p>
+          </a>
+          <footer class="wall-loved-card__foot">
+            <div class="wall-loved-card__reactions" data-testid="wall-loved-reacts-${m.id}">${emojis}</div>
+            <time class="wall-loved-card__time">${when}</time>
+          </footer>
+        </article>`;
+    }).join("");
+
+    section.hidden = false;
+    section.innerHTML = `
+      <div class="wall-loved" data-testid="wall-loved">
+        <header class="wall-loved__head">
+          <h3>${heading}</h3>
+          <span class="wall-loved__pill">🔥 top ${items.length}</span>
+        </header>
+        <div class="wall-loved__grid" data-testid="wall-loved-grid">${cards}</div>
+      </div>`;
+  } catch (e) {
+    console.warn("wall-loved widget failed", e);
+    section.hidden = true;
+  }
+}
+
+function escapeHTML(s) {
+  return (s || "").replace(/[<>&"']/g, (m) => (
+    { "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]
+  ));
 }

@@ -46,8 +46,19 @@ function renderCard(entry) {
     ? `<img class="curator-card__avatar" src="${c.image.startsWith('/api/') ? c.image : proxied(c.image, { w: 128, q: 80 })}" alt="" onerror="this.remove()"/>`
     : `<span class="curator-card__avatar curator-card__avatar--initial">${(c.name || c.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
 
-  const tiles = [];
-  for (let i = 0; i < 4; i++) tiles.push(tileFor(preview[i]));
+  // If the collection has a custom cover_image, show that as a single
+  // full-bleed background. Otherwise fall back to the 4-item post-cover
+  // mosaic built from the collection's top preview posts.
+  const customCover = top && (top.cover_image || top.cover || "");
+  let coverHTML;
+  if (customCover) {
+    const url = customCover.startsWith("/api/") ? customCover : proxied(customCover, { w: 480, q: 82 });
+    coverHTML = `<div class="curator-card__cover curator-card__cover--custom" style="background-image:url('${url}')"></div>`;
+  } else {
+    const tiles = [];
+    for (let i = 0; i < 4; i++) tiles.push(tileFor(preview[i]));
+    coverHTML = `<div class="curator-card__cover">${tiles.join("")}</div>`;
+  }
 
   // Top voted post — highlighted "editorial" strip: 7-day winner.
   // Rendered as a clickable link to the post detail. Only shown if the
@@ -71,7 +82,7 @@ function renderCard(entry) {
   const topBlock = top
     ? `
       <a class="curator-card__top" href="collection.html?id=${encodeURIComponent(top.id)}" data-testid="curator-top-col-${top.id}">
-        <div class="curator-card__cover">${tiles.join("")}</div>
+        ${coverHTML}
         <div class="curator-card__top-meta">
           <span class="curator-card__top-label">Coleção em destaque</span>
           <strong>${esc(top.name)}</strong>
