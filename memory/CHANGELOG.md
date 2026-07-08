@@ -1,5 +1,30 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 55 — Botões "Compartilhar" com modal em posts + coleções (08 Jul 2026)
+
+### 🔗 Fechando o loop de share UX
+Iter 53-54 entregaram os endpoints OG. Iter 55 finalmente dá UI dedicada:
+
+- **`share-modal.js`** (novo módulo genérico): recebe `{ title, subtitle, shareUrl, imgUrl, imgFilename, message, testidPrefix }` e produz o modal completo (preview + WhatsApp + X + copiar + baixar PNG + Web Share API nativa). Reaproveita CSS `.share-streak-modal__…` (mobile-audit já fechado na iter 52).
+- **Post detail** (`post.js`): botão `#post-share-btn` antes copiava só o link — agora abre o modal com preview do PNG dark-gold e mensagem `"[Título]" — por [Author] no Karaboudjan.art:`. Continua incrementando o `share_count` no backend (analytics preservado).
+- **Collection page** (`collection.js`): botão `#col-share-btn` antes copiava só a URL — agora abre o modal com o mosaico de capas existente (`/api/collections/{id}/og.png` do `collection_og.py`) e mensagem `"[Nome]" — coleção de [Curador] no Karaboudjan.art:`.
+
+### 🧹 Cleanup — duplicação encontrada e resolvida
+- **Descoberta**: `collection_og.py` já existia com endpoints melhores (`/api/collections/{id}/og.png` renderiza mosaico REAL de capas 2×2, não card texto).
+- **Ação**: Removi meus `_render_collection_og_png` e `/api/collections/{id}/og.png` duplicados de `curator_og.py`. Mantive só `/api/c/{col_id}` como **alias 307 → `/api/collections/{col_id}/share`** para consistência com `/api/u/` e `/api/p/`.
+- **Fix bonus** em `collection_og.py`: agora usa X-Forwarded-Host/Proto (antes fallback pra `https://karaboudjan.art` hardcoded — quebrava OG image URL em dev/staging).
+
+### 🧪 Testes
+- `test_social_og.py` continua com **11/11 verdes** após a re-arquitetura (o teste de collection agora aceita `og:type` in ("website", "article") já que usa o endpoint existente).
+
+### Files touched
+- `frontend/assets/js/share-modal.js` (NEW, 130 linhas — genérico)
+- `frontend/assets/js/post.js` (share button → openShareModal)
+- `frontend/assets/js/collection.js` (share button → openShareModal)
+- `backend/curator_og.py` (removidas 130 linhas duplicadas, add `/c/{id}` alias)
+- `backend/collection_og.py` (fix X-Forwarded-Host)
+- `backend/tests/test_social_og.py` (ajuste no test de collection)
+
 ## Iteração 54 — OG dinâmico para posts + coleções (08 Jul 2026)
 
 ### 🖼 Rich preview em qualquer URL compartilhada

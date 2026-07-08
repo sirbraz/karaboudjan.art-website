@@ -204,18 +204,36 @@ async function render() {
       if (banner) banner.hidden = false;
     }
 
-    // Share
+    // Share — abre modal com preview OG + WhatsApp/X/copy/download/Web Share.
+    // Backend gera `/api/p/{id}` (HTML com OG tags) e `/api/posts/{id}/og.png`
+    // (1200×630 dark gold card). Ver curator_og.py.
     document.title = `${p.deleted_at ? "Publicação excluída" : p.title} — Karaboudjan.art`;
     document.getElementById("post-share-btn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
-      const url = window.location.href;
-      try { await navigator.clipboard.writeText(url); }
-      catch { window.prompt("Copie o link:", url); }
-      const span = btn.querySelector("span");
-      const original = span.textContent;
-      span.textContent = "Copiado!";
-      btn.classList.add("is-copied");
-      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1600);
+      const shareUrl = `${window.location.origin}/api/p/${encodeURIComponent(p.id)}`;
+      const imgUrl   = `${window.location.origin}/api/posts/${encodeURIComponent(p.id)}/og.png?t=${Date.now()}`;
+      const authorName = p.author_name || (p.author_username ? `@${p.author_username}` : "um curador");
+      const message = p.deleted_at
+        ? `Karaboudjan.art:`
+        : `"${p.title}" — por ${authorName} no Karaboudjan.art:`;
+      btn.disabled = true;
+      try {
+        const { openShareModal } = await import("./share-modal.js");
+        openShareModal({
+          title:       "Compartilhar publicação",
+          subtitle:    p.title || "",
+          shareUrl,
+          imgUrl,
+          imgAlt:      `${p.title || "Publicação"} — Karaboudjan.art`,
+          imgFilename: `post-${p.id}.png`,
+          message,
+          shareTitle:  `${p.title || "Publicação"} — Karaboudjan.art`,
+          testidPrefix: "share-post",
+        });
+      } finally {
+        btn.disabled = false;
+      }
+      // Increment share_count on the backend (existing analytics).
       if (auth.currentUser) {
         try {
           const r = await apiFetch(`/posts/${encodeURIComponent(p.id)}/share`, { method: "POST" });

@@ -419,11 +419,17 @@ async def collection_share_html(col_id: str, request: Request):
     og_desc = desc or fallback_desc
 
     # Resolve the absolute base URL from the request so image URLs are
-    # absolute (required by most social crawlers).
-    try:
-        base = str(request.base_url).rstrip("/") if request else ""
-    except Exception:
-        base = ""
+    # absolute (required by most social crawlers). Prefer X-Forwarded-*
+    # so we get the ingress-facing origin, not the internal cluster hostname.
+    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    fwd_proto = request.headers.get("x-forwarded-proto") or ""
+    if fwd_host and fwd_proto:
+        base = f"{fwd_proto}://{fwd_host}"
+    else:
+        try:
+            base = str(request.base_url).rstrip("/") if request else ""
+        except Exception:
+            base = ""
     if not base:
         base = "https://karaboudjan.art"
     # base_url ends with "/" so we already stripped; base is scheme+host

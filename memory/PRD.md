@@ -1986,3 +1986,26 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 **Backlog remanescente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
 - Compartilhamento explícito no frontend: botões "Compartilhar" nas páginas de post e coleção (hoje as URLs OG funcionam se coladas manualmente; um botão dedicado com modal WhatsApp/X/copy seria a próxima camada de UX).
+
+
+## Iteração 55 — Botões "Compartilhar" com modal em posts + coleções (08 Jul 2026)
+
+**Fecha o loop de share UX** iniciado na iter 52 (badge share). Agora posts + coleções também têm modal com preview.
+
+**Implementado**:
+- **`share-modal.js`** genérico (frontend): recebe params e produz o modal padrão (preview + WhatsApp + X + copy + download PNG + Web Share nativo). Reaproveita CSS `.share-streak-modal__…` já responsivo.
+- **Post detail**: `#post-share-btn` (antes só copiava link) → abre modal com preview `dark-gold` do PNG `/api/posts/{id}/og.png`.
+- **Collection page**: `#col-share-btn` (antes só copiava link) → abre modal com o mosaico rico existente do `collection_og.py`.
+- **Cleanup**: removidos endpoints duplicados de collection do `curator_og.py`. Mantido só o alias `/api/c/{col_id}` → 307 redirect pra `/api/collections/{col_id}/share`.
+- **Fix bonus**: `collection_og.py` agora usa X-Forwarded-Host/Proto (antes hardcode `https://karaboudjan.art` — quebrava em dev).
+- Testes: `test_social_og.py` continua com 11/11 verdes.
+
+**Files**:
+- `frontend/assets/js/share-modal.js` (NEW, 130 linhas — genérico reutilizável)
+- `frontend/assets/js/post.js` + `collection.js` (wire para openShareModal)
+- `backend/curator_og.py` (removidas 130 linhas duplicadas)
+- `backend/collection_og.py` (fix X-Forwarded-Host)
+
+**Backlog remanescente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
+- Refactor futuro: migrar `share-streak-modal.js` e `share-badge-modal.js` para usar o novo `share-modal.js` genérico (reduz 200+ linhas de duplicação, baixo risco). Não é blocker.

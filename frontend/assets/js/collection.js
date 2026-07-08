@@ -115,22 +115,36 @@ async function render() {
     // preview with the collection cover + name + item count. Real humans
     // clicking the link are transparently meta-refreshed to the actual
     // collection page.
+    // Share — abre modal com preview OG + WhatsApp/X/copy/download.
+    // O endpoint `/api/collections/{id}/share` retorna HTML com meta tags
+    // OG que crawlers (WhatsApp/Twitter/Slack) parseiam para mostrar um
+    // preview rico com mosaico de capas. Humanos são meta-refreshed
+    // pra `/pages/collection.html?id=<id>`. Ver `collection_og.py`.
     document.getElementById("col-share-btn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       const origin = window.location.origin.replace(/\/$/, "");
       const shareUrl = `${origin}/api/collections/${encodeURIComponent(id)}/share`;
-      let ok = false;
+      const imgUrl   = `${origin}/api/collections/${encodeURIComponent(id)}/og.png?t=${Date.now()}`;
+      const colName = collection.name || "Coleção";
+      const ownerName = (owner && (owner.name || owner.display_name)) || "um curador";
+      const message = `"${colName}" — coleção de ${ownerName} no Karaboudjan.art:`;
+      btn.disabled = true;
       try {
-        await navigator.clipboard.writeText(shareUrl);
-        ok = true;
-      } catch {
-        try { window.prompt("Copie o link:", shareUrl); ok = true; } catch { /* noop */ }
+        const { openShareModal } = await import("./share-modal.js");
+        openShareModal({
+          title:       "Compartilhar coleção",
+          subtitle:    colName,
+          shareUrl,
+          imgUrl,
+          imgAlt:      `Coleção ${colName} — Karaboudjan.art`,
+          imgFilename: `collection-${id}.png`,
+          message,
+          shareTitle:  `${colName} — Karaboudjan.art`,
+          testidPrefix: "share-collection",
+        });
+      } finally {
+        btn.disabled = false;
       }
-      const span = btn.querySelector("span");
-      const original = span.textContent;
-      span.textContent = ok ? "Link copiado!" : "Falhou :(";
-      btn.classList.add("is-copied");
-      setTimeout(() => { span.textContent = original; btn.classList.remove("is-copied"); }, 1800);
     });
     wireFollowButton(id);
     loadFollowersStrip(id);

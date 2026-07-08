@@ -167,10 +167,13 @@ class TestSocialCollectionHTML:
             f"{BASE}/api/c/{cid}",
             headers={"User-Agent": WHATSAPP_UA},
             timeout=10,
+            allow_redirects=True,
         )
         assert r.status_code == 200, r.text
         html = r.text
-        assert _get_meta(html, "og:type") == "article"
+        # `/api/c/{id}` is a 307 alias to `/api/collections/{id}/share`
+        # (defined in collection_og.py) — that endpoint uses og:type=website.
+        assert _get_meta(html, "og:type") in ("website", "article")
         assert _get_meta(html, "og:site_name") == "Karaboudjan.art"
         img = _get_meta(html, "og:image")
         assert img and img.startswith("https://") and f"/api/collections/{cid}/og.png" in img
