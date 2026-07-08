@@ -194,3 +194,84 @@
   .cat-lead { font-size: 0.95rem; }
   .cat-suggest { padding: 30px 20px; }
 }
+
+/* Voting row inside "Em breve" cards ---------------------------------- */
+.cat-section__hint {
+  display: block;
+  font-size: 0.78rem;
+  color: #64748B;
+  font-style: normal;
+  margin-top: 4px;
+}
+.cat-grid__loading,
+.cat-grid__error {
+  grid-column: 1 / -1;
+  padding: 32px;
+  text-align: center;
+  color: #64748B;
+  font-style: italic;
+}
+.cat-grid__error { color: #DC2626; }
+
+.cat-card--soon .cat-vote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #E5E7EB;
+}
+.cat-vote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #B8860B;
+  background: #fff;
+  color: #B8860B;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.cat-vote-btn:hover { background: #FEF3C7; }
+.cat-vote-btn.is-voted {
+  background: #B8860B;
+  color: #fff;
+}
+.cat-vote-btn.is-voted:hover { background: #92400E; }
+.cat-vote-btn:disabled { opacity: 0.5; cursor: wait; }
+
+.cat-vote-count {
+  font-size: 0.85rem;
+  color: #64748B;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* Toast ------------------------------------------------------------ */
+.cat-toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translate(-50%, 20px);
+  background: #24252A;
+  color: #E7E1D2;
+  padding: 12px 22px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 9999;
+  box-shadow: 0 12px 30px -10px rgba(15,23,42,0.35);
+  max-width: 90vw;
+}
+.cat-toast--show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.cat-toast--danger { background: #7F1D1D; color: #FEE2E2; }
+

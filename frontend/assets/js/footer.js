@@ -27,6 +27,7 @@ const FOOTER_HTML = `
         <div class="ka-footer__col">
           <h4>Comunidade</h4>
           <a href="/pages/about.html">Sobre</a>
+          <a href="/pages/contact.html" data-testid="footer-contact-link">Contato</a>
           <a href="/pages/transparency.html" data-testid="footer-transparency-link">Relatório de Transparência</a>
           <a href="/pages/moderation-report.html" data-testid="footer-moderation-report-link">Relatório de Moderação</a>
         </div>

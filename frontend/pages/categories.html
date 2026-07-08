@@ -95,73 +95,12 @@
 
     <section class="cat-section" data-testid="cat-section-soon">
       <h2 class="cat-section__title">Em breve</h2>
-      <p class="cat-section__lead">Categorias em desenvolvimento — vote na comunidade em qual você quer ver primeiro.</p>
-      <div class="cat-grid" data-testid="cat-grid-soon">
-        <div class="cat-card cat-card--soon" data-testid="cat-card-podcasts" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6a12 12 0 0 0-12 12v10a12 12 0 0 0 24 0V18A12 12 0 0 0 24 6z"/><line x1="24" y1="34" x2="24" y2="42"/><line x1="18" y1="42" x2="30" y2="42"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Podcasts</h3>
-            <p>Recomendações e resenhas de programas em áudio — jornalismo, ensaio, ficção sonora.</p>
-          </div>
-        </div>
-
-        <div class="cat-card cat-card--soon" data-testid="cat-card-music" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 34V10l20-4v24"/><circle cx="14" cy="34" r="6"/><circle cx="34" cy="30" r="6"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Música</h3>
-            <p>Álbuns, discografias, contexto histórico e cruzamentos entre gêneros.</p>
-          </div>
-        </div>
-
-        <div class="cat-card cat-card--soon" data-testid="cat-card-games" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="14" width="40" height="22" rx="6"/><line x1="14" y1="22" x2="14" y2="30"/><line x1="10" y1="26" x2="18" y2="26"/><circle cx="32" cy="24" r="1.5" fill="currentColor"/><circle cx="36" cy="28" r="1.5" fill="currentColor"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Jogos</h3>
-            <p>Narrativas interativas, design de jogos e comentários sobre indie/AAA.</p>
-          </div>
-        </div>
-
-        <div class="cat-card cat-card--soon" data-testid="cat-card-comics" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="36" height="36" rx="3"/><path d="M6 24h36M24 6v36"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Quadrinhos</h3>
-            <p>HQs, mangás, graphic novels e o cânone do desenho sequencial.</p>
-          </div>
-        </div>
-
-        <div class="cat-card cat-card--soon" data-testid="cat-card-poetry" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h28v32H10z"/><line x1="16" y1="16" x2="32" y2="16"/><line x1="16" y1="22" x2="32" y2="22"/><line x1="16" y1="28" x2="26" y2="28"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Poesia</h3>
-            <p>Uma seção só pra versos — antologias, lançamentos e traduções.</p>
-          </div>
-        </div>
-
-        <div class="cat-card cat-card--soon" data-testid="cat-card-essays" aria-disabled="true">
-          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h32v32H8z"/><path d="M14 16h20M14 22h20M14 28h14"/></svg>
-          </div>
-          <div class="cat-card__body">
-            <span class="cat-card__badge">Em breve</span>
-            <h3>Ensaios</h3>
-            <p>Textos de fôlego, crítica cultural e escritos originais da comunidade.</p>
-          </div>
-        </div>
+      <p class="cat-section__lead">
+        Categorias em desenvolvimento — vote na comunidade em qual você quer ver primeiro.
+        <span class="cat-section__hint">Voto exige conta com email confirmado. Um clique adiciona, outro remove.</span>
+      </p>
+      <div class="cat-grid" id="cat-grid-soon" data-testid="cat-grid-soon">
+        <div class="cat-grid__loading">Carregando categorias em votação…</div>
       </div>
     </section>
 
@@ -176,10 +115,7 @@
 
   <footer id="app-footer" data-testid="app-footer"></footer>
 
-  <script type="module">
-    import { mountAuthNav } from "../assets/js/auth-lib.js";
-    mountAuthNav();
-  </script>
+  <script type="module" src="../assets/js/categories.js"></script>
   <script type="module" src="../assets/js/header-toggle.js"></script>
   <script type="module" src="../assets/js/stats-badge.js"></script>
   <script type="module" src="../assets/js/search-lib.js"></script>
