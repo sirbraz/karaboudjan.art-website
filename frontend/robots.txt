@@ -1,0 +1,32 @@
+# Karaboudjan.art — robots.txt
+# Curadoria diária de livros, filmes e séries. Bem-vindos, crawlers.
+
+User-agent: *
+Allow: /
+
+# Não faz sentido indexar rotas administrativas ou de app interno.
+Disallow: /pages/admin.html
+Disallow: /pages/moderation-report.html
+Disallow: /pages/office.html
+Disallow: /pages/blocked.html
+Disallow: /pages/export-during-deletion.html
+Disallow: /pages/forgot.html
+Disallow: /pages/login.html
+Disallow: /pages/signup.html
+
+# Endpoints internos que retornam JSON — sem valor SEO.
+Disallow: /api/
+
+# Exceção: os social OG landings + a imagem OG são úteis pro crawler.
+Allow: /api/u/
+Allow: /api/p/
+Allow: /api/c/
+Allow: /api/users/*/access-streak-og.png
+Allow: /api/posts/*/og.png
+Allow: /api/collections/*/og.png
+Allow: /api/users/*/badges/*/trophy-og.png
+
+# Sitemap dinâmico gerado pelo backend. Inclui homepage, páginas
+# evergreen, todos os curadores públicos, posts publicados e coleções
+# públicas. Cacheado 1h server-side.
+Sitemap: https://karaboudjan.art/api/sitemap.xml

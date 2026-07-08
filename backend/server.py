@@ -507,6 +507,7 @@ from category_votes import category_votes_router as _category_votes_router  # no
 from search_index_admin import search_admin_router as _search_admin_router  # noqa: E402
 from moderation import mod_router as _mod_router  # noqa: E402
 from access_streak import streak_router as _streak_router  # noqa: E402
+from sitemap import sitemap_router as _sitemap_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -536,6 +537,8 @@ app.include_router(_search_admin_router)
 app.include_router(_mod_router)
 # Access streak — Reddit/Duolingo-style login streak. Own /api prefix.
 app.include_router(_streak_router)
+# Dynamic SEO sitemap — mounts under /api/sitemap.xml.
+api_router.include_router(_sitemap_router)
 
 # Include the router in the main app
 app.include_router(api_router)

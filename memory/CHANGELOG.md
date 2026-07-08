@@ -1,5 +1,42 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 57 — Sitemap XML dinâmico + robots.txt (08 Jul 2026)
+
+### 🌐 SEO discovery
+Backend novo módulo `sitemap.py` + arquivo estático `robots.txt`.
+
+- **`GET /api/sitemap.xml`**: XML válido no schema `sitemaps.org/0.9` com:
+  - 8 páginas evergreen estáticas (`/`, `/about`, `/gallery`, `/curators`, `/library`, `/hall-of-fame`, `/transparency`, `/contact`) com `changefreq` + `priority` calibrados.
+  - Todos os curadores públicos (`/pages/profile.html?u=<user>`) — banned/suspended filtrados. Priority 0.8 para quem tem streak ≥3.
+  - Todos os posts do tipo publication não deletados/arquivados (`/pages/post.html?id=<id>`). Priority 0.9 para curadoria oficial.
+  - Todas as coleções não-privadas e não-vazias (`/pages/collection.html?id=<id>`).
+- **URLs absolutos HTTPS** via X-Forwarded-Host/Proto — mesmo padrão dos OG endpoints.
+- **Cache in-process de 1h**: rebuild só na próxima request após TTL — nunca hammer o Firestore read budget.
+- **Fallback resiliente**: se qualquer subquery falha (ex.: índice ausente), retorna 200 com só as páginas estáticas. Nunca crawler vê XML broken.
+- **Queries sem `order_by`** intencionalmente — evita `FailedPrecondition` de composite index que exigiria criação manual no console do Firebase. Ordenação não é necessária para sitemap (crawler visita todas as URLs).
+
+### 🤖 `robots.txt` (frontend estático)
+- `Allow: /` (público por padrão), mas `Disallow:` páginas admin/moderação/blocked/login/forgot/office/export.
+- `Disallow: /api/` (JSON interno) **com Allow explícito** para os endpoints úteis pro crawler: `/api/u/`, `/api/p/`, `/api/c/`, e as URLs das imagens OG.
+- Directive `Sitemap: https://karaboudjan.art/api/sitemap.xml` aponta pro endpoint dinâmico.
+
+### 🧪 Testes
+- `tests/test_seo_sitemap.py` (NEW, **8/8 passando**):
+  - XML válido no namespace correto
+  - Homepage + páginas evergreen presentes
+  - Todos os `<loc>` são HTTPS absolutos
+  - Cada `<url>` tem `changefreq` + `priority`
+  - `Cache-Control` header presente
+  - `/robots.txt` tem `User-agent:` + `Sitemap:` corretos
+  - `Disallow` bloqueia admin e office
+- Regressão: 26/26 verdes na bateria completa (`test_seo_sitemap` + `test_social_og` + `test_badge_cache_invalidation` + `test_rate_limiter`).
+
+### Files touched
+- `backend/sitemap.py` (NEW, 205 linhas)
+- `backend/server.py` (import + `include_router(_sitemap_router)`)
+- `frontend/robots.txt` (NEW, 30 linhas)
+- `backend/tests/test_seo_sitemap.py` (NEW, 8 testes)
+
 ## Iteração 56 — Refactor share modals + cleanup de imports (08 Jul 2026)
 
 ### 🧹 Consolidação: 3 share modals → 1 genérico

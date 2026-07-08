@@ -2030,3 +2030,28 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 **Backlog remanescente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
 - (P3) Migrar `curator-details.js` inline modal para o `share-modal.js` genérico.
+
+
+## Iteração 57 — Sitemap XML dinâmico + robots.txt (08 Jul 2026)
+
+**Fecha o loop de descoberta orgânica**: Google/Bing/DuckDuckGo agora podem indexar automaticamente todo o conteúdo público do site sem crawling manual.
+
+**Implementado**:
+- `GET /api/sitemap.xml` (novo módulo `sitemap.py`) — XML válido `sitemaps.org/0.9` com 8 páginas evergreen + todos curadores públicos + posts publicados + coleções públicas.
+- URLs absolutos HTTPS via X-Forwarded-Host/Proto.
+- Cache in-process 1h (evita hammer no Firestore read budget).
+- Fallback resiliente: se subquery falha, retorna 200 com só as páginas estáticas.
+- `frontend/robots.txt` (novo): Allow / com Disallow explícito para páginas admin/moderação/auth. `Sitemap:` directive aponta pro endpoint dinâmico.
+- Priority calibrada: 1.0 homepage, 0.9 gallery/curators/oficial-posts, 0.8 curadores com streak, 0.6-0.7 restante.
+- Testes: `test_seo_sitemap.py` (8/8 verdes).
+
+**Files**:
+- `backend/sitemap.py` (NEW, 205 linhas)
+- `backend/server.py` (+2 linhas: import + include_router)
+- `frontend/robots.txt` (NEW)
+- `backend/tests/test_seo_sitemap.py` (NEW, 8 testes)
+
+**Backlog remanescente (P2/P3)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
+- (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
+- (P3) Se o site crescer >10k entradas totais no sitemap, splitar em `sitemap-users.xml` + `sitemap-posts.xml` + sitemap index.
