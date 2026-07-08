@@ -2009,3 +2009,24 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 **Backlog remanescente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
 - Refactor futuro: migrar `share-streak-modal.js` e `share-badge-modal.js` para usar o novo `share-modal.js` genérico (reduz 200+ linhas de duplicação, baixo risco). Não é blocker.
+
+
+## Iteração 56 — Refactor share modals + cleanup de imports (08 Jul 2026)
+
+**Consolidação + hygiene**:
+- 3 share modals viraram 1 genérico + 2 thin wrappers (~200 linhas duplicadas eliminadas). API pública preservada.
+- `ruff --fix` no backend removeu **27 imports não usados** em 15 arquivos (`collection_og`, `curator_og`, `moderation`, `wall`, `votes`, `webpush_module`, `transparency`, `category_votes`, `blocks`, `account_lifecycle`, `data_export`, `favorite_collections`, `posts`, `favorites`, `reading_lists`).
+- `__pycache__/` purgados. Nenhum arquivo `.bak`/`.old`/`.tmp` encontrado. Nenhum JS/CSS/Python órfão.
+- Testes: 20/20 verdes na bateria completa (`test_social_og.py`, `test_badge_cache_invalidation.py`, `test_rate_limiter.py`, `test_iter45_streaks_ratelimit_audit.py`, `test_iteration10_flows.py::test_reorder_rate_limit`).
+
+**Deixado por segurança** (candidato futuro P3):
+- `curator-details.js` tem inline share modal com classes CSS ligeiramente diferentes (`.streak-share-modal__…` vs `.share-streak-modal__…`). Refactor requer análise visual dedicada — baixo risco mas não urgente.
+
+**Files**:
+- `frontend/assets/js/share-streak-modal.js` (120→35 linhas)
+- `frontend/assets/js/share-badge-modal.js` (115→30 linhas)
+- `backend/` — 15 arquivos com imports removidos via ruff
+
+**Backlog remanescente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos.
+- (P3) Migrar `curator-details.js` inline modal para o `share-modal.js` genérico.

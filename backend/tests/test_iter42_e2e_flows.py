@@ -8,7 +8,6 @@ Regression: admin view of archived curator post; explore-collections previews
 never include author_image; trending scores work.
 """
 import os
-import time
 import httpx
 import pytest
 

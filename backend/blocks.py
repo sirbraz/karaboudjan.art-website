@@ -30,7 +30,7 @@ from auth_firebase import (
     require_firebase_user, fs, USERS_COL,
     _serialize_user,
 )
-from follows import _resolve_uid_by_username, FOLLOWS_COL, _follow_id
+from follows import _resolve_uid_by_username
 
 logger = logging.getLogger(__name__)
 BLOCKS_COL = "blocks"

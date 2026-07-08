@@ -3,7 +3,6 @@ import os
 import io
 import time
 import requests
-import pytest
 from PIL import Image
 
 BASE_URL = os.environ.get(

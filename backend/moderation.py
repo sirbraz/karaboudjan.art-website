@@ -66,7 +66,7 @@ Fields:
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import List, Literal, Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from firebase_admin import firestore

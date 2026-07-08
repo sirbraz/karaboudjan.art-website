@@ -14,10 +14,10 @@ import logging
 from typing import Optional
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from firebase_admin import firestore, auth as fb_auth
 
-from auth_firebase import fs, USERS_COL
+from auth_firebase import fs
 
 logger = logging.getLogger(__name__)
 category_votes_router = APIRouter()

@@ -1,6 +1,5 @@
 """Iteration 11 backend tests — followers strip, /me/following, warmer, route collision."""
 import os
-import time
 
 import pytest
 import requests

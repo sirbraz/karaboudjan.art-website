@@ -1,5 +1,32 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 56 — Refactor share modals + cleanup de imports (08 Jul 2026)
+
+### 🧹 Consolidação: 3 share modals → 1 genérico
+- `share-streak-modal.js` (120 linhas) e `share-badge-modal.js` (115 linhas) reescritos como **thin wrappers** que chamam `share-modal.js`. API pública preservada (`openShareStreakModal`, `openShareBadgeModal`) → zero mudança para os callers em `profile.js` e `badges.js`.
+- Total: **~200 linhas de HTML+JS duplicadas eliminadas**; comportamento e visual idênticos.
+- Verificado visualmente em desktop e mobile (streak + badge + post + collection) — todos abrem o mesmo modal, apenas com params diferentes.
+
+### 🧽 Cleanup de imports não usados (backend)
+- Passei `ruff --select F401 --fix` no `backend/` — **27 imports removidos** em 15 arquivos:
+  - `collection_og.py`, `curator_og.py`, `moderation.py`, `wall.py`, `votes.py`, `webpush_module.py`, `transparency.py`, `category_votes.py`, `blocks.py`, `account_lifecycle.py`, `data_export.py`, `favorite_collections.py`, `posts.py`, `favorites.py`, `reading_lists.py`.
+- Todos os testes seguem verdes (20/20 na regressão): `test_social_og.py`, `test_badge_cache_invalidation.py`, `test_rate_limiter.py`, `test_iter45_streaks_ratelimit_audit.py::TestAnonVoteRateLimit`, `test_iteration10_flows.py::test_reorder_rate_limit`.
+
+### 🗑 Cleanup filesystem
+- `__pycache__/` purgados.
+- Nenhum arquivo `.bak`, `.old`, `.tmp` encontrado.
+- Nenhum arquivo Python nem JS órfão detectado (todos importados dinamicamente ou estaticamente).
+- Todos os CSS estão referenciados (checked contra HTML).
+
+### 📝 Auditoria de código morto — encontrado, deixado por segurança:
+- `curator-details.js` tem seu próprio inline share modal (classes `.streak-share-modal__…` — diferentes das `.share-streak-modal__…` usadas hoje). Poderia ser migrado pro novo genérico, mas foi criado antes e usa design ligeiramente diferente. **Deixado como está** — refactor futuro, baixo risco, mas requer análise visual dedicada.
+
+### Files touched
+- `frontend/assets/js/share-streak-modal.js` (reescrito, 120→35 linhas)
+- `frontend/assets/js/share-badge-modal.js` (reescrito, 115→30 linhas)
+- `backend/` — 15 arquivos com imports removidos (via ruff auto-fix)
+- `__pycache__/` deletados
+
 ## Iteração 55 — Botões "Compartilhar" com modal em posts + coleções (08 Jul 2026)
 
 ### 🔗 Fechando o loop de share UX

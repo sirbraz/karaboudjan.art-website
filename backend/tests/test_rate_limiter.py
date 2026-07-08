@@ -6,7 +6,6 @@ Validates that:
   * cleanup_expired removes only past-window docs.
 """
 from __future__ import annotations
-import time
 import uuid
 
 import pytest

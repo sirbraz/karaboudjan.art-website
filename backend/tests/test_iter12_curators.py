@@ -1,6 +1,5 @@
 """Iter12 — curators/featured endpoint + collections followers cursor pagination."""
 import os
-import time
 import requests
 import pytest
 

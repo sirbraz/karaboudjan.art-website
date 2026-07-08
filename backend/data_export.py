@@ -17,13 +17,11 @@ Endpoints:
   GET   /exports/{token}.zip  → serves the archive (token-based, no auth needed)
 """
 from __future__ import annotations
-import io
 import os
 import json
 import zipfile
 import secrets
 import logging
-import shutil
 import asyncio
 from datetime import datetime, timezone, timedelta
 from pathlib import Path

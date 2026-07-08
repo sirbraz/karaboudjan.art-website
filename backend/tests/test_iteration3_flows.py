@@ -1,6 +1,5 @@
 """Backend tests for iteration 3: visibility fix, wall, posts, feed, sustainability stats."""
 import os
-import json
 import uuid
 import requests
 import pytest

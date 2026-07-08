@@ -30,7 +30,6 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from PIL import Image, ImageDraw, ImageFont
-from google.cloud import firestore
 
 from auth_firebase import fs, USERS_COL
 

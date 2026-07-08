@@ -23,7 +23,7 @@ import os
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from firebase_admin import firestore
 from pydantic import BaseModel, Field
 from pywebpush import webpush, WebPushException

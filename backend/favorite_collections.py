@@ -831,7 +831,7 @@ async def suggest_items(col_id: str, limit: int = Query(5, ge=1, le=10), user: d
         scored.append((score, pd))
 
     scored.sort(key=lambda t: (t[0], t[1].get("created_at") or ""), reverse=True)
-    from posts import _serialize_post, _is_hidden_post
+    from posts import _serialize_post
     return {
         "results": [_serialize_post(pd) for _, pd in scored[:limit]],
         "seed_area": area,

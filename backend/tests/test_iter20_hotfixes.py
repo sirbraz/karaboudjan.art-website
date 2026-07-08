@@ -3,7 +3,6 @@ Iteration 20 backend tests — archived post visibility, collections
 (dominant_area, popular scoring, recent = curators only, last 30 days).
 """
 import os
-import time
 import requests
 import pytest
 

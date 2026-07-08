@@ -22,10 +22,10 @@ import secrets
 import logging
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from firebase_admin import firestore
 
-from auth_firebase import require_firebase_user, fs, USERS_COL, _serialize_user, USERNAMES_COL
+from auth_firebase import require_firebase_user, fs, USERS_COL, USERNAMES_COL
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +166,7 @@ async def export_during_deletion(token: str, background_tasks: BackgroundTasks):
         raise HTTPException(status_code=404, detail="token_not_found")
 
     # Kick off the export job using the shared data_export machinery.
-    from data_export import _run_export_job, EXPORT_JOBS_COL, EXPORT_TTL_HOURS
+    from data_export import _run_export_job, EXPORT_JOBS_COL
     job_id = secrets.token_urlsafe(12)
     dl_token = secrets.token_urlsafe(24)
     now = _now()

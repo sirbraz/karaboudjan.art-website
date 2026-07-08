@@ -21,10 +21,8 @@ Firestore layout:
 from __future__ import annotations
 import hashlib
 import logging
-import time
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from firebase_admin import firestore
