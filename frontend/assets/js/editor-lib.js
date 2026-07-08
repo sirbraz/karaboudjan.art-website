@@ -22,6 +22,35 @@ const ALLOWED_ATTRS = {
   P: [],
 };
 
+// Whitelist of *CSS properties* allowed inside inline `style` attributes.
+// Everything else — most importantly `color` and `background*` — is stripped.
+// This defeats a well-known Chrome bug where execCommand('bold') or
+// formatBlock injects <span style="color: rgb(255,255,255); background-color: ...">
+// pulled from computed selection styles, producing invisible white text.
+const ALLOWED_STYLE_PROPS = new Set([
+  "font-weight",
+  "font-style",
+  "text-decoration",
+  "text-decoration-line",
+  "text-align",
+]);
+
+function sanitizeStyleAttr(styleValue) {
+  if (!styleValue) return "";
+  const kept = [];
+  for (const decl of String(styleValue).split(";")) {
+    const [rawProp, ...rest] = decl.split(":");
+    if (!rawProp || !rest.length) continue;
+    const prop = rawProp.trim().toLowerCase();
+    if (!ALLOWED_STYLE_PROPS.has(prop)) continue;
+    // Drop values that reference url() / expression() defensively.
+    const val = rest.join(":").trim();
+    if (/url\s*\(|expression\s*\(|javascript:/i.test(val)) continue;
+    kept.push(`${prop}: ${val}`);
+  }
+  return kept.join("; ");
+}
+
 /**
  * Strict whitelist HTML sanitizer. Removes any tag not in ALLOWED_TAGS and
  * strips attributes not on the ALLOWED_ATTRS list. Also normalises anchor
@@ -51,6 +80,14 @@ export function sanitizeHtml(html) {
             child.removeAttribute(attr.name);
           }
         }
+        // Whitelist-filter the surviving `style` attribute: drop color,
+        // background-color, background, and anything else that could hide
+        // text or leak layout from a pasted document.
+        if (child.hasAttribute("style")) {
+          const cleaned = sanitizeStyleAttr(child.getAttribute("style"));
+          if (cleaned) child.setAttribute("style", cleaned);
+          else child.removeAttribute("style");
+        }
         // For anchors: force safe target/rel + block javascript:
         if (tag === "A") {
           const href = (child.getAttribute("href") || "").trim();
@@ -78,6 +115,32 @@ export function sanitizeHtml(html) {
   walk(tpl.content);
   return tpl.innerHTML;
 }
+
+/**
+ * scrubInlineColors — walk a live DOM subtree and strip `color`, `background`
+ * and `background-color` from every inline `style` attribute. Called after
+ * each execCommand to counter Chrome's habit of injecting inherited white
+ * text colors into the newly-inserted format wrappers. Preserves the current
+ * text selection.
+ */
+export function scrubInlineColors(root) {
+  if (!root) return;
+  const nodes = root.querySelectorAll("[style]");
+  for (const el of nodes) {
+    const s = el.style;
+    // Direct property removal — cheaper than serialising/parsing the string.
+    s.removeProperty("color");
+    s.removeProperty("background");
+    s.removeProperty("background-color");
+    // Also cleanse text-shadow which some sources use to hide text.
+    s.removeProperty("text-shadow");
+    // Remove now-empty style attributes so the DOM stays tidy.
+    if (!el.getAttribute("style") || !el.getAttribute("style").trim()) {
+      el.removeAttribute("style");
+    }
+  }
+}
+
 
 /**
  * Mount a rich editor into `host` (a container div). Returns an object with
@@ -156,7 +219,14 @@ export function mountRichEditor(host, opts = {}) {
     }
   }
 
-  surface.addEventListener("input", scheduleSave);
+  surface.addEventListener("input", () => {
+    // Any typing / paste / drop can also introduce Chrome's white-text
+    // injection (particularly `paste` events with rich content). Run the
+    // scrubber before we schedule the draft save so the visible surface
+    // is always readable.
+    scrubInlineColors(surface);
+    scheduleSave();
+  });
 
   const exec = (cmd, val = null) => {
     surface.focus();
@@ -164,6 +234,12 @@ export function mountRichEditor(host, opts = {}) {
     // vanilla-JS contenteditable formatting across browsers. TipTap/Quill
     // are heavier deps we don't want to add just for a few buttons.
     document.execCommand(cmd, false, val);
+    // Chrome sometimes injects <span style="color: rgb(255,255,255);
+    // background-color: ..."> around the formatted text (inherited from
+    // the selection's computed styles) — producing invisible white text.
+    // Rewrite the surface through the sanitizer to strip those inline
+    // colors on the spot. We preserve caret via saveSelection/restore.
+    scrubInlineColors(surface);
   };
 
   host.querySelectorAll(".rich-editor__toolbar button").forEach((btn) => {

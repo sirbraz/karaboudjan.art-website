@@ -1615,3 +1615,47 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - `/app/frontend/assets/js/favorites.js` — wirePaginatedSection + matches
 - `/app/frontend/assets/css/minha-estante.css` — toolbar/search/page-indicator/grid override
 - 11 páginas — botões "Voltar" padronizados
+
+---
+
+## Iteração 29 — Editor bug (invisible text) + Multi-token Search (08 Jul 2026)
+
+**🔴 P0 — Bug crítico do editor de artigos (Chrome execCommand injeta texto branco):**
+- **Sintoma**: Ao aplicar Bold/Italic/Underline no editor, o Chrome injetava `<span style="color: rgb(255,255,255); background-color: ...">` herdado da seleção — deixando o texto INVISÍVEL após deselecionar.
+- **Fix em 3 camadas (defence in depth)**:
+  1. **Sanitizer** (`editor-lib.js`): novo `sanitizeStyleAttr` — whitelist só permite `font-weight`, `font-style`, `text-decoration*`, `text-align`. Descarta `color`, `background*`, `text-shadow`, `url()`, `expression()`, `javascript:`.
+  2. **DOM scrubber em tempo real** (`scrubInlineColors`) — invocado após cada `execCommand()` e no evento `input` (paste/drop). Remove `color`, `background`, `background-color`, `text-shadow` de qualquer `[style]` in-place.
+  3. **CSS defensivo em `post-editor.css`**: `.rich-editor__surface *` força `color: #24252A !important; background-color: transparent !important`. Blockquote/link mantêm suas cores próprias.
+
+**🔴 P0 — Case-insensitive + Multi-token Search:**
+- **Backend `search_index.py` (novo)** — helpers puros:
+  - `strip_diacritics()` — "cão" → "cao"
+  - `tokenize()` — retorna lista de tokens ≥ 2 chars, deduplicados, lowercased, sem acentos
+  - `normalize_search_fields(name)` → `{name_lower, name_tokens}`
+  - `apply_name_search_fields(doc)` — muta em place
+  - `query_matches(tokens, query)` — AND-of-prefixes
+- **Backend `search_index_admin.py` (novo)** — endpoint admin `POST /api/admin/backfill-search-index`:
+  - Whitelist: `books | films | series | people` (bloqueia collections como `users`)
+  - Batched writes (400/batch)
+  - Idempotente: skip quando `name_lower` + `name_tokens` já match
+  - Retorna `report {collection: {scanned, updated, skipped}}`
+- **Testes**: `test_search_index.py` — 10/10 passando (diacritics, dedup, empty, AND-semantics)
+- **Backfill inicial rodado**: 28 books atualizados; 0 em films/series/people (collections vazias).
+
+**🔴 Frontend — search-lib.js + home-search.js + results.js multi-token:**
+- **Single-token queries** (usuário digita 1 palavra): usa `name_lower` prefix search — anchored, case-insensitive, diacritic-free.
+- **Multi-token** ("tolkien silmar"): usa `name_tokens array-contains-any` (Firestore) + client-side AND filter (verifica que cada query-token é prefixo de algum name-token).
+- **Fallback graceful**: se collection ainda não foi backfilled, cai no legacy `name`/`nameLowerCase` prefix.
+- **Tokenizer replicado no JS**: mesmo regex `/[a-z0-9]+/g`, mínimo 2 chars, dedupe, strip diacritics — 100% simétrico com o backend Python.
+
+**Files touched:**
+- Backend: `search_index.py` (NEW), `search_index_admin.py` (NEW), `server.py` (mount router)
+- Backend tests: `tests/test_search_index.py` (NEW, 10 tests)
+- Frontend JS: `editor-lib.js` (sanitize + scrub), `search-lib.js`, `home-search.js`, `results.js`
+- Frontend CSS: `post-editor.css` (defensive color rules)
+
+**Como reproduzir a busca multi-token**:
+1. Backfill: `POST /api/admin/backfill-search-index` como admin (já executado).
+2. Client: digitar `"tolkien silmar"` na barra de busca — deve retornar "O Silmarillion, J.R.R. Tolkien".
+3. Novos itens (via seed/admin scripts) — chamar `apply_name_search_fields(doc)` antes de gravar no Firestore.
+

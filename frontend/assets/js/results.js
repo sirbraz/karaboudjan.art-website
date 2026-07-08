@@ -43,20 +43,54 @@ async function displaySearchResults(queryText) {
   const resultsContainer = document.getElementById("results");
   const loadingMessage = document.getElementById("loading");
 
+  // Mirror backend tokeniser — strip diacritics, lowercase, tokens ≥ 2 chars.
+  const stripDiacritics = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const ascii = stripDiacritics(queryText).toLowerCase().trim();
+  const tokens = [];
+  const seen = new Set();
+  for (const m of ascii.matchAll(/[a-z0-9]+/g)) {
+    if (m[0].length < 2 || seen.has(m[0])) continue;
+    seen.add(m[0]); tokens.push(m[0]);
+  }
+
   try {
     const booksRef = collection(db, "books");
-    // Usar `nameLowerCase` e buscar por valores em minúsculas
-    const q = query(booksRef, where("nameLowerCase", ">=", queryText), where("nameLowerCase", "<=", queryText + "\uf8ff"));
-    const querySnapshot = await getDocs(q);
+    const q = (tokens.length <= 1 && ascii)
+      ? query(booksRef,
+          where("name_lower", ">=", ascii),
+          where("name_lower", "<=", ascii + "\uf8ff"))
+      : query(booksRef,
+          where("name_tokens", "array-contains-any", tokens.slice(0, 10)));
+    let querySnapshot;
+    try {
+      querySnapshot = await getDocs(q);
+    } catch {
+      // Legacy fallback — collection not yet backfilled with name_lower.
+      querySnapshot = await getDocs(query(
+        booksRef,
+        where("nameLowerCase", ">=", queryText),
+        where("nameLowerCase", "<=", queryText + "\uf8ff"),
+      ));
+    }
 
     resultsContainer.innerHTML = ""; // Limpar resultados anteriores
 
-    if (querySnapshot.empty) {
+    let docs = querySnapshot.docs || [];
+    // Multi-token AND semantics — every query token must be a prefix of
+    // at least one token in the doc's `name_tokens`.
+    if (tokens.length > 1) {
+      docs = docs.filter((d) => {
+        const tks = (d.data().name_tokens || []).map((t) => String(t).toLowerCase());
+        return tokens.every((qt) => tks.some((nt) => nt.startsWith(qt)));
+      });
+    }
+
+    if (docs.length === 0) {
       loadingMessage.textContent = "Nenhum resultado encontrado.";
     } else {
-      loadingMessage.style.display = "none"; // Ocultar mensagem de carregamento
+      loadingMessage.style.display = "none";
 
-      querySnapshot.forEach((doc) => {
+      docs.forEach((doc) => {
         const book = doc.data();
 
         // Criar elemento de item de livro

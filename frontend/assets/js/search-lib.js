@@ -21,6 +21,31 @@ const db = getFirestore(app);
 
 let token = 0;
 
+/* ---------------------------------------------------------------------------
+ * Query normalisation — mirrors backend/search_index.py exactly so the two
+ * sides tokenise identically. Diacritics are stripped ("cão" → "cao"),
+ * everything is lowercased, and only word-tokens of ≥2 chars are kept.
+ * ------------------------------------------------------------------------- */
+function stripDiacritics(s) {
+  return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+function tokenize(text) {
+  const ascii = stripDiacritics(text).toLowerCase();
+  const seen = new Set();
+  const out = [];
+  for (const m of ascii.matchAll(/[a-z0-9]+/g)) {
+    const t = m[0];
+    if (t.length < 2 || seen.has(t)) continue;
+    seen.add(t);
+    out.push(t);
+  }
+  return out;
+}
+function normalisedPrefix(text) {
+  // Full lowercased/diacritic-free string, used for `name_lower` prefix queries.
+  return stripDiacritics(text || "").toLowerCase().trim();
+}
+
 function detailsHref(id, area) {
   const inPages = window.location.pathname.startsWith("/pages/");
   const qs = `id=${encodeURIComponent(id)}${area ? `&area=${area}` : ""}`;
@@ -39,13 +64,66 @@ async function globalSearch(text) {
   if (!text || !text.trim()) { box.style.display = "none"; return; }
 
   const myToken = ++token;
-  const areaP = (col) => getDocs(query(
-    collection(db, col),
-    where("name", ">=", text),
-    where("name", "<=", text + "\uf8ff"),
-    orderBy("name"),
-    limit(5),
-  )).then((s) => s.docs).catch(() => []);
+  const qTokens = tokenize(text);
+  const qPrefix = normalisedPrefix(text);
+
+  // Two query strategies, picked by whether the user typed one word or many.
+  //   • Single-word queries → anchored prefix on `name_lower` (case-
+  //     insensitive, diacritic-free). Very cheap and preserves original
+  //     ordering by name.
+  //   • Multi-word queries → `array-contains-any` on `name_tokens` using up
+  //     to 10 leading tokens (Firestore's cap), then client-side filter to
+  //     enforce AND-of-prefixes semantics. This makes "tolkien silmar"
+  //     match "O Silmarillion, J.R.R. Tolkien" even though neither token
+  //     is a prefix of the full title on its own.
+  //
+  // Falls back to the legacy `name` prefix query if the collection hasn't
+  // been backfilled yet (indexed via a null-safe .catch on both promises).
+  const buildQuery = (col) => {
+    if (qTokens.length <= 1 && qPrefix) {
+      const end = qPrefix + "\uf8ff";
+      return query(
+        collection(db, col),
+        where("name_lower", ">=", qPrefix),
+        where("name_lower", "<=", end),
+        orderBy("name_lower"),
+        limit(5),
+      );
+    }
+    const leadTokens = qTokens.slice(0, 10);
+    return query(
+      collection(db, col),
+      where("name_tokens", "array-contains-any", leadTokens.length ? leadTokens : [qPrefix]),
+      limit(15),
+    );
+  };
+
+  const areaP = (col) => getDocs(buildQuery(col))
+    .then((s) => s.docs)
+    .catch(async (err) => {
+      // Backfill hasn't run yet — retry with the legacy `name` prefix query
+      // so the site still returns something instead of an empty box.
+      try {
+        const legacy = await getDocs(query(
+          collection(db, col),
+          where("name", ">=", text),
+          where("name", "<=", text + "\uf8ff"),
+          orderBy("name"),
+          limit(5),
+        ));
+        return legacy.docs;
+      } catch { return []; }
+    })
+    .then((docs) => {
+      // Multi-token: keep only docs whose `name_tokens` contain a prefix
+      // match for EVERY token in the query. AND semantics.
+      if (qTokens.length <= 1) return docs;
+      return docs.filter((d) => {
+        const tks = (d.data().name_tokens || []).map((t) => String(t).toLowerCase());
+        return qTokens.every((qt) => tks.some((nt) => nt.startsWith(qt)));
+      }).slice(0, 5);
+    });
+
   const booksP  = areaP("books");
   const filmsP  = areaP("films");
   const seriesP = areaP("series");

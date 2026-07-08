@@ -21,6 +21,24 @@ export const db = getFirestore(app);
 
 let searchAbort = 0;
 
+// Mirror backend/search_index.py normalisation so client + server tokenise
+// identically. Diacritics stripped, lowercased, word tokens ≥ 2 chars.
+function stripDiacritics(s) { return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function tokenize(text) {
+  const ascii = stripDiacritics(text).toLowerCase();
+  const seen = new Set();
+  const out = [];
+  for (const m of ascii.matchAll(/[a-z0-9]+/g)) {
+    const t = m[0];
+    if (t.length < 2 || seen.has(t)) continue;
+    seen.add(t); out.push(t);
+  }
+  return out;
+}
+function normalisedPrefix(text) {
+  return stripDiacritics(text || "").toLowerCase().trim();
+}
+
 async function searchBooks(searchText) {
   const suggestionsContainer = document.getElementById("suggestions");
   suggestionsContainer.innerHTML = "";
@@ -31,10 +49,49 @@ async function searchBooks(searchText) {
   }
 
   const myToken = ++searchAbort;
+  const qTokens = tokenize(searchText);
+  const qPrefix = normalisedPrefix(searchText);
 
   const booksRef = collection(db, "books");
-  const q = query(booksRef, where("name", ">=", searchText), where("name", "<=", searchText + "\uf8ff"), orderBy("name"), limit(5));
-  const booksP = getDocs(q).then((s) => s.docs).catch(() => []);
+  const buildBooksQuery = () => {
+    if (qTokens.length <= 1 && qPrefix) {
+      return query(
+        booksRef,
+        where("name_lower", ">=", qPrefix),
+        where("name_lower", "<=", qPrefix + "\uf8ff"),
+        orderBy("name_lower"),
+        limit(5),
+      );
+    }
+    return query(
+      booksRef,
+      where("name_tokens", "array-contains-any", qTokens.slice(0, 10)),
+      limit(15),
+    );
+  };
+
+  const booksP = getDocs(buildBooksQuery())
+    .then((s) => s.docs)
+    .catch(async () => {
+      // Legacy fallback for docs that haven't been backfilled yet.
+      try {
+        const legacy = await getDocs(query(
+          booksRef,
+          where("name", ">=", searchText),
+          where("name", "<=", searchText + "\uf8ff"),
+          orderBy("name"),
+          limit(5),
+        ));
+        return legacy.docs;
+      } catch { return []; }
+    })
+    .then((docs) => {
+      if (qTokens.length <= 1) return docs;
+      return docs.filter((d) => {
+        const tks = (d.data().name_tokens || []).map((t) => String(t).toLowerCase());
+        return qTokens.every((qt) => tks.some((nt) => nt.startsWith(qt)));
+      }).slice(0, 5);
+    });
   const usersP = fetch(`${API}/users/search?q=${encodeURIComponent(searchText)}&limit=5`)
     .then((r) => (r.ok ? r.json() : { results: [] }))
     .then((d) => d.results || [])

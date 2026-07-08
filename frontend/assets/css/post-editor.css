@@ -76,6 +76,26 @@
 .rich-editor__surface img { max-width: 100%; height: auto; border-radius: 6px; margin: 6px 0; }
 .rich-editor__surface ul, .rich-editor__surface ol { padding-left: 24px; margin: 6px 0 12px; }
 
+/* Defence in depth — force text colours inside the editor surface to
+   inherit from the surface's own `color: #24252A` regardless of any inline
+   style Chrome may inject via execCommand. Combined with the sanitizer
+   stripping `color`/`background*` from spans, this guarantees text is
+   never invisible in the editor. */
+.rich-editor__surface,
+.rich-editor__surface * {
+  /* stylelint-disable-next-line declaration-no-important */
+  color: #24252A !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  text-shadow: none !important;
+}
+.rich-editor__surface blockquote {
+  color: #4b5563 !important;
+  background: rgba(0, 136, 169, 0.06) !important;
+}
+.rich-editor__surface blockquote * { color: #4b5563 !important; }
+.rich-editor__surface a { color: #0088A9 !important; }
+
 /* Draft auto-save bar (below the surface) */
 .rich-editor__draft {
   padding: 6px 14px;

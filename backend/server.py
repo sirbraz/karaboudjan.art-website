@@ -504,6 +504,7 @@ from votes import votes_router as _votes_router  # noqa: E402
 from badges import badges_router as _badges_router  # noqa: E402
 from admin_audit import admin_audit_router as _admin_audit_router  # noqa: E402
 from category_votes import category_votes_router as _category_votes_router  # noqa: E402
+from search_index_admin import search_admin_router as _search_admin_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -526,6 +527,8 @@ api_router.include_router(_votes_router)
 api_router.include_router(_badges_router)
 api_router.include_router(_admin_audit_router)
 api_router.include_router(_category_votes_router)
+# search_admin_router already declares its own /api prefix — mount at root.
+app.include_router(_search_admin_router)
 
 # Include the router in the main app
 app.include_router(api_router)
