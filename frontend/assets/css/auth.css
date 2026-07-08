@@ -1029,22 +1029,31 @@
   border-color: #B45309;
 }
 
-/* Report button inside a comment header */
+/* Report button inside a comment header — pareado com o × de apagar */
 .wall-item__report-btn {
   background: transparent;
   border: none;
   color: #a1a1aa;
-  font-size: 0.9rem;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px;
-  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  line-height: 0;
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: color 0.15s ease, background 0.15s ease;
 }
 .wall-item__report-btn:hover {
   color: #B45309;
   background: rgba(180, 83, 9, 0.08);
+}
+.wall-item__report-btn svg { display: block; }
+/* When delete button follows, both sit side by side without margin-left: auto
+   fighting — reset the second one and let the flex row space them cleanly. */
+.wall-item__report-btn + .wall-item__delete {
+  margin-left: 4px;
 }
 
 .profile-count-link {

@@ -1036,13 +1036,13 @@ img.notif-avatar { object-fit: cover; }
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 14px;
+    padding: 6px 14px;
     border-radius: 999px;
     background: linear-gradient(135deg, #E7ECF3 0%, #C7D0DD 100%);
     color: #3F4E63;
     border: 1px solid rgba(107, 130, 155, 0.40);
     font-family: "Poppins", sans-serif;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
@@ -5099,22 +5099,23 @@ body > #app-footer.app-footer {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 12px;
-    border-radius: 999px;
+    padding: 8px 14px;
+    border-radius: 8px;
     background: transparent;
-    border: 1px solid rgba(180, 63, 63, 0.35);
+    border: 1px solid rgba(180, 63, 63, 0.4);
     color: #9b2c2c;
     font-family: "Poppins", sans-serif;
-    font-size: 0.78rem;
-    font-weight: 500;
+    font-size: 0.82rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     -webkit-tap-highlight-color: transparent;
 }
+.post-view__report-btn svg { flex-shrink: 0; }
 .post-view__report-btn:hover {
-    background: #9b2c2c;
-    color: #fff;
-    transform: translateY(-1px);
+    background: #FEE2E2;
+    color: #7f1d1d;
+    border-color: #ef4444;
 }
 
 .report-modal__panel {

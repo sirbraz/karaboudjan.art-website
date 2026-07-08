@@ -239,13 +239,31 @@ async function renderOwnerActions(p) {
   const modBadge = !isOwner
     ? `<span class="post-view__mod-badge" data-testid="post-mod-badge" title="Editando como moderador">🛡 Ação de moderador</span>`
     : "";
+  // Two semantic groups so the toolbar stays organized:
+  //   .post-view__owner-actions-context  → context labels (mod badge,
+  //                                          curator "picked" pill)
+  //   .post-view__owner-actions-buttons  → primary actions (Editar/
+  //                                          Arquivar/Apagar)
   actions.innerHTML = `
-    ${modBadge}
-    <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" data-testid="post-owner-edit">Editar</button>
-    <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive">${p.archived ? "Desarquivar" : "Arquivar"}</button>
-    <button type="button" class="post-view__owner-btn post-view__owner-btn--danger" data-testid="post-owner-delete">Apagar</button>
+    <div class="post-view__owner-actions-context" data-role="context">
+      ${modBadge}
+    </div>
+    <div class="post-view__owner-actions-buttons" data-role="buttons">
+      <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" data-testid="post-owner-edit">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Editar</span>
+      </button>
+      <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        <span>${p.archived ? "Desarquivar" : "Arquivar"}</span>
+      </button>
+      <button type="button" class="post-view__owner-btn post-view__owner-btn--danger" data-testid="post-owner-delete">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        <span>Apagar</span>
+      </button>
+    </div>
   `;
-  const [editBtn, archiveBtn, deleteBtn] = actions.querySelectorAll("button");
+  const [editBtn, archiveBtn, deleteBtn] = actions.querySelectorAll(".post-view__owner-btn");
   editBtn.addEventListener("click", () => openEditModal(p));
   archiveBtn.addEventListener("click", async () => {
     const nowArchiving = !p.archived;
@@ -260,12 +278,13 @@ async function renderOwnerActions(p) {
       if (!ok) return;
     }
     archiveBtn.disabled = true;
-    const original = archiveBtn.textContent;
-    archiveBtn.textContent = nowArchiving ? "Arquivando…" : "Desarquivando…";
+    const archiveLabel = archiveBtn.querySelector("span");
+    const original = archiveLabel ? archiveLabel.textContent : "";
+    if (archiveLabel) archiveLabel.textContent = nowArchiving ? "Arquivando…" : "Desarquivando…";
     const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ archived: nowArchiving }) });
     if (!r.ok) {
       archiveBtn.disabled = false;
-      archiveBtn.textContent = original;
+      if (archiveLabel) archiveLabel.textContent = original;
       await alertDialog({ title: "Erro", message: "Não foi possível atualizar a publicação." });
       return;
     }
@@ -828,7 +847,7 @@ function renderComment(c, byParent, depth, myReactions = {}) {
     ? `<button class="wall-item__reply-btn" data-reply="${c.id}" data-testid="comment-reply-${c.id}">Responder</button>`
     : "";
   const reportBtn = canReport
-    ? `<button class="wall-item__report-btn" data-report="${c.id}" data-post="${(currentPost && currentPost.id) || ''}" data-title="${esc2(c.body).slice(0,60)}" data-testid="comment-report-${c.id}" aria-label="Denunciar comentário" title="Denunciar comentário">⚠</button>`
+    ? `<button class="wall-item__report-btn" data-report="${c.id}" data-post="${(currentPost && currentPost.id) || ''}" data-title="${esc2(c.body).slice(0,60)}" data-testid="comment-report-${c.id}" aria-label="Denunciar comentário" title="Denunciar comentário"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>`
     : "";
   return `
     <article class="wall-item ${depth > 0 ? "wall-item--reply" : ""}" data-testid="comment-${c.id}">
@@ -1093,14 +1112,29 @@ async function renderReportAction(p) {
   await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
   const me = auth.currentUser;
   if (!me || me.uid === p.author_uid) return;
-  const host = document.getElementById("post-owner-actions") || document.querySelector(".post-view__meta");
-  if (!host) return;
+  const wrapper = document.getElementById("post-owner-actions");
+  if (!wrapper) return;
+  // If the owner-actions toolbar already rendered (admin case), reveal it
+  // so the Denunciar button doesn't hang alone in a hidden container.
+  wrapper.hidden = false;
+  // Ensure the buttons subgroup exists — non-admin viewers won't have it
+  // because renderOwnerActions() bailed out early for them.
+  let host = wrapper.querySelector('[data-role="buttons"]');
+  if (!host) {
+    wrapper.innerHTML = `
+      <div class="post-view__owner-actions-context" data-role="context"></div>
+      <div class="post-view__owner-actions-buttons" data-role="buttons"></div>
+    `;
+    host = wrapper.querySelector('[data-role="buttons"]');
+  }
 
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "post-view__report-btn";
   btn.dataset.testid = "post-report-btn";
-  btn.innerHTML = `⚠ Denunciar`;
+  btn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span>Denunciar</span>`;
   host.appendChild(btn);
 
   btn.addEventListener("click", () => openReportModal({
@@ -1228,8 +1262,17 @@ async function renderCuratorPickAction(p) {
   const isCuratorOfArea = !!profile.is_curator && areas.includes(p.area);
   if (!isAdmin && !isCuratorOfArea) return;
 
-  const host = document.getElementById("post-owner-actions") || document.querySelector(".post-view__meta");
-  if (!host) return;
+  const wrapper = document.getElementById("post-owner-actions");
+  if (!wrapper) return;
+  wrapper.hidden = false;
+  let host = wrapper.querySelector('[data-role="context"]');
+  if (!host) {
+    wrapper.innerHTML = `
+      <div class="post-view__owner-actions-context" data-role="context"></div>
+      <div class="post-view__owner-actions-buttons" data-role="buttons"></div>
+    `;
+    host = wrapper.querySelector('[data-role="context"]');
+  }
 
   const pickedByMe = p.picked_by_uid === me.uid;
   const pickedByOther = !!(p.picked_by_uid && p.picked_by_uid !== me.uid);
