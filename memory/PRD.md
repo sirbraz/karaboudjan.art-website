@@ -1392,3 +1392,12 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 - **Fase 5 Moderação**: denúncias + restrições temp/permanente + 3-strikes.
 - **Tech Debt restante**: denormalização de counters em user doc pra `/badges/me`, Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron `purge_expired`.
 
+## Implementado (2026-02-08)
+### Reordenar mosaico da capa (drag-and-drop)
+- Botão "▤ Reordenar mosaico" na área de edição de capa, visível apenas ao dono e quando NÃO há capa custom + a coleção tem 2+ posts.
+- Modal `openCoverReorderModal` (Vanilla JS drag-and-drop nativo, sem libs) com grade responsiva de até 24 tiles: cada tile mostra badge numerado (posição), miniatura do post, título truncado.
+- Os 4 primeiros tiles recebem borda dourada + badge dourado indicando "aparece na capa".
+- Ao salvar, chama `POST /api/collections/{id}/reorder` com a nova ordem (endpoint já existente). Backend preserva leftovers.
+- Após save, atualiza a array local `posts` in-place e re-renderiza `renderCover()` sem reload.
+- Arquivos: `frontend/assets/js/collection.js`, `frontend/pages/collection.html`, `frontend/assets/css/style.css` (`.col-reorder-modal*`, `.col-reorder-tile*`).
+

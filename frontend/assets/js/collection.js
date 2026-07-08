@@ -587,14 +587,22 @@ async function wireCoverUploader(colId, collection, owner, posts) {
   if (!me || !owner || me.uid !== owner.uid) { wrap.hidden = true; return; }
   wrap.hidden = false;
 
-  const fileInput = document.getElementById("col-cover-file");
-  const clearBtn  = document.getElementById("col-cover-clear");
-  const hintEl    = document.getElementById("col-cover-hint");
+  const fileInput   = document.getElementById("col-cover-file");
+  const clearBtn    = document.getElementById("col-cover-clear");
+  const reorderBtn  = document.getElementById("col-cover-reorder");
+  const hintEl      = document.getElementById("col-cover-hint");
 
   const updateClearVisibility = () => {
     clearBtn.hidden = !collection.cover_image;
+    // "Reordenar mosaico" só faz sentido quando o mosaico é usado (sem capa
+    // custom) e há pelo menos 2 posts para trocar de ordem.
+    reorderBtn.hidden = !!collection.cover_image || (posts?.length || 0) < 2;
   };
   updateClearVisibility();
+
+  reorderBtn.addEventListener("click", () => {
+    openCoverReorderModal(colId, collection, posts, () => renderCover(collection, posts));
+  });
 
   fileInput.addEventListener("change", async () => {
     const f = fileInput.files && fileInput.files[0];
@@ -659,6 +667,153 @@ async function wireCoverUploader(colId, collection, owner, posts) {
       updateClearVisibility();
     } finally {
       setTimeout(() => { hintEl.textContent = ""; }, 3000);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Owner-only: drag-and-drop reorder of the mosaic tiles. The first 4 items
+// of the collection form the fallback cover — this modal lets the curator
+// pick which posts appear (and in which corner) without having to reorder
+// the whole collection by hand.
+// ---------------------------------------------------------------------------
+function openCoverReorderModal(colId, collection, posts, onSaved) {
+  document.querySelectorAll(".col-reorder-modal").forEach((m) => m.remove());
+
+  // Trabalhamos com todos os posts (reordenar move os itens da coleção
+  // inteira). Se houver muitos, mostramos até 24 na grade para caber sem
+  // scroll excessivo, mas o reorder aplica a lista COMPLETA — leftovers
+  // ficam preservados pelo backend.
+  const draggable = posts.slice(0, 24);
+  const order = draggable.map((p) => p.id);
+
+  const modal = document.createElement("div");
+  modal.className = "col-reorder-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.dataset.testid = "collection-reorder-modal";
+  modal.innerHTML = `
+    <div class="col-reorder-modal__backdrop" data-close></div>
+    <div class="col-reorder-modal__panel">
+      <button type="button" class="col-reorder-modal__close" data-close aria-label="Fechar">×</button>
+      <h3>Reordenar mosaico da capa</h3>
+      <p class="col-reorder-modal__hint">
+        Arraste para reordenar. Os <strong>4 primeiros</strong> aparecem no mosaico da capa.
+      </p>
+      <div class="col-reorder-grid" id="col-reorder-grid" data-testid="collection-reorder-grid"></div>
+      <span class="auth-error" id="col-reorder-err" data-testid="collection-reorder-err"></span>
+      <div class="col-reorder-modal__actions">
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--secondary" data-close data-testid="collection-reorder-cancel">Cancelar</button>
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--primary" id="col-reorder-save" data-testid="collection-reorder-save">Salvar ordem</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+  document.addEventListener("keydown", function onEsc(e) {
+    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
+  });
+
+  const grid = modal.querySelector("#col-reorder-grid");
+
+  function renderTiles() {
+    grid.innerHTML = order.map((pid, i) => {
+      const p = draggable.find((x) => x.id === pid);
+      if (!p) return "";
+      const cov = p.cover_image || p.book_cover || "";
+      const bg = cov
+        ? `<img src="${cov.startsWith('/api/') ? cov : proxied(cov, { w: 160, q: 75 })}" alt="" onerror="this.remove()" />`
+        : `<span class="col-reorder-tile__initial">${(p.title || p.author_name || '?').trim().slice(0,1).toUpperCase()}</span>`;
+      const badge = i < 4
+        ? `<span class="col-reorder-tile__badge">${i + 1}</span>`
+        : `<span class="col-reorder-tile__badge col-reorder-tile__badge--off">${i + 1}</span>`;
+      return `
+        <div class="col-reorder-tile ${i < 4 ? 'col-reorder-tile--onCover' : ''}"
+             draggable="true"
+             data-pid="${p.id}"
+             data-testid="col-reorder-tile-${p.id}">
+          ${badge}
+          <div class="col-reorder-tile__thumb">${bg}</div>
+          <div class="col-reorder-tile__title">${esc((p.title || '').slice(0, 42))}</div>
+        </div>`;
+    }).join("");
+    wireDrag();
+  }
+
+  let draggedPid = null;
+  function wireDrag() {
+    grid.querySelectorAll(".col-reorder-tile").forEach((tile) => {
+      tile.addEventListener("dragstart", (e) => {
+        draggedPid = tile.dataset.pid;
+        tile.classList.add("is-dragging");
+        try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", draggedPid); } catch { /* noop */ }
+      });
+      tile.addEventListener("dragend", () => {
+        tile.classList.remove("is-dragging");
+        grid.querySelectorAll(".col-reorder-tile").forEach((t) => t.classList.remove("is-drop-target"));
+        draggedPid = null;
+      });
+      tile.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (!draggedPid || tile.dataset.pid === draggedPid) return;
+        tile.classList.add("is-drop-target");
+      });
+      tile.addEventListener("dragleave", () => tile.classList.remove("is-drop-target"));
+      tile.addEventListener("drop", (e) => {
+        e.preventDefault();
+        tile.classList.remove("is-drop-target");
+        const targetPid = tile.dataset.pid;
+        if (!draggedPid || targetPid === draggedPid) return;
+        const from = order.indexOf(draggedPid);
+        const to = order.indexOf(targetPid);
+        if (from < 0 || to < 0) return;
+        order.splice(from, 1);
+        order.splice(to, 0, draggedPid);
+        renderTiles();
+      });
+    });
+  }
+
+  renderTiles();
+
+  modal.querySelector("#col-reorder-save").addEventListener("click", async () => {
+    const err = modal.querySelector("#col-reorder-err");
+    const saveBtn = modal.querySelector("#col-reorder-save");
+    err.textContent = "";
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Salvando…";
+    try {
+      const r = await apiFetch(`/collections/${encodeURIComponent(colId)}/reorder`, {
+        method: "POST",
+        body: JSON.stringify({ post_ids: order }),
+      });
+      if (!r.ok) {
+        err.textContent = `Erro: ${(await r.text()) || r.status}`;
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Salvar ordem";
+        return;
+      }
+      // Reflete a nova ordem na cópia local dos posts para o render imediato.
+      const byId = new Map(posts.map((p) => [p.id, p]));
+      const reordered = [];
+      for (const pid of order) {
+        if (byId.has(pid)) { reordered.push(byId.get(pid)); byId.delete(pid); }
+      }
+      // Anexa quaisquer posts não incluídos no reorder (ex: além dos 24 mostrados)
+      byId.forEach((p) => reordered.push(p));
+      posts.length = 0;
+      reordered.forEach((p) => posts.push(p));
+      if (typeof onSaved === "function") onSaved();
+      close();
+      await alertDialog({
+        title: "Mosaico atualizado",
+        message: "A nova ordem foi salva. Os 4 primeiros aparecem na capa.",
+      });
+    } catch (e) {
+      err.textContent = `Erro: ${e.message}`;
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Salvar ordem";
     }
   });
 }
