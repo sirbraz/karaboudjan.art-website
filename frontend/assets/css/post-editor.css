@@ -96,6 +96,40 @@
 .rich-editor__surface blockquote * { color: #4b5563 !important; }
 .rich-editor__surface a { color: #0088A9 !important; }
 
+/* Same defence-in-depth in the READ view — old posts saved with inline
+   color:#fff / background from an earlier editor bug still show as invisible
+   otherwise. This mirrors the editor rules above so the reader sees text
+   in the site's canonical ink color regardless of stale inline styles. */
+.post-view__body,
+.post-view__body * {
+  /* stylelint-disable-next-line declaration-no-important */
+  color: #24252A !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  text-shadow: none !important;
+}
+.post-view__body blockquote {
+  color: #4b5563 !important;
+  background: rgba(0, 136, 169, 0.06) !important;
+  border-left: 3px solid #0088A9;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 14px;
+  margin: 12px 0;
+  font-style: italic;
+}
+.post-view__body blockquote * { color: #4b5563 !important; }
+.post-view__body a { color: #0088A9 !important; text-decoration: underline; }
+.post-view__body img { max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
+/* Semantic highlight — mantém a intenção do usuário de destacar mas com
+   contraste sempre legível (amarelo dourado + texto escuro). */
+.post-view__body mark,
+.post-view__body mark * {
+  background: #FEF3C7 !important;
+  color: #7c2d12 !important;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+
 /* Draft auto-save bar (below the surface) */
 .rich-editor__draft {
   padding: 6px 14px;
