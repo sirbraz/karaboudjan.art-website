@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from PIL import Image, ImageDraw, ImageFont
 from google.cloud import firestore
 
@@ -560,4 +560,123 @@ async def user_badge_trophy_og(username: str, badge_id: str):
             "Cache-Control": "public, max-age=3600",
             "Content-Disposition": f'inline; filename="{username}-{badge_id}-conquista.png"',
         },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Social sharing HTML — Open Graph landing pages for user profiles
+# ---------------------------------------------------------------------------
+# The frontend is served statically by `serve` on port 3000 — the shared
+# URL `/pages/profile.html?u=<user>` never hits FastAPI, so we can't inject
+# per-user OG meta tags there.
+#
+# Solution: expose `GET /api/u/{username}` which returns a tiny HTML page
+# with correct <meta property="og:*"> tags for crawlers (WhatsApp, X,
+# Discord, Slack) + a 0-second `<meta http-equiv="refresh">` that sends
+# real browsers straight to the static profile page.
+#
+# Bots parse the head and never follow the refresh; humans get the profile
+# in one hop. This is the standard pattern for OG on static SPAs.
+def _html_escape(s: str) -> str:
+    return (
+        (s or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#39;")
+    )
+
+
+@curator_og_router.get("/u/{username}")
+async def social_profile_html(request: Request, username: str):
+    """Minimal HTML with Open Graph tags for social crawlers.
+
+    Human browsers follow the 0-second meta refresh to
+    `/pages/profile.html?u=<username>` and never see this page. Crawlers
+    parse the tags and render a rich preview with the user's access-streak
+    OG image + display name + bio.
+    """
+    if not is_valid_username(username):
+        raise HTTPException(status_code=400, detail="invalid_username")
+
+    uid = _resolve_uid(username)
+    if not uid:
+        raise HTTPException(status_code=404, detail="not_found")
+    snap = fs.collection(USERS_COL).document(uid).get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="not_found")
+    profile = snap.to_dict() or {}
+    handle = profile.get("username") or username
+    display_name = profile.get("display_name") or f"@{handle}"
+    bio = (profile.get("bio") or "").strip()
+    if not bio:
+        streak = int(profile.get("access_streak_current") or 0)
+        bio = (
+            f"Curador(a) no Karaboudjan.art com {streak} dias de ofensiva."
+            if streak > 0
+            else "Curadoria diária de livros, filmes e séries no Karaboudjan.art."
+        )
+    # Trim bio to a comfortable OG description length (~200 chars).
+    if len(bio) > 200:
+        bio = bio[:197].rstrip() + "…"
+
+    # Absolute URLs — most crawlers need them (relative paths fail).
+    # Prefer the X-Forwarded-* headers when present so we return the
+    # public-facing host (the container itself sees an internal domain).
+    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+    base = f"{fwd_proto}://{fwd_host}".rstrip("/")
+    img_url = f"{base}/api/users/{handle}/access-streak-og.png"
+    canonical = f"{base}/pages/profile.html?u={handle}"
+    title = f"{display_name} — Karaboudjan.art"
+
+    et, eb = _html_escape(title), _html_escape(bio)
+    ec = _html_escape(canonical)
+    ei = _html_escape(img_url)
+    eh = _html_escape(handle)
+
+    html = (
+        "<!DOCTYPE html>\n"
+        f'<html lang="pt-BR">\n'
+        "<head>\n"
+        '  <meta charset="UTF-8">\n'
+        '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
+        f'  <title>{et}</title>\n'
+        f'  <meta name="description" content="{eb}">\n'
+        f'  <link rel="canonical" href="{ec}">\n'
+        "\n"
+        "  <!-- Open Graph -->\n"
+        f'  <meta property="og:type" content="profile">\n'
+        f'  <meta property="og:site_name" content="Karaboudjan.art">\n'
+        f'  <meta property="og:title" content="{et}">\n'
+        f'  <meta property="og:description" content="{eb}">\n'
+        f'  <meta property="og:url" content="{ec}">\n'
+        f'  <meta property="og:image" content="{ei}">\n'
+        f'  <meta property="og:image:width" content="1200">\n'
+        f'  <meta property="og:image:height" content="630">\n'
+        f'  <meta property="og:image:alt" content="Ofensiva de @{eh} no Karaboudjan.art">\n'
+        f'  <meta property="profile:username" content="{eh}">\n'
+        "\n"
+        "  <!-- Twitter Card -->\n"
+        '  <meta name="twitter:card" content="summary_large_image">\n'
+        f'  <meta name="twitter:title" content="{et}">\n'
+        f'  <meta name="twitter:description" content="{eb}">\n'
+        f'  <meta name="twitter:image" content="{ei}">\n'
+        "\n"
+        "  <!-- Redirect real browsers to the actual profile page. -->\n"
+        f'  <meta http-equiv="refresh" content="0; url={ec}">\n'
+        "  <style>body{font-family:Georgia,serif;margin:40px auto;max-width:520px;text-align:center;color:#24252A}</style>\n"
+        "</head>\n"
+        "<body>\n"
+        f'  <p>Redirecionando para o perfil de <strong>@{eh}</strong>…</p>\n'
+        f'  <p><a href="{ec}">Clique aqui se não for redirecionado(a)</a>.</p>\n'
+        '  <script>window.location.replace(document.querySelector(\'link[rel="canonical"]\').href);</script>\n'
+        "</body>\n"
+        "</html>\n"
+    )
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300"},
     )

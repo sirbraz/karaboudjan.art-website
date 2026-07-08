@@ -21,7 +21,11 @@ function esc(s) {
 }
 
 export async function openShareBadgeModal({ username, badgeId, badgeName, badgeDesc }) {
-  const shareUrl = `${window.location.origin}/pages/profile.html?u=${encodeURIComponent(username)}`;
+  // Use the backend social HTML endpoint so crawlers (WhatsApp/X/Discord)
+  // render a rich preview. Humans get an instant meta-refresh to the
+  // static profile page — no perceptible latency vs. sharing the direct URL.
+  // Absolute origin required: the URL is consumed by external services.
+  const shareUrl = `${window.location.origin}/api/u/${encodeURIComponent(username)}`;
   const imgUrl   = `${API}/users/${encodeURIComponent(username)}/badges/${encodeURIComponent(badgeId)}/trophy-og.png?t=${Date.now()}`;
   const name = badgeName || "Conquista";
   const desc = badgeDesc || "";

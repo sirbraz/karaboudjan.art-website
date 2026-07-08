@@ -1937,3 +1937,28 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 
 **Backlog remanescente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
+
+
+## Iteração 53 — Open Graph dinâmico por perfil (08 Jul 2026)
+
+**Contexto**: fecha a trilha viral (iter 52 adicionou share; agora a URL compartilhada renderiza preview rico em WhatsApp/X/Discord/Slack).
+
+**Implementado**:
+- **`GET /api/u/{username}`** (novo em `curator_og.py`): retorna HTML minimalista com meta tags OG/Twitter + meta-refresh 0s pra `/pages/profile.html?u=<user>`.
+  - Bots parseiam head → rich preview
+  - Humanos veem redirect transparente <100ms
+  - OG image reutiliza access-streak-og.png (já cacheado 5min)
+  - X-Forwarded-Host/Proto → HTTPS absoluto correto
+  - Bio smart-fallback (streak / pitch genérico) + truncate 200 chars
+- **Share modais** (`share-streak-modal.js`, `share-badge-modal.js`) agora usam `${window.location.origin}/api/u/${username}` como shareUrl. WhatsApp, X, Copy, Web Share nativo — todos.
+- **`profile.html`** ganhou default OG tags como fallback (caso alguém compartilhe a URL estática direto).
+- Testes: `test_social_og.py` (5/5 verdes) — valida OG tags, redirect, 404, 400, e que a imagem OG realmente responde 200.
+
+**Files**:
+- `backend/curator_og.py` (+90 linhas)
+- `frontend/assets/js/share-streak-modal.js` + `share-badge-modal.js` (URL absoluta)
+- `frontend/pages/profile.html` (default OG tags)
+- `backend/tests/test_social_og.py` (NEW, 5 testes)
+
+**Backlog remanescente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.

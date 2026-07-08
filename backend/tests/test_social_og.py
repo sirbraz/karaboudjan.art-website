@@ -1,0 +1,90 @@
+"""Social sharing / Open Graph endpoints.
+
+Validates `GET /api/u/{username}` returns HTML with correct OG meta tags
+for social crawlers and a browser-side redirect for humans.
+"""
+from __future__ import annotations
+import os
+import re
+import requests
+
+BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
+if not BASE:
+    with open("/app/frontend/.env") as fh:
+        for ln in fh:
+            if ln.startswith("REACT_APP_BACKEND_URL="):
+                BASE = ln.split("=", 1)[1].strip().rstrip("/")
+                break
+assert BASE
+
+# WhatsApp / Twitter / Discord all send User-Agents starting with "WhatsApp"
+# / "Twitterbot" / "Discordbot". None of them execute JavaScript — they
+# just parse <head>.
+WHATSAPP_UA = "WhatsApp/2.23.20.0"
+
+
+def _get_meta(html: str, prop: str, attr: str = "property") -> str | None:
+    m = re.search(
+        rf'<meta\s+{attr}="{re.escape(prop)}"\s+content="([^"]*)"',
+        html,
+        re.IGNORECASE,
+    )
+    return m.group(1) if m else None
+
+
+class TestSocialProfileHTML:
+    def test_returns_html_with_og_tags(self):
+        r = requests.get(
+            f"{BASE}/api/u/qa_alice",
+            headers={"User-Agent": WHATSAPP_UA},
+            timeout=10,
+        )
+        assert r.status_code == 200, r.text
+        assert r.headers.get("content-type", "").startswith("text/html")
+        html = r.text
+
+        # Required OG tags for a valid rich preview.
+        assert _get_meta(html, "og:type") == "profile"
+        assert _get_meta(html, "og:site_name") == "Karaboudjan.art"
+        title = _get_meta(html, "og:title")
+        assert title and "Karaboudjan.art" in title
+
+        # og:image must be an absolute HTTPS URL to the streak PNG.
+        img = _get_meta(html, "og:image")
+        assert img, "og:image missing"
+        assert img.startswith("https://"), f"og:image should be absolute, got {img}"
+        assert "/api/users/qa_alice/access-streak-og.png" in img
+
+        # og:url and canonical point to the STATIC profile page (so
+        # eventual clicks from previews land in the app).
+        og_url = _get_meta(html, "og:url")
+        assert og_url and og_url.endswith("/pages/profile.html?u=qa_alice")
+
+        # Twitter card variant present too.
+        assert _get_meta(html, "twitter:card", attr="name") == "summary_large_image"
+        assert _get_meta(html, "twitter:image", attr="name")
+
+    def test_redirects_human_browsers(self):
+        r = requests.get(f"{BASE}/api/u/qa_alice", timeout=10)
+        assert r.status_code == 200
+        # 0-second meta refresh + JS window.location.replace.
+        assert 'http-equiv="refresh"' in r.text
+        assert "content=\"0;" in r.text or "content='0;" in r.text
+        assert "window.location.replace" in r.text
+
+    def test_404_for_unknown_user(self):
+        r = requests.get(f"{BASE}/api/u/nonexistent_user_xyz_123456789", timeout=10)
+        assert r.status_code == 404
+
+    def test_400_for_invalid_username(self):
+        r = requests.get(f"{BASE}/api/u/invalid%20name", timeout=10)
+        # Either 400 (invalid_username) or 404 depending on validation path.
+        assert r.status_code in (400, 404)
+
+    def test_og_image_actually_exists(self):
+        """Sanity: the URL we tell crawlers to fetch must return 200 too."""
+        img = _get_meta(requests.get(f"{BASE}/api/u/qa_alice", timeout=10).text, "og:image")
+        assert img
+        r = requests.get(img, timeout=15)
+        assert r.status_code == 200
+        assert r.headers.get("content-type", "").startswith("image/")

@@ -18,7 +18,13 @@ function esc(s) {
 }
 
 export async function openShareStreakModal({ username, current, longest }) {
-  const shareUrl = `${window.location.origin}/pages/profile.html?u=${encodeURIComponent(username)}`;
+  // Use the backend social HTML endpoint so WhatsApp/X/Discord render a
+  // rich preview with the user's streak OG image + display name + bio.
+  // Human browsers hit the same URL, get a meta-refresh in <100ms, and
+  // land on the static profile page as if they'd clicked the direct link.
+  // Absolute origin required — this URL is copied/pasted/rendered by
+  // external services that don't know our page's base.
+  const shareUrl = `${window.location.origin}/api/u/${encodeURIComponent(username)}`;
   const imgUrl   = `${API}/users/${encodeURIComponent(username)}/access-streak-og.png?t=${Date.now()}`;
   const cur = Number(current || 0);
   const lng = Number(longest || 0);

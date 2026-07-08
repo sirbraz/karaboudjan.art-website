@@ -1,5 +1,34 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 53 — Open Graph dinâmico por perfil (08 Jul 2026)
+
+### 🔗 Rich preview em WhatsApp / X / Discord / Slack
+- **Novo endpoint** `GET /api/u/{username}` (adicionado em `curator_og.py`): retorna HTML minimalista com meta tags `og:*` e `twitter:*` corretas + 0-second `<meta http-equiv="refresh">` que manda browsers reais direto pra `/pages/profile.html?u=<user>`. Bots parseiam head e nunca seguem o refresh; humanos veem uma tela transparente de <100ms.
+- **OG image**: reutiliza `/api/users/{username}/access-streak-og.png` (PNG 1200×630 já cacheado 5min). Não gastamos nem um byte extra de render.
+- **Absolute URLs via forwarded headers**: `X-Forwarded-Host` + `X-Forwarded-Proto` → constrói URLs públicas HTTPS corretamente (o container interno enxerga só o hostname do cluster).
+- **Bio smart-fallback**: se o user não tem bio, usa a ofensiva atual como descrição ("Curador(a) no Karaboudjan.art com X dias de ofensiva.") ou um pitch genérico. Trunca >200 chars.
+- **Twitter Card**: `summary_large_image` — preview grande em vez de miniatura quadrada.
+- **Canonical**: aponta pra `/pages/profile.html?u=<user>` — SEO limpo, sem competir com o backend endpoint por rankings.
+
+### 🔁 Share modais agora usam a URL de OG
+- `share-streak-modal.js` e `share-badge-modal.js`: `shareUrl` agora é `${window.location.origin}/api/u/${username}` (absoluto). WhatsApp, X, Copy Link e Web Share API nativa recebem essa URL.
+- Fallback: `profile.html` também ganhou meta tags default (logo + tagline) pro caso raro de alguém compartilhar a URL estática direto.
+
+### 🧪 Testes
+- `tests/test_social_og.py` (NEW, 5/5 passando):
+  1. Retorna HTML válido com OG tags corretas
+  2. Redireciona browsers via meta-refresh + `window.location.replace`
+  3. 404 pra user inexistente
+  4. 400/404 pra username inválido
+  5. URL do `og:image` realmente responde 200 com content-type image/*
+
+### Files touched
+- `backend/curator_og.py` (+90 linhas: endpoint `social_profile_html` + `_html_escape`)
+- `frontend/assets/js/share-streak-modal.js` (URL absoluta para o backend OG endpoint)
+- `frontend/assets/js/share-badge-modal.js` (mesmo)
+- `frontend/pages/profile.html` (default OG tags como fallback)
+- `backend/tests/test_social_og.py` (NEW)
+
 ## Iteração 52 — Compartilhar conquista + Confete + Responsividade (08 Jul 2026)
 
 ### 🎉 Confete no `.is-newly-unlocked`

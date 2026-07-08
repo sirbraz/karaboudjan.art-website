@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Perfil — Karaboudjan.art</title>
+    <!-- Default Open Graph tags. For per-user rich previews, the share
+         modals in the app produce URLs pointing to `/api/u/{username}`
+         which returns HTML with the correct per-user meta tags. This
+         fallback keeps direct shares of `/pages/profile.html?u=...` at
+         least visually branded when a crawler picks them up. -->
+    <meta name="description" content="Curadoria diária de livros, filmes e séries — Karaboudjan.art" />
+    <meta property="og:site_name" content="Karaboudjan.art" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Perfil — Karaboudjan.art" />
+    <meta property="og:description" content="O cantinho tranquilo dos leitores que preferem calma a algoritmo." />
+    <meta property="og:image" content="/assets/img/logo.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Perfil — Karaboudjan.art" />
+    <meta name="twitter:description" content="O cantinho tranquilo dos leitores que preferem calma a algoritmo." />
     <link rel="stylesheet" href="../assets/css/style.css" />
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
