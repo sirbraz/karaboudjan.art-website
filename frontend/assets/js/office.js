@@ -687,6 +687,7 @@ async function init() {
 // ---------------------------------------------------------------------------
 let currentFiscFilter = "all";
 let currentFiscCurator = "";  // "" = all curators
+let currentFiscAuthorType = "curators";  // "curators" | "users" | "all"
 let fiscPosts = [];
 let fiscCountdownTimer = null;
 // Fiscalização — paginação + modo seleção
@@ -704,7 +705,12 @@ async function loadFiscalization() {
   const listEl = document.getElementById("fisc-list");
   if (!listEl) return;
   listEl.innerHTML = `<div class="fisc-loading">Carregando…</div>`;
-  const stateParam = currentFiscFilter === "all" ? "" : `?state=${currentFiscFilter}`;
+  const qs = new URLSearchParams();
+  if (currentFiscFilter !== "all") qs.set("state", currentFiscFilter);
+  // author_type é sempre enviado para clareza no request (mesmo que
+  // "curators" seja o default no backend por compatibilidade).
+  qs.set("author_type", currentFiscAuthorType);
+  const stateParam = qs.toString() ? `?${qs.toString()}` : "";
   try {
     const r = await apiFetch(`/admin/posts/all${stateParam}`);
     if (!r.ok) throw new Error("fail");
@@ -950,27 +956,66 @@ function renderFiscList() {
 function updateBulkBar() {
   const bar = document.getElementById("fisc-bulk-bar");
   if (!bar) return;
-  const actions = bar.querySelector('[data-role="fisc-bulk-actions"]');
+  // Floating action bar now lives as a SIBLING of `#fisc-bulk-bar` (moved
+  // out of the toolbar so it can be `position: fixed` at the bottom of the
+  // viewport). Look it up at document scope.
+  const actions = document.querySelector('[data-role="fisc-bulk-actions"]');
   const toggleLabel = bar.querySelector("[data-toggle-label]");
-  const count = bar.querySelector('[data-testid="fisc-bulk-count"]');
+  const count = document.querySelector('[data-testid="fisc-bulk-count"]');
   // Toolbar visible whenever selection mode is on OR at least one item is
   // selected — the new UX auto-enables selection mode on the first click.
   const active = fiscSelectionMode || fiscSelected.size > 0;
-  actions.hidden = !active;
-  toggleLabel.textContent = active ? "✕ Sair da seleção" : "◻ Selecionar";
+  if (actions) actions.hidden = !active;
+  if (toggleLabel) toggleLabel.textContent = active ? "✕ Sair da seleção" : "◻ Selecionar";
   if (count) {
     const n = fiscSelected.size;
     count.textContent = n === 1 ? "1 selecionado" : `${n} selecionados`;
   }
+  // Auto-close the "Ações" dropdown when the bar hides (avoids the menu
+  // hanging in mid-air when the user cancels selection).
+  if (!active) {
+    const panel = document.querySelector('[data-role="fisc-actions-panel"]');
+    if (panel) panel.hidden = true;
+  }
 }
 
-// Filter buttons
+// Dropdown "Ações ▾" — toggles the menu above the action bar. Follows the
+// same interaction pattern as the Estante's "Mover para…" dropdown.
+document.addEventListener("click", (e) => {
+  const toggle = e.target.closest('[data-role="fisc-actions-toggle"]');
+  const panel = document.querySelector('[data-role="fisc-actions-panel"]');
+  if (toggle) {
+    if (panel) panel.hidden = !panel.hidden;
+    return;
+  }
+  // Close on outside click.
+  if (panel && !panel.hidden && !e.target.closest('[data-role="fisc-actions-panel"]')) {
+    panel.hidden = true;
+  }
+});
+
+// Filter buttons — 2 mutually-exclusive groups:
+//   * State filters use `data-filter` (all / published / archived / pending_delete).
+//   * Author type filters use `data-author-filter` (curators / users / all).
+// Clicking a button in a group updates only that group's `.is-active` state
+// so state and author type filters can be combined freely.
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".fisc-filter");
   if (!btn) return;
-  currentFiscFilter = btn.dataset.filter;
-  document.querySelectorAll(".fisc-filter").forEach((b) => b.classList.toggle("is-active", b === btn));
-  loadFiscalization();
+  if (btn.dataset.filter !== undefined) {
+    currentFiscFilter = btn.dataset.filter;
+    document.querySelectorAll(".fisc-filter[data-filter]").forEach((b) =>
+      b.classList.toggle("is-active", b === btn));
+    loadFiscalization();
+  } else if (btn.dataset.authorFilter !== undefined) {
+    currentFiscAuthorType = btn.dataset.authorFilter;
+    document.querySelectorAll(".fisc-filter[data-author-filter]").forEach((b) =>
+      b.classList.toggle("is-active", b === btn));
+    // Reset the curator dropdown when switching author types — the curator
+    // list belongs to the previously-loaded payload and won't match anymore.
+    currentFiscCurator = "";
+    loadFiscalization();
+  }
 });
 
 // Curator dropdown filter — client-side only (no reload)

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minhas publicações — Karaboudjan.art</title>
+    <meta name="description" content="Gerencie suas publicações no Karaboudjan.art — arquive, exclua ou revise em lote." />
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/admin.css" />
+    <link rel="stylesheet" href="../assets/css/reading-list-page.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a href="/" class="brand-link"><img src="/assets/img/logo.svg" alt="Karaboudjan.art" class="brand-logo" /></a>
+        <nav>
+          <ul class="nav__links">
+            <li><a href="library.html">Estante</a></li>
+            <li><a href="gallery.html">Gallery</a></li>
+            <li><a href="curators.html">Curadores</a></li>
+            <li><a href="about.html">Sobre</a></li>
+          </ul>
+        </nav>
+        <div class="nav-auth-area" data-auth-nav></div>
+      </div>
+    </header>
+
+    <main class="office-shell" style="max-width:1100px;margin:0 auto;padding:32px 22px 60px">
+      <a href="office.html" class="back-nav-btn" data-testid="back-to-office">
+        <span class="back-nav-btn__arrow" aria-hidden="true">←</span> Voltar ao My Office
+      </a>
+      <section class="office-pane" style="margin-top:16px">
+        <h1 style="font-family:'Libre Baskerville',Georgia,serif;font-size:1.7rem;margin:0 0 4px" data-testid="my-pub-title">Minhas publicações</h1>
+        <p class="section-desc" style="margin:0 0 22px;color:#6B7280">
+          Todas as suas publicações — publicadas, arquivadas e na lixeira. Selecione várias para arquivar/restaurar/excluir em lote.
+        </p>
+
+        <div class="fisc-filters" data-role="my-pub-filters">
+          <button class="fisc-filter is-active" data-filter="all" data-testid="mp-filter-all">Todas</button>
+          <button class="fisc-filter" data-filter="published" data-testid="mp-filter-published">Publicadas</button>
+          <button class="fisc-filter" data-filter="archived" data-testid="mp-filter-archived">Arquivadas</button>
+          <button class="fisc-filter" data-filter="pending_delete" data-testid="mp-filter-trash">🗑 Lixeira</button>
+        </div>
+
+        <div class="fisc-bulk-bar" id="my-pub-bulk-bar" data-testid="my-pub-bulk-bar" style="margin-top:14px">
+          <button class="fisc-bulk-toggle" type="button" data-role="mp-toggle-select" data-testid="mp-toggle-select">
+            <span data-toggle-label>◻ Selecionar</span>
+          </button>
+        </div>
+
+        <div id="my-pub-list" class="fisc-list" data-testid="my-pub-list">
+          <div class="fisc-loading">Carregando…</div>
+        </div>
+
+        <!-- Floating action bar (same style as Estante + Fiscalização). -->
+        <div class="fisc-actionbar reading-list-actionbar" data-role="mp-bulk-actions" data-testid="mp-actionbar" hidden>
+          <div class="rl-actionbar__inner">
+            <span class="rl-actionbar__count" data-testid="mp-bulk-count">0 selecionados</span>
+            <div class="rl-actionbar__buttons">
+              <button class="rl-actionbar__btn" type="button" data-role="mp-select-all" data-testid="mp-select-all">Selecionar página</button>
+              <div class="rl-menu">
+                <button type="button" class="rl-actionbar__btn" data-role="mp-actions-toggle" data-testid="mp-actions-toggle">Ações <span aria-hidden="true">▾</span></button>
+                <div class="rl-menu__panel rl-menu__panel--up" data-role="mp-actions-panel" hidden>
+                  <button type="button" class="rl-menu__item" data-role="mp-bulk-archive" data-testid="mp-bulk-archive">📦 Arquivar</button>
+                  <button type="button" class="rl-menu__item" data-role="mp-bulk-unarchive" data-testid="mp-bulk-unarchive">↺ Desarquivar</button>
+                </div>
+              </div>
+              <button class="rl-actionbar__btn rl-actionbar__btn--danger" type="button" data-role="mp-bulk-delete" data-testid="mp-bulk-delete">🗑 Excluir</button>
+              <button class="rl-actionbar__btn rl-actionbar__btn--ghost" type="button" data-role="mp-clear-selection" data-testid="mp-clear-selection">Cancelar seleção</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="app-footer"></div>
+    <script src="../assets/js/site-header.js" type="module"></script>
+    <script src="../assets/js/footer.js" type="module"></script>
+    <script src="../assets/js/my-publications.js" type="module"></script>
+  </body>
+</html>

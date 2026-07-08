@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
     <link rel="stylesheet" href="../assets/css/admin.css" />
+    <link rel="stylesheet" href="../assets/css/reading-list-page.css" />
     <link rel="stylesheet" href="../assets/css/post-editor.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   </head>
@@ -62,6 +63,9 @@
           Escreva ensaios, resenhas e artigos livres. Qualquer área está liberada; curadores oficiais podem marcar o post como Artigo Oficial.
         </p>
         <button class="settings-action-btn" data-testid="office-new-publication">Nova publicação</button>
+        <a href="my-publications.html" class="settings-action-btn" style="margin-left:8px;background:transparent;border:1px solid rgba(180,140,54,0.5);color:#B48C36;text-decoration:none" data-testid="office-manage-publications">
+          Gerenciar todas ↗
+        </a>
         <div class="office-empty" data-testid="office-publications-empty">
           Você ainda não tem publicações. As que você criar aparecerão aqui.
         </div>
@@ -79,7 +83,7 @@
 
       <section class="office-pane office-pane--fiscalization" data-pane="fiscalization" hidden>
         <p class="section-desc" style="margin-bottom:14px">
-          Visão de admin: todas as publicações e recomendações dos curadores oficiais.
+          Visão de admin: todas as publicações e recomendações. Filtre entre curadores oficiais e usuários comuns para moderar todos os artigos e posts.
           Publicações apagadas ficam na lixeira por 7 dias antes da exclusão definitiva.
         </p>
         <div class="fisc-filters">
@@ -87,6 +91,10 @@
           <button class="fisc-filter" data-filter="published" data-testid="fisc-filter-published">Publicadas</button>
           <button class="fisc-filter" data-filter="archived" data-testid="fisc-filter-archived">Arquivadas</button>
           <button class="fisc-filter" data-filter="pending_delete" data-testid="fisc-filter-trash">🗑 Lixeira</button>
+          <span class="fisc-filter-sep" aria-hidden="true">│</span>
+          <button class="fisc-filter is-active" data-author-filter="curators" data-testid="fisc-authtype-curators">◈ Curadores oficiais</button>
+          <button class="fisc-filter" data-author-filter="users" data-testid="fisc-authtype-users">👤 Usuários comuns</button>
+          <button class="fisc-filter" data-author-filter="all" data-testid="fisc-authtype-all">Ambos</button>
           <label class="fisc-curator-filter" for="fisc-curator-select">
             <span class="fisc-curator-filter__label">Curador:</span>
             <select id="fisc-curator-select" class="fisc-curator-filter__select" data-role="curator-filter" data-testid="fisc-curator-select">
@@ -95,20 +103,35 @@
           </label>
         </div>
 
-        <!-- Bulk selection toolbar — enters selection mode; buttons act on
-             every checked row at once. Hidden until "Selecionar" is toggled. -->
+        <!-- Toolbar toggle — "Selecionar" enables selection mode; the
+             floating action bar (below) then appears when items are picked. -->
         <div class="fisc-bulk-bar" id="fisc-bulk-bar" data-testid="fisc-bulk-bar">
           <button class="fisc-bulk-toggle" type="button" data-role="fisc-toggle-select" data-testid="fisc-toggle-select">
             <span data-toggle-label>◻ Selecionar</span>
           </button>
-          <div class="fisc-bulk-actions" data-role="fisc-bulk-actions" hidden>
-            <span class="fisc-bulk-count" data-testid="fisc-bulk-count">0 selecionados</span>
-            <button class="fisc-bulk-btn" type="button" data-role="fisc-select-all-page" data-testid="fisc-select-all-page">Selecionar página</button>
-            <button class="fisc-bulk-btn" type="button" data-role="fisc-clear-selection" data-testid="fisc-clear-selection">Limpar</button>
-            <button class="fisc-bulk-btn fisc-bulk-btn--primary" type="button" data-role="fisc-bulk-archive" data-testid="fisc-bulk-archive">📦 Arquivar</button>
-            <button class="fisc-bulk-btn fisc-bulk-btn--primary" type="button" data-role="fisc-bulk-unarchive" data-testid="fisc-bulk-unarchive">↺ Desarquivar</button>
-            <button class="fisc-bulk-btn fisc-bulk-btn--danger" type="button" data-role="fisc-bulk-delete" data-testid="fisc-bulk-delete">🗑 Excluir</button>
-            <button class="fisc-bulk-btn fisc-bulk-btn--purge" type="button" data-role="fisc-bulk-purge" data-testid="fisc-bulk-purge">⚡ Purgar agora</button>
+        </div>
+
+        <!-- Floating action bar (pill style, mirrors the Estante).
+             Fixed to the bottom-center of the viewport. Actions grouped
+             under "Ações ▾" so the pill fits on any screen. -->
+        <div class="fisc-actionbar reading-list-actionbar" data-role="fisc-bulk-actions" data-testid="fisc-actionbar" hidden>
+          <div class="rl-actionbar__inner">
+            <span class="rl-actionbar__count" data-testid="fisc-bulk-count">0 selecionados</span>
+            <div class="rl-actionbar__buttons">
+              <button class="rl-actionbar__btn" type="button" data-role="fisc-select-all-page" data-testid="fisc-select-all-page">Selecionar página</button>
+              <div class="rl-menu">
+                <button type="button" class="rl-actionbar__btn" data-role="fisc-actions-toggle" data-testid="fisc-actions-toggle">
+                  Ações <span aria-hidden="true">▾</span>
+                </button>
+                <div class="rl-menu__panel rl-menu__panel--up" data-role="fisc-actions-panel" hidden>
+                  <button type="button" class="rl-menu__item" data-role="fisc-bulk-archive" data-testid="fisc-bulk-archive">📦 Arquivar</button>
+                  <button type="button" class="rl-menu__item" data-role="fisc-bulk-unarchive" data-testid="fisc-bulk-unarchive">↺ Desarquivar</button>
+                  <button type="button" class="rl-menu__item" data-role="fisc-bulk-purge" data-testid="fisc-bulk-purge">⚡ Purgar agora</button>
+                </div>
+              </div>
+              <button class="rl-actionbar__btn rl-actionbar__btn--danger" type="button" data-role="fisc-bulk-delete" data-testid="fisc-bulk-delete">🗑 Excluir</button>
+              <button class="rl-actionbar__btn rl-actionbar__btn--ghost" type="button" data-role="fisc-clear-selection" data-testid="fisc-clear-selection">Cancelar seleção</button>
+            </div>
           </div>
         </div>
 

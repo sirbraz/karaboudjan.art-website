@@ -2099,3 +2099,78 @@ Fix: **portal DOM** para `document.body` ao ativar foco + restore ao original ao
 - (P3) Migrar `curator-details.js` inline share modal pro `share-modal.js` genérico.
 - (P3) Auditoria: outros `window.prompt()`/`window.confirm()` no codebase que ainda poderiam usar `ui-prompt.js` (curator-details.js e alguns places tem `window.prompt` para reason de moderação).
 - (P3) Sitemap index quando >10k URLs.
+
+
+## Iteração 60 — Fiscalização redesign + limpeza de dados + fix contadores (08 Jul 2026)
+
+**Novo filtro autor + barra Estante-style**:
+- `/admin/posts/all` ganhou query param `author_type` (`curators` | `users` | `all`); frontend agora tem 3 pills para alternar.
+- Barra de bulk actions da Fiscalização virou pill flutuante estilo Estante (reaproveita `.reading-list-actionbar`). "Ações ▾" dropdown agrupa ações raras.
+- **Bug fix**: wrapper duplicado no DOM (search_replace anterior) causava layout quebrado — corrigido.
+
+**Fix crítico contadores**:
+- Firestore `.where("banned", "!=", True)` NÃO retorna docs sem o campo → 2 em vez de 12 curadores. Fix: count all - count(banned == True).
+
+**Limpeza server-side** (a pedido do usuário):
+- 25 posts (só 2 do @bubbles preservados)
+- 41 comentários
+- 7 coleções + 4 collection_follows
+- Denormalised counts nos users zerados
+
+**Backlog remanescente (P2/P3)**:
+- Seed de `name_search_fields` no legado (backfill já rodou).
+- (P3) Migrar `curator-details.js` inline share modal.
+- (P3) Adicionar mesma barra Estante-style ao gerenciamento de posts do próprio usuário (precisa criar a página/área — não tem hoje).
+- (P3) Sweep de `window.prompt()`/`window.confirm()` restantes pro `ui-prompt.js` genérico.
+- (P3) Sitemap index quando >10k URLs.
+
+
+## Iteração 61 — Limpeza + janitor + Minhas Publicações (08 Jul 2026)
+
+**Limpeza**:
+- 254 notificações apagadas.
+- Janitor diário `_notifications_janitor()` adicionado — deleta docs > 7 dias automaticamente (antes só somiam do painel, ficavam no Firestore).
+
+**Nova página `/pages/my-publications.html`**:
+- Filtros de status + barra flutuante estilo Estante + confirmação promptModal ("CONFIRMAR") + toast custom.
+- Reaproveita `/api/posts/me`, `admin.css` e `reading-list-page.css`.
+- Link "Gerenciar todas ↗" no office.html.
+
+**Files**:
+- `backend/notifications.py` (+30 linhas)
+- `backend/server.py` (+janitor)
+- `frontend/pages/my-publications.html` (NEW)
+- `frontend/assets/js/my-publications.js` (NEW)
+- `frontend/pages/office.html` (+link)
+
+
+## 🔮 Nova FEATURE REQUEST massiva (P1, backlog em análise)
+
+O usuário pediu implementações grandes que precisam ser priorizadas juntas antes de codificar:
+
+**A. Perfis de "Pessoas" estilo IMDb + Wikipedia + Goodreads**
+- Campos: foto, nome completo, nome artístico, nascimento/morte/idade, nacionalidade, profissão, biografia, curiosidades, citações famosas, prêmios, obras, entrevistas, redes sociais, cronologia da carreira.
+- Cross-references (ex.: Stephen King → todos livros, filmes adaptados, roteiros, prêmios, autores parecidos).
+
+**B. Tags dentro da categoria "Pessoas"** (searchable filters):
+- escritores, diretores, atores, roteiristas, ilustradores, cientistas, filósofos, artistas, músicos, personalidades históricas.
+- **REMOVER** essas tags do sistema de votação de próximas categorias (para não competir com o que está sendo implementado).
+
+**C. Novas categorias**:
+- Curtas-metragens
+- Documentários
+- Também remover essas do sistema de votação se estiverem lá.
+
+**D. Perfil de livro enriquecido**:
+- autor · tradutores · ilustrador · adaptação para cinema · adaptações para séries · obras semelhantes · livros da mesma coleção · livros do mesmo universo.
+
+**E. Estatísticas por livro/filme/série** (estilo Skoob/Goodreads):
+- média de avaliação, quantidade de leitores, quantos estão lendo, quantos abandonaram, tempo médio de leitura.
+- Precisa da UI para usuários alimentarem esses dados (adicionar informações).
+
+**Ordem sugerida de implementação** (para conversar com o usuário):
+1. Estatísticas dos livros/filmes/séries (aproveita o schema atual — menos disruptivo, ganho de engajamento imediato).
+2. Tags de "Pessoas" + remoção correspondente do sistema de votação.
+3. Novas categorias (Curtas + Documentários) + remoção do votação.
+4. Perfil de livro enriquecido (autor/tradutor/adaptações/similares).
+5. Perfis de "Pessoas" completos (IMDb-style) — maior escopo, deixar por último.

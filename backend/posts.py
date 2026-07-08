@@ -709,13 +709,20 @@ def _require_admin(user: dict) -> dict:
 async def admin_list_all_posts(
     limit: int = Query(100, ge=1, le=500),
     state: Optional[str] = Query(None, pattern="^(published|archived|pending_delete)$"),
+    author_type: Optional[str] = Query(None, pattern="^(curators|users|all)$"),
     user: dict = Depends(require_firebase_user),
 ):
-    """Admin-only. Returns every curator post regardless of archived/pending
-    delete state so admins can moderate. Filter by `state`:
+    """Admin-only. Returns curator+user posts so admins can moderate.
+
+    Filter by `state`:
       - `published` → archived=false, pending_delete_at=null
       - `archived`  → archived=true,  pending_delete_at=null
       - `pending_delete` → pending_delete_at is not null
+    Filter by `author_type`:
+      - `curators` (default when unset for backwards-compat) → only posts
+        from official curators (`author_is_curator=true`).
+      - `users` → only posts from regular users (non-curator authors).
+      - `all` → both.
     """
     _require_admin(user)
     q = (
@@ -723,12 +730,17 @@ async def admin_list_all_posts(
         .order_by("created_at", direction=firestore.Query.DESCENDING)
         .limit(limit * 3)
     )
+    # Backwards compat: pre-existing frontends called this without the
+    # `author_type` param and expected only curator posts. Keep that as
+    # the implicit default.
+    at = author_type or "curators"
     out = []
     for snap in q.stream():
         d = snap.to_dict() or {}
-        # Only include CURATOR posts (this is a curator-focused fiscalisation
-        # tab). Non-curator author posts aren't shown here.
-        if not d.get("author_is_curator"):
+        is_curator = bool(d.get("author_is_curator"))
+        if at == "curators" and not is_curator:
+            continue
+        if at == "users" and is_curator:
             continue
         pending = bool(d.get("pending_delete_at"))
         archived = bool(d.get("archived"))

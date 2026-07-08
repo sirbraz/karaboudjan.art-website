@@ -262,6 +262,18 @@
 }
 .fisc-filter:hover:not(.is-active) { color: #24252A; border-color: #9CA3AF; }
 .fisc-filter.is-active { background: #24252A; color: #fff; border-color: #24252A; }
+/* Vertical divider between the state-filter group and the author-type group.
+   Purely decorative; on mobile it collapses when the pills wrap. */
+.fisc-filter-sep {
+  display: inline-flex; align-items: center;
+  color: #D1D5DB;
+  font-size: 1.1rem;
+  padding: 0 2px;
+  user-select: none;
+}
+@media (max-width: 640px) {
+  .fisc-filter-sep { display: none; }
+}
 .fisc-curator-filter {
   display: inline-flex;
   align-items: center;

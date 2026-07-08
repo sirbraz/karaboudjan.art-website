@@ -59,9 +59,24 @@ def _count(query) -> int | None:
 
 
 def _compute_stats() -> dict:
-    curators = _count(
-        fs.collection("Users").where(filter=FieldFilter("banned", "!=", True))
-    )
+    # Note on curator count: we count ALL Users then subtract known-banned.
+    # A naive Firestore `where("banned", "!=", True).count()` MISSES every
+    # doc where the field is absent (most users) because `!=` in Firestore
+    # requires the field to exist. We correct that here.
+    curators_total = _count(fs.collection("Users"))
+    # Manual pass to subtract banned/suspended — cheap for realistic sizes.
+    banned = 0
+    try:
+        from firebase_admin import firestore as _fs
+        _fs  # silence linter
+        for snap in fs.collection("Users").where(
+            filter=FieldFilter("banned", "==", True)
+        ).limit(500).stream():
+            banned += 1
+    except Exception as e:
+        logger.warning("banned users pass failed: %s", e)
+    curators = None if curators_total is None else max(0, curators_total - banned)
+
     posts = _count(
         # `deleted_at` filter would require a composite index; instead we
         # count all curator_posts and let the small population of

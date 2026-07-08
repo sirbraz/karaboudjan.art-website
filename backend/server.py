@@ -614,6 +614,7 @@ _streak_reminder_task: Optional[asyncio.Task] = None
 _streak_in_app_reminder_task: Optional[asyncio.Task] = None
 _auto_freeze_task: Optional[asyncio.Task] = None
 _rate_limits_janitor_task: Optional[asyncio.Task] = None
+_notifications_janitor_task: Optional[asyncio.Task] = None
 _streak_reminder_last_sent_iso_week: Optional[str] = None
 _streak_in_app_last_sent_iso_week: Optional[str] = None
 
@@ -829,22 +830,44 @@ async def _rate_limits_janitor():
             logger.warning("rate_limits janitor error: %s", e)
 
 
+async def _notifications_janitor():
+    """Daily hard-delete of notifications older than 7 days.
+
+    The 7-day cutoff was enforced at read time (docs simply hidden from the
+    panel), so Firestore was accumulating notifications forever. This
+    janitor keeps storage bounded. Safe — the panel already treats old
+    notifications as gone.
+    """
+    while True:
+        try:
+            await asyncio.sleep(86400)  # every 24h
+            from notifications import prune_expired_notifications
+            deleted = await asyncio.to_thread(prune_expired_notifications, 2000)
+            if deleted:
+                logger.info("notifications janitor pruned %d expired docs", deleted)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("notifications janitor error: %s", e)
+
+
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
     _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
     _streak_in_app_reminder_task = asyncio.create_task(_streak_at_risk_in_app_reminder())
     _auto_freeze_task = asyncio.create_task(_auto_freeze_streaks())
     _rate_limits_janitor_task = asyncio.create_task(_rate_limits_janitor())
+    _notifications_janitor_task = asyncio.create_task(_notifications_janitor())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task
-    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task):
         if t is not None:
             t.cancel()
             try:

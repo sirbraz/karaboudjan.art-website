@@ -540,3 +540,36 @@ def create_badge_unlocked_notification(user_uid: str, badge_id: str, badge_name:
     except Exception as e:
         logger.warning("badge notif failed: %s", e)
 
+
+
+# ---------------------------------------------------------------------------
+# Retention janitor — hard-delete notifications older than 7 days.
+# ---------------------------------------------------------------------------
+# The 7-day cutoff is enforced at read time (list_my_notifications hides
+# older docs from the panel), but until now Firestore accumulated the old
+# docs forever. This janitor runs once per day from server.py's startup
+# lifecycle and permanently removes any notification whose `created_at` is
+# older than 7 days. Safe — the panel already treats them as gone, and
+# there's no analytics dependency on old notifications.
+def prune_expired_notifications(max_docs: int = 2000) -> int:
+    """Best-effort. Deletes notifications with `created_at` older than 7d.
+    Returns the number of docs actually deleted."""
+    from datetime import timedelta as _td
+    cutoff = (datetime.now(timezone.utc) - _td(days=7)).isoformat()
+    q = fs.collection(NOTIF_COL).where(
+        filter=firestore.FieldFilter("created_at", "<", cutoff)
+    ).limit(max_docs)
+    deleted = 0
+    batch = fs.batch()
+    n = 0
+    for snap in q.stream():
+        batch.delete(snap.reference)
+        deleted += 1
+        n += 1
+        if n >= 400:
+            batch.commit()
+            batch = fs.batch()
+            n = 0
+    if n:
+        batch.commit()
+    return deleted

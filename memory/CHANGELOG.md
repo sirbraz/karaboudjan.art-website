@@ -1,5 +1,64 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 61 — Limpeza de notificações + janitor + página Minhas Publicações (08 Jul 2026)
+
+### 🗑 Limpeza server-side + janitor de retenção
+- **254 notificações apagadas** manualmente (limpeza a pedido).
+- **Resposta à pergunta do usuário**: notificações somem **do painel** após 7 dias (filtro em read-time no `list_my_notifications`), mas ANTES desta iteração **NÃO eram apagadas do Firestore** — ficavam acumulando lixo.
+- **Fix estrutural**: adicionado janitor `_notifications_janitor()` no `server.py` (rodada diária, `asyncio.sleep(86400)`) que chama `prune_expired_notifications(2000)` em `notifications.py`. Agora docs mais velhos que 7 dias são permanentemente deletados a cada 24h.
+- Padrão espelha o `_rate_limits_janitor()` já existente — mesma arquitetura, safe async task lifecycle com try/except.
+
+### 📝 Nova página "Minhas publicações" (`/pages/my-publications.html`)
+- Página escopo-usuário (não admin) pra gerenciar suas próprias publicações.
+- **Filtros de status**: Todas · Publicadas · Arquivadas · 🗑 Lixeira (mesmo padrão da Fiscalização).
+- **Barra flutuante estilo Estante**: pill preto no bottom-center com `N selecionados · Selecionar página · Ações ▾ · 🗑 Excluir · Cancelar seleção`. Dropdown "Ações ▾" agrupa Arquivar / Desarquivar.
+- **Confirmação de exclusão** via `promptModal` (Karaboudjan-styled) requerindo digitar "CONFIRMAR" — evita cliques acidentais em lote.
+- Toast custom (dark pill dourado) confirma o resultado da ação em lote.
+- Reaproveita `GET /posts/me?limit=200` (endpoint já existente) — zero backend novo.
+- Reaproveita CSS de `admin.css` (`.fisc-row`, `.fisc-filter`) e `reading-list-page.css` (`.reading-list-actionbar`) — consistente com Fiscalização e Estante.
+- **Link "Gerenciar todas ↗"** adicionado no `office.html` na aba Publicações.
+- **Nota**: durante desenvolvimento identifiquei que o initial state fica em "Carregando..." quando o auth hydrata devagar — patch aplicado (delay 250ms + handling explícito de 401), mas em uso real deve ser suave.
+
+### Files touched
+- `backend/notifications.py` (+ `prune_expired_notifications()` — 30 linhas)
+- `backend/server.py` (+ `_notifications_janitor()` async task + lifecycle wiring)
+- `frontend/pages/my-publications.html` (NEW, 75 linhas)
+- `frontend/assets/js/my-publications.js` (NEW, 175 linhas)
+- `frontend/pages/office.html` (+ link "Gerenciar todas ↗" na aba Publicações)
+
+## Iteração 60 — Fiscalização redesign + limpeza de dados + fix contadores (08 Jul 2026)
+
+### 🎯 Filtro autor + barra flutuante estilo Estante na Fiscalização
+- **Novo filtro `author_type`** (`/admin/posts/all`): `curators` (default, backwards-compat) / `users` / `all`. Frontend ganhou 3 novos pills no `My Office → Fiscalização` para alternar entre publicações de curadores oficiais, usuários comuns, ou ambos.
+- **Barra flutuante estilo Estante** (`reading-list-actionbar` reusada): pill preto centralizado no bottom com "N selecionados · Selecionar página · Ações ▾ · 🗑 Excluir · Cancelar seleção". Ações menos frequentes (Arquivar, Desarquivar, Purgar agora) ficam agrupadas sob dropdown "Ações ▾" pra manter a pill compacta.
+- **Bug fix crítico de layout**: meu search_replace anterior criou wrapper duplicado (`fisc-bulk-bar` DENTRO de `fisc-bulk-bar`) que quebrava a árvore DOM — cards apareciam empurrados pra direita, botão "Selecionar" flutuando na esquerda. Corrigido — DOM agora tem uma única árvore limpa.
+
+### 🐛 Fix contadores da comunidade
+- **Root cause**: usava `.where("banned", "!=", True).count()` no Firestore, mas `!=` **NÃO retorna docs sem o campo**. A maioria dos users nunca teve `banned` setado (só qa_alice e qa_bob explicitamente `False`) → contava 2 em vez de 12.
+- **Fix**: `_count(all users) - _count(banned == True)`. Correto para qualquer estado do campo.
+- Também limpados caches (`_CACHE` do community_stats + sitemap + curator_og PNG caches) para não servir stale data.
+
+### 🗑 Limpeza de dados de teste (server-side)
+- 25 posts apagados (2 do @bubbles preservados: Grab some Gabagool, Scarface)
+- 41 comentários apagados
+- 7 coleções apagadas
+- 4 collection_follows apagados (limpeza de órfãos)
+- 1 Item + 9 FeedPosts + 4 rate_limits residuais também limpos
+- Denormalised counts nos user docs zerados (`posts_count`, `collections_count`, `_badge_counts_cache = null`)
+
+### 📊 Stats confirmadas pós-limpeza
+- 12 curadores (todos os users não banidos)
+- 2 publicações (só do @bubbles)
+- 0 coleções
+- 0 comentários
+
+### Files touched
+- `backend/posts.py` (query param `author_type` + filtro no /admin/posts/all)
+- `backend/community_stats.py` (fix count all + subtract banned)
+- `frontend/pages/office.html` (3 novos filtro-pills + floating action bar + fix wrapper duplicado + link do reading-list-page.css)
+- `frontend/assets/js/office.js` (state `currentFiscAuthorType` + dropdown "Ações" toggle handler + updateBulkBar refatorado)
+- `frontend/assets/css/admin.css` (novo `.fisc-filter-sep` divisor)
+
 ## Iteração 59 — Prompt modal Karaboudjan + mini counters no footer (08 Jul 2026)
 
 ### 🎨 UX fix — modal styled substitui `prompt()` nativo do browser
