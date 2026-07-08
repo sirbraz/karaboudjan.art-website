@@ -1,0 +1,34 @@
+{
+  "summary": "Iter42 E2E validation complete. Backend: 12/12 pytest passing (publication PATCH title/area/body/cover_image add & remove; collection owner add + remove item from Alice's public collection; non-owner 403; shelf new-collection + add-item flow; admin listing; admin can delete own posts via curator token; admin can GET archived curator post + anon gets 404; popular collections preview_posts never expose author_image as cover). Frontend: all 4 flows verified visually — (1) Bob edits publication → modal shows title, area select [books/films/series/people] with 'books' preselected, rich body editor, Capa do artigo section w/ Trocar/Remover; upload PNG → data-testid=crop-modal opens 16:9; crop-apply → hint 'Capa recortada. Clique em Salvar alterações para enviar' ✓. (2) Alice's collection page shows [data-testid=collection-owner-toolbar] + '+ Adicionar item' → modal [data-testid=collection-add-item-modal] opens w/ col-add-scope-all + col-add-scope-mine toggles ✓. (3) /pages/favorites.html shows 'Minha Estante' + shelf popover with 3 collections (badge ✓ Já na coleção) + '+ Nova coleção' button ✓. (4) Fisc tab (data-testid actual name is 'office-tab-fiscalization' NOT 'office-tab-fisc' as stated in request) → fisc-bulk-bar visible, fisc-toggle-select toggles selection UI, fisc-select-all-page visible, fisc-bulk-delete triggers Karaboudjan ui-modal (not native window.confirm) with text 'Excluir publicações?' ✓, fisc-pagination present. Regression: trending-hero cards have tags AFTER author inside .trending-card__tags with ▲ triangle vote icon ✓; explore-collections tiles show article covers/title initials, no author photos.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Fiscalização confirm dialog", "issue": "Grammar typo in bulk-delete confirm text: '20 publicaçãoões irão para a lixeira' — the word 'publicaçãoões' is malformed (should be 'publicações'). Likely a pluralisation helper joining stem+suffix incorrectly.", "selector": "[data-testid='fisc-bulk-delete'] triggered ui-modal body", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter42_e2e_flows.py",
+    "/app/test_reports/pytest/iter42.xml"
+  ],
+  "action_items": [
+    "Fix pluralisation of 'publicação' in fisc bulk-delete confirmDialog (currently 'publicaçãoões' — see office.js confirm message).",
+    "Documentation nit: the review request refers to data-testid='office-tab-fisc' but the actual attribute in office.html is 'office-tab-fiscalization'. Either update docs or add an alias testid. (Both are internal-agent-facing only.)",
+    "Alice's seed profile no longer includes 'curator' flag for the books area (POST /api/posts/publications returns 403 not_curator). Per review request she should be 'admin + curator (books area)'. Re-seed or update the test_credentials note."
+  ],
+  "critical_code_review_comments": [
+    "posts.py PublicationEditIn allows any curator (or admin) to set cover_image up to 500 chars with no scheme validation — a curator could store 'javascript:...' or a private http:// URL. Consider validating with pydantic HttpUrl or a regex requiring https:// prefix.",
+    "favorite_collections.py::add_item is idempotent on the array-path (returns cached items) but still calls _fanout_new_item_notification even for duplicate adds — could spam notifications. The subcol path avoids this by early-returning; check parity.",
+    "posts.py get_post archived branch re-imports `firebase_admin.auth` and `auth_firebase.USERS_COL` inside the function on every call — small perf hit; hoist to module scope.",
+    "office.js pluralisation bug ('publicaçãoões') suggests a hand-crafted `${n} publicação${n>1?'ões':''}` that should be `${n} publicaç${n>1?'ões':'ão'}` — trivial fix."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter42_e2e_flows.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% (4/4 flows + 2 regressions)"},
+  "test_credentials": "qa.alice@example.com/Test1234! (admin, NOT curator per current Firestore seed); qa.bob@example.com/Test1234! (curator books/films/series). Alice's public collection: 092ba98c7f0b4c3fa34a721ab1ac848f.",
+  "seed_data_creation": "Each test class creates + tears down its own TEST_iter42 posts and collections. All test artefacts cleaned up on success.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "iter42 regression suite lives at /app/backend/tests/test_iter42_e2e_flows.py (12 tests). Alice is admin-only in current seed — cannot POST /api/posts/publications; use Bob for any 'author' fixtures. Frontend testid for the Fiscalização tab is actually 'office-tab-fiscalization' (not '-fisc' as documented in review). Cropper flow (crop-modal + crop-apply) works end-to-end with a small PNG via page.set_input_files. Confirm-dialog is a Karaboudjan ui-modal (class='ui-modal'), not window.confirm.",
+  "rca of the issue": "The 'publicaçãoões' typo in the bulk-delete confirm dialog is a plural-suffix bug where the code likely does `${count} publicação${count>1?'ões':''}` and concatenates 'publicação'+'ões' → 'publicaçãoões'. Correct form would be to strip the final vowel: `publicaç${count>1?'ões':'ão'}`. Not blocking, LOW severity."
+}

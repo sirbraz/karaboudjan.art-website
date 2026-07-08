@@ -32,10 +32,6 @@ function renderCard(p, rank) {
   return `
     <a class="trending-card" href="${link}" style="${bg}" data-testid="trending-card-${p.id}" data-rank="${rank}">
       <div class="trending-card__rank">#${rank}</div>
-      <div class="trending-card__meta">
-        <span class="trending-card__area trending-card__area--${p.area || 'books'}">${areaLabel}</span>
-        <span class="trending-card__badge">🔥 Em alta</span>
-      </div>
       <div class="trending-card__body">
         <h3 class="trending-card__title">${esc(shortTitle)}</h3>
         <div class="trending-card__author">
@@ -43,6 +39,10 @@ function renderCard(p, rank) {
           <span class="trending-card__author-name">
             <strong>${esc(p.author_name || p.author_username || 'Anônimo')}</strong>${badge}
           </span>
+        </div>
+        <div class="trending-card__tags">
+          <span class="trending-card__area trending-card__area--${p.area || 'books'}">${areaLabel}</span>
+          <span class="trending-card__badge">🔥 Em alta</span>
         </div>
         <div class="trending-card__stats" data-testid="trending-stats-${p.id}">
           <span class="${voteCls}" aria-label="pontuação ${voteScore >= 0 ? 'positiva' : 'negativa'} ${voteScore}">${voteLabel}</span>

@@ -3347,6 +3347,16 @@ img.exp-col-card__avatar { object-fit: cover; }
     font-size: 0.82rem;
     opacity: 0.92;
     flex-wrap: wrap;
+    margin-top: 6px;
+}
+/* Tags row (área + "Em alta") — sits between author and stats to keep the
+ * cover art unobstructed. */
+.trending-card__tags {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+    flex-wrap: wrap;
 }
 .th-vote {
     font-weight: 700;
