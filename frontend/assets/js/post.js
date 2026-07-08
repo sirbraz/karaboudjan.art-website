@@ -946,6 +946,13 @@ function renderComment(c, byParent, depth, myReactions = {}) {
     ${replies}`;
 }
 
+// Locks per (comment, emoji) — while a reaction request is in flight,
+// further clicks on the SAME button are dropped. Prevents double-tap /
+// track-pad-scroll races where two requests fire in parallel and the
+// server's final state ends up desynced from the UI (bug reported by
+// user with "❤️ 1" showing but button NOT active).
+const _pendingReactionKeys = new Set();
+
 function wireReactionActions() {
   const feed = document.getElementById("comments-feed");
   feed.querySelectorAll(".wall-item__reaction").forEach((btn) => {
@@ -958,6 +965,13 @@ function wireReactionActions() {
       }
       const cid = btn.dataset.cid;
       const emoji = btn.dataset.emoji;
+      const lockKey = `${cid}:${emoji}`;
+      // Drop the click if there's already a request in flight for this
+      // (comment, emoji). The button also gets `disabled` below, but the
+      // Set-based lock catches queued clicks that fired BEFORE the DOM
+      // update painted.
+      if (_pendingReactionKeys.has(lockKey)) return;
+      _pendingReactionKeys.add(lockKey);
       const wasActive = btn.classList.contains("is-active");
       btn.disabled = true;
       // Optimistic UI
@@ -1007,6 +1021,7 @@ function wireReactionActions() {
         btn.setAttribute("aria-pressed", wasActive ? "true" : "false");
       } finally {
         btn.disabled = false;
+        _pendingReactionKeys.delete(lockKey);
       }
     });
   });
