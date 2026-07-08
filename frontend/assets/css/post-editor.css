@@ -440,6 +440,305 @@
 }
 
 /* ============================================================
+   REDESIGNED editor modal (v2) — Karaboudjan editorial aesthetic:
+   cream paper background, gold accents, serif hierarchy, generous
+   spacing, sticky footer, gold pill for the active category.
+   Applied additively via `.edit-modal--v2` scope so we don't break
+   any other modals that still use the legacy `.edit-modal`.
+   ============================================================ */
+.edit-modal--v2 {
+    padding: 24px 16px;
+    align-items: center;
+}
+.edit-modal--v2 .edit-modal__backdrop {
+    background: rgba(18, 20, 28, 0.68);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.edit-modal--v2 .edit-modal__panel {
+    width: 100%;
+    max-width: 780px;
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(90% 60% at 0% 0%, rgba(176, 141, 87, 0.10) 0%, transparent 55%),
+        linear-gradient(180deg, #FDF9F0 0%, #F3ECDD 100%);
+    border: 1px solid rgba(176, 141, 87, 0.28);
+    border-radius: 18px;
+    box-shadow:
+        0 40px 100px -30px rgba(0, 0, 0, 0.55),
+        0 8px 20px -8px rgba(0, 0, 0, 0.25),
+        0 1px 0 rgba(255, 255, 255, 0.65) inset;
+}
+.edit-modal--v2 .edit-modal__header {
+    position: relative;
+    padding: 26px 32px 20px;
+    border-bottom: 1px solid rgba(36, 37, 42, 0.08);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent);
+}
+.edit-modal--v2 .edit-modal__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #7A5A1F;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+.edit-modal--v2 .edit-modal__eyebrow-dot {
+    width: 6px; height: 6px;
+    background: #B08D57;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.2);
+}
+.edit-modal--v2 .edit-modal__title {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    color: #24252A;
+    margin: 0 0 6px;
+    letter-spacing: 0.005em;
+}
+.edit-modal--v2 .edit-modal__subtitle {
+    font-size: 0.88rem;
+    color: rgba(36, 37, 42, 0.62);
+    margin: 0;
+    max-width: 560px;
+    line-height: 1.5;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+}
+.edit-modal--v2 .edit-modal__subtitle em {
+    color: #7A5A1F;
+    font-weight: 700;
+    font-style: normal;
+}
+.edit-modal--v2 .edit-modal__close {
+    position: absolute;
+    top: 18px; right: 18px;
+    width: 36px; height: 36px;
+    background: rgba(36, 37, 42, 0.05);
+    border: 1px solid rgba(36, 37, 42, 0.08);
+    border-radius: 999px;
+    color: rgba(36, 37, 42, 0.6);
+    font-size: 1.3rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+}
+.edit-modal--v2 .edit-modal__close:hover {
+    background: #24252A;
+    color: #FAF6ED;
+    border-color: #24252A;
+    transform: rotate(90deg);
+}
+.edit-modal--v2 .edit-modal__body {
+    padding: 22px 32px 20px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+.edit-modal--v2 .edit-modal__body::-webkit-scrollbar { width: 8px; }
+.edit-modal--v2 .edit-modal__body::-webkit-scrollbar-thumb {
+    background: rgba(176, 141, 87, 0.35);
+    border-radius: 4px;
+}
+.edit-modal--v2 .edit-modal__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.edit-modal--v2 .edit-modal__label {
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #7A5A1F;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+.edit-modal--v2 .edit-modal__input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 16px;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 1.05rem;
+    color: #24252A;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(36, 37, 42, 0.12);
+    border-radius: 10px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.edit-modal--v2 .edit-modal__input::placeholder {
+    color: rgba(36, 37, 42, 0.35);
+    font-style: italic;
+}
+.edit-modal--v2 .edit-modal__input:focus {
+    outline: none;
+    border-color: #B08D57;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.18);
+}
+.edit-modal--v2 .edit-modal__area-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+@media (max-width: 640px) {
+    .edit-modal--v2 .edit-modal__area-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.edit-modal--v2 .edit-modal__area-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 10px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1.5px solid rgba(36, 37, 42, 0.1);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #24252A;
+    user-select: none;
+}
+.edit-modal--v2 .edit-modal__area-pill input { display: none; }
+.edit-modal--v2 .edit-modal__area-pill:hover {
+    border-color: rgba(176, 141, 87, 0.55);
+    background: rgba(255, 255, 255, 0.85);
+    transform: translateY(-1px);
+}
+.edit-modal--v2 .edit-modal__area-pill.is-selected {
+    background: linear-gradient(135deg, #B08D57 0%, #8A6C1F 100%);
+    border-color: #7A5A1F;
+    color: #FAF6ED;
+    box-shadow: 0 6px 14px -6px rgba(176, 141, 87, 0.55);
+    transform: translateY(-1px);
+}
+.edit-modal--v2 .edit-modal__area-icon {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+.edit-modal--v2 .edit-modal__hint {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: rgba(36, 37, 42, 0.55);
+    font-style: italic;
+    font-family: "Libre Baskerville", Georgia, serif;
+    line-height: 1.4;
+}
+.edit-modal--v2 .edit-modal__hint-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: rgba(176, 141, 87, 0.18);
+    color: #7A5A1F;
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-style: normal;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.edit-modal--v2 .edit-modal__editor-wrap {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(36, 37, 42, 0.1);
+    border-radius: 12px;
+    padding: 4px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.edit-modal--v2 .edit-modal__editor-wrap:focus-within {
+    border-color: #B08D57;
+    box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.14);
+}
+.edit-modal--v2 .edit-modal__err {
+    color: #B22222;
+    font-size: 0.85rem;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    padding: 4px 0;
+}
+.edit-modal--v2 .edit-modal__err:empty { display: none; }
+.edit-modal--v2 .edit-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 32px 20px;
+    background: linear-gradient(0deg, rgba(243, 236, 221, 0.9), transparent);
+    border-top: 1px solid rgba(36, 37, 42, 0.08);
+    position: sticky;
+    bottom: 0;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.edit-modal--v2 .edit-modal__btn {
+    padding: 11px 22px;
+    border-radius: 999px;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1.5px solid transparent;
+}
+.edit-modal--v2 .edit-modal__btn--ghost {
+    background: transparent;
+    color: rgba(36, 37, 42, 0.65);
+    border-color: rgba(36, 37, 42, 0.15);
+}
+.edit-modal--v2 .edit-modal__btn--ghost:hover {
+    background: rgba(36, 37, 42, 0.06);
+    color: #24252A;
+    border-color: rgba(36, 37, 42, 0.3);
+}
+.edit-modal--v2 .edit-modal__btn--primary {
+    background: linear-gradient(135deg, #24252A 0%, #3a3b40 100%);
+    color: #F1D48A;
+    border-color: #24252A;
+    box-shadow:
+        0 4px 12px -4px rgba(36, 37, 42, 0.45),
+        0 0 0 1px rgba(176, 141, 87, 0.25) inset;
+}
+.edit-modal--v2 .edit-modal__btn--primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow:
+        0 8px 20px -6px rgba(36, 37, 42, 0.55),
+        0 0 0 1px rgba(176, 141, 87, 0.4) inset;
+    color: #F5D77E;
+}
+.edit-modal--v2 .edit-modal__btn--primary:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+@media (max-width: 640px) {
+    .edit-modal--v2 { padding: 12px 8px; }
+    .edit-modal--v2 .edit-modal__panel { border-radius: 14px; }
+    .edit-modal--v2 .edit-modal__header,
+    .edit-modal--v2 .edit-modal__body,
+    .edit-modal--v2 .edit-modal__footer { padding-left: 20px; padding-right: 20px; }
+    .edit-modal--v2 .edit-modal__title { font-size: 1.4rem; }
+}
+
+
+/* ============================================================
    Office cards — with cover thumb, owner actions, pagination
    ============================================================ */
 .office-item {

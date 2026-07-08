@@ -50,6 +50,21 @@
 
       <div id="rl-status" class="reading-list-status" data-testid="rl-status" hidden></div>
 
+      <div class="reading-list-searchbar" data-testid="rl-searchbar" hidden>
+        <label class="rl-searchbar__field">
+          <span class="rl-searchbar__icon" aria-hidden="true">🔍</span>
+          <input
+            type="search"
+            id="rl-search"
+            placeholder="Buscar nesta lista…"
+            data-testid="rl-search"
+            aria-label="Buscar nesta lista"
+            autocomplete="off"
+          />
+          <button type="button" class="rl-searchbar__clear" data-testid="rl-search-clear" data-role="search-clear" aria-label="Limpar busca" hidden>×</button>
+        </label>
+      </div>
+
       <div class="reading-list-toolbar" data-testid="rl-toolbar" hidden>
         <label class="rl-toolbar__checkbox">
           <input type="checkbox" data-testid="rl-select-all" data-role="select-all" />

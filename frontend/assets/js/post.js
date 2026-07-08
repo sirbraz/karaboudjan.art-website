@@ -257,59 +257,90 @@ async function renderOwnerActions(p) {
 function openEditModal(p) {
   document.querySelectorAll(".edit-modal").forEach((m) => m.remove());
   const modal = document.createElement("div");
-  modal.className = "edit-modal";
+  modal.className = "edit-modal edit-modal--v2";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   modal.dataset.testid = "post-edit-modal";
+  const AREAS = [
+    { key: "books",  label: "Livros",  icon: "📖" },
+    { key: "films",  label: "Filmes",  icon: "🎬" },
+    { key: "series", label: "Séries",  icon: "📺" },
+    { key: "people", label: "Pessoas", icon: "👤" },
+  ];
+  const areaPills = AREAS.map((a) => `
+    <label class="edit-modal__area-pill ${p.area === a.key ? "is-selected" : ""}" data-testid="post-edit-area-${a.key}">
+      <input type="radio" name="post-edit-area" value="${a.key}" ${p.area === a.key ? "checked" : ""} />
+      <span class="edit-modal__area-icon" aria-hidden="true">${a.icon}</span>
+      <span class="edit-modal__area-label">${a.label}</span>
+    </label>
+  `).join("");
+
   modal.innerHTML = `
     <div class="edit-modal__backdrop" data-close></div>
-    <div class="edit-modal__panel">
-      <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
-      <h3>Editar publicação</h3>
-      <div class="office-form__row">
-        <label>Título</label>
-        <input type="text" class="input" id="post-edit-title" value="${esc(p.title || "")}" data-testid="post-edit-title" />
-      </div>
-      <div class="office-form__row">
-        <label>Categoria (área)</label>
-        <select class="input" id="post-edit-area" data-testid="post-edit-area">
-          <option value="books"  ${p.area === "books"  ? "selected" : ""}>Livros</option>
-          <option value="films"  ${p.area === "films"  ? "selected" : ""}>Filmes</option>
-          <option value="series" ${p.area === "series" ? "selected" : ""}>Séries</option>
-          <option value="people" ${p.area === "people" ? "selected" : ""}>Pessoas</option>
-        </select>
-        <span class="office-form__hint">Você só pode escolher áreas que estão liberadas no seu perfil de curador.</span>
-      </div>
-      <div class="office-form__row">
-        <label>Corpo</label>
-        <div id="post-edit-mount" data-testid="post-edit-mount"></div>
-      </div>
-      <div class="office-form__row post-edit-cover-row">
-        <label>Capa do artigo</label>
-        <div class="post-edit-cover" data-testid="post-edit-cover-widget">
-          <div class="post-edit-cover__preview" id="post-edit-cover-preview" aria-live="polite"></div>
-          <div class="post-edit-cover__actions">
-            <label class="post-edit-cover__btn" data-testid="post-edit-cover-choose">
-              <span aria-hidden="true">📷</span>
-              <span id="post-edit-cover-btn-label">Escolher capa</span>
-              <input type="file" accept="image/*" id="post-edit-cover-file" data-testid="post-edit-cover-file" hidden />
-            </label>
-            <button type="button" class="post-edit-cover__btn post-edit-cover__btn--muted" id="post-edit-cover-remove" data-testid="post-edit-cover-remove" hidden>
-              Remover capa
-            </button>
-          </div>
-          <span class="post-edit-cover__hint" id="post-edit-cover-hint" aria-live="polite"></span>
-          <!-- Hidden field carries the current value (URL or empty) that
-               will be sent on save. Cannot be edited by hand — the
-               uploader/remove buttons are the only way to change it. -->
-          <input type="hidden" id="post-edit-cover" value="${esc(p.cover_image || "")}" data-testid="post-edit-cover" />
+    <div class="edit-modal__panel" data-testid="post-edit-panel">
+      <header class="edit-modal__header">
+        <div class="edit-modal__eyebrow">
+          <span class="edit-modal__eyebrow-dot" aria-hidden="true"></span>
+          Editando publicação
         </div>
+        <h3 class="edit-modal__title">Refine seu artigo</h3>
+        <p class="edit-modal__subtitle">Aperfeiçoe o texto, a categoria ou a capa. Cada mudança gera um registro <em>editado em</em>.</p>
+        <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
+      </header>
+
+      <div class="edit-modal__body">
+        <div class="edit-modal__field">
+          <label class="edit-modal__label" for="post-edit-title">Título</label>
+          <input type="text" class="edit-modal__input" id="post-edit-title" value="${esc(p.title || "")}" placeholder="Um título memorável…" data-testid="post-edit-title" />
+        </div>
+
+        <div class="edit-modal__field">
+          <span class="edit-modal__label">Categoria</span>
+          <div class="edit-modal__area-grid" role="radiogroup" aria-label="Categoria do artigo" data-testid="post-edit-area-group">
+            ${areaPills}
+            <input type="hidden" id="post-edit-area" value="${esc(p.area || "")}" data-testid="post-edit-area" />
+          </div>
+          <span class="edit-modal__hint">
+            <span class="edit-modal__hint-icon" aria-hidden="true">ⓘ</span>
+            Escolha apenas áreas liberadas no seu perfil de curador — o servidor valida ao salvar.
+          </span>
+        </div>
+
+        <div class="edit-modal__field">
+          <label class="edit-modal__label">Corpo do artigo</label>
+          <div class="edit-modal__editor-wrap">
+            <div id="post-edit-mount" data-testid="post-edit-mount"></div>
+          </div>
+        </div>
+
+        <div class="edit-modal__field">
+          <label class="edit-modal__label">Capa do artigo</label>
+          <div class="post-edit-cover" data-testid="post-edit-cover-widget">
+            <div class="post-edit-cover__preview" id="post-edit-cover-preview" aria-live="polite"></div>
+            <div class="post-edit-cover__actions">
+              <label class="post-edit-cover__btn" data-testid="post-edit-cover-choose">
+                <span aria-hidden="true">📷</span>
+                <span id="post-edit-cover-btn-label">Escolher capa</span>
+                <input type="file" accept="image/*" id="post-edit-cover-file" data-testid="post-edit-cover-file" hidden />
+              </label>
+              <button type="button" class="post-edit-cover__btn post-edit-cover__btn--muted" id="post-edit-cover-remove" data-testid="post-edit-cover-remove" hidden>
+                Remover capa
+              </button>
+            </div>
+            <span class="post-edit-cover__hint" id="post-edit-cover-hint" aria-live="polite"></span>
+            <input type="hidden" id="post-edit-cover" value="${esc(p.cover_image || "")}" data-testid="post-edit-cover" />
+          </div>
+        </div>
+
+        <span class="auth-error edit-modal__err" id="post-edit-err" data-testid="post-edit-err"></span>
       </div>
-      <span class="auth-error" id="post-edit-err"></span>
-      <div class="edit-modal__actions">
-        <button type="button" class="post-view__owner-btn" data-close data-testid="post-edit-cancel">Cancelar</button>
-        <button type="button" class="post-view__owner-btn post-view__owner-btn--primary" id="post-edit-save" data-testid="post-edit-save">Salvar alterações</button>
-      </div>
+
+      <footer class="edit-modal__footer">
+        <button type="button" class="edit-modal__btn edit-modal__btn--ghost" data-close data-testid="post-edit-cancel">Cancelar</button>
+        <button type="button" class="edit-modal__btn edit-modal__btn--primary" id="post-edit-save" data-testid="post-edit-save">
+          <span aria-hidden="true">✓</span> Salvar alterações
+        </button>
+      </footer>
     </div>
   `;
   document.body.appendChild(modal);
@@ -317,6 +348,20 @@ function openEditModal(p) {
     initialHtml: p.body || "",
     placeholder: "Escreva sua publicação…",
     testid: "post-edit-body-surface",
+  });
+
+  // Category pills — radio group. Selecting a pill updates the hidden
+  // #post-edit-area input that the save handler reads. Visual state is
+  // driven by the .is-selected class.
+  const areaGroup = modal.querySelector('[data-testid="post-edit-area-group"]');
+  const areaHidden = modal.querySelector("#post-edit-area");
+  areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const val = pill.querySelector("input").value;
+      areaGroup.querySelectorAll(".edit-modal__area-pill").forEach((p2) => p2.classList.toggle("is-selected", p2 === pill));
+      areaGroup.querySelectorAll("input[type=radio]").forEach((r) => (r.checked = r.value === val));
+      areaHidden.value = val;
+    });
   });
 
   // Cover uploader/remover — writes to the hidden #post-edit-cover input.
@@ -368,9 +413,11 @@ function openEditModal(p) {
     }
 
     const payload = {};
+    const area = modal.querySelector("#post-edit-area").value;
     if (title !== p.title) payload.title = title;
     if (sanitizeHtml(body) !== sanitizeHtml(p.body || "")) payload.body = body;
     if (cover !== (p.cover_image || "")) payload.cover_image = cover;
+    if (area && area !== p.area) payload.area = area;
     if (!Object.keys(payload).length) { close(); return; }
     saveBtn.disabled = true;
     const r = await apiFetch(`/posts/${p.id}`, { method: "PATCH", body: JSON.stringify(payload) });

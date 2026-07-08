@@ -102,6 +102,80 @@
 .reading-list-status.is-ok    { background: rgba(76, 175, 80, 0.12);  color: #2E7D32; border: 1px solid rgba(76, 175, 80, 0.25); }
 .reading-list-status.is-error { background: rgba(200, 60, 60, 0.10);  color: #B22222; border: 1px solid rgba(200, 60, 60, 0.25); }
 
+/* Searchbar ---------------------------------------------------------- */
+.reading-list-searchbar {
+    margin: 0 0 14px;
+}
+.rl-searchbar__field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px 4px 14px;
+    background: #FAF6ED;
+    border: 1px solid rgba(36, 37, 42, 0.12);
+    border-radius: 999px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.rl-searchbar__field:focus-within {
+    border-color: var(--rl-accent, #B08D57);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(176, 141, 87, 0.14);
+}
+.rl-searchbar__icon {
+    color: rgba(36, 37, 42, 0.45);
+    font-size: 0.95rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.rl-searchbar__field input {
+    flex: 1;
+    border: 0;
+    outline: none;
+    background: transparent;
+    padding: 10px 4px;
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 0.95rem;
+    color: #24252A;
+}
+.rl-searchbar__field input::placeholder {
+    color: rgba(36, 37, 42, 0.4);
+    font-style: italic;
+}
+.rl-searchbar__clear {
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    color: rgba(36, 37, 42, 0.5);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.rl-searchbar__clear:hover {
+    background: rgba(36, 37, 42, 0.08);
+    color: #24252A;
+}
+
+/* Empty search state (fills the grid area when no matches) */
+.rl-search-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 48px 24px;
+    color: rgba(36, 37, 42, 0.55);
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-style: italic;
+    font-size: 0.95rem;
+}
+.rl-search-empty strong {
+    color: #24252A;
+    font-style: normal;
+}
+
 /* Grid --------------------------------------------------------------- */
 .reading-list-grid {
     display: grid;

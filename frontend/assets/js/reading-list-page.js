@@ -52,11 +52,24 @@ let currentPage = (() => {
   return Number.isFinite(raw) && raw >= 1 ? raw : 1;
 })();
 
-const totalPages = () => Math.max(1, Math.ceil(currentOrder.length / PAGE_SIZE));
+const totalPages = () => Math.max(1, Math.ceil(filteredOrder().length / PAGE_SIZE));
 const pageSlice  = () => {
   const start = (currentPage - 1) * PAGE_SIZE;
-  return currentOrder.slice(start, start + PAGE_SIZE);
+  return filteredOrder().slice(start, start + PAGE_SIZE);
 };
+
+// Client-side filter — matches title (from bookSnapshots) OR book_id if
+// snapshot is missing. Case-insensitive substring. Empty query = all books.
+let searchQuery = "";
+function filteredOrder() {
+  if (!searchQuery) return currentOrder;
+  const q = searchQuery.toLowerCase();
+  return currentOrder.filter((bid) => {
+    const snap = bookSnapshots[bid];
+    const title = (snap?.name || "").toLowerCase();
+    return title.includes(q) || bid.toLowerCase().includes(q);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Init: guard invalid params, require auth, then load data.
@@ -126,25 +139,43 @@ function renderGrid() {
   // we don't pollute the history stack with side-effects of mutations).
   if (before !== currentPage) syncUrlToPage({ push: false });
 
-  T("rl-grid").innerHTML = pageSlice().map((bid) => bookCardHTML(bid)).join("");
+  const slice = pageSlice();
+  T("rl-grid").innerHTML = slice.map((bid) => bookCardHTML(bid)).join("");
+
+  // Empty search state — the list has books but the query matched none.
+  const hasSearchNoMatch = searchQuery && currentOrder.length > 0 && slice.length === 0;
+  if (hasSearchNoMatch) {
+    T("rl-grid").innerHTML = `
+      <div class="rl-search-empty" data-testid="rl-search-empty">
+        <p>Nenhum livro nesta lista corresponde a <strong>“${escapeHtml(searchQuery)}”</strong>.</p>
+      </div>
+    `;
+  }
 
   // Purge stale selections (books that no longer exist in this list)
   for (const bid of Array.from(selected)) {
     if (!currentOrder.includes(bid)) selected.delete(bid);
   }
-  // Toolbar visible whenever the list has at least 1 book (so the owner can
-  // discover the bulk feature). Actionbar only shows when a selection exists.
+  // Toolbar + searchbar visible whenever the list has ≥1 book.
   T("rl-toolbar").hidden = currentOrder.length === 0;
+  T("rl-searchbar").hidden = currentOrder.length === 0;
 
   // Pagination visibility + indicator update.
   const pag = T("rl-pagination");
-  pag.hidden = pages <= 1;
+  pag.hidden = pages <= 1 || hasSearchNoMatch;
   T("rl-page-indicator").textContent = `${currentPage} / ${pages}`;
   pag.querySelector('[data-role="page-prev"]').disabled = currentPage <= 1;
   pag.querySelector('[data-role="page-next"]').disabled = currentPage >= pages;
 
   wireCards();
   updateSelectionUI();
+}
+
+// Basic HTML escape for user-supplied strings dropped into templates.
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 function bookCardHTML(bookId) {
@@ -628,12 +659,41 @@ function wireKeyboardShortcuts() {
   });
 }
 
+function wireSearch() {
+  const input = T("rl-search");
+  const clearBtn = document.querySelector('[data-role="search-clear"]');
+  if (!input || !clearBtn) return;
+
+  // 200ms debounce → filter cards without hitting the network (all data is
+  // already in `bookSnapshots`). Empty query resets pagination to page 1.
+  let debounceTimer = null;
+  const apply = () => {
+    const raw = input.value.trim();
+    if (raw === searchQuery) return;
+    searchQuery = raw;
+    currentPage = 1;
+    clearBtn.hidden = !raw;
+    renderGrid();
+  };
+  input.addEventListener("input", () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(apply, 200);
+  });
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    if (debounceTimer) clearTimeout(debounceTimer);
+    apply();
+    input.focus();
+  });
+}
+
 // One-time wiring for the toolbar + actionbar. Cards will call
 // updateSelectionUI() to sync counts and toggle bar visibility.
 wireBulkToolbar();
 wireBulkActionbar();
 wirePagination();
 wireKeyboardShortcuts();
+wireSearch();
 
 // ---------------------------------------------------------------------------
 // Status toast (auto-dismiss).
