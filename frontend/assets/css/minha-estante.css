@@ -130,6 +130,23 @@
     box-shadow: 0 12px 32px -20px rgba(0,30,45,0.25);
     transform: translateY(-2px);
 }
+/* Stretched-link — makes the entire card clickable via the title's <a>,
+ * while inner interactive elements (add-to-collection, unfav, author link)
+ * stay clickable via z-index layering. */
+.shelf-card--clickable { cursor: pointer; }
+.shelf-card--clickable .shelf-card__title-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+.shelf-card--clickable .shelf-card__actions,
+.shelf-card--clickable .shelf-card__author,
+.shelf-card--clickable .shelf-card__cover-link {
+    position: relative;
+    z-index: 2;
+}
 .shelf-card__cover {
     aspect-ratio: 16 / 9;
     background: linear-gradient(135deg, #0088A9, #24252A);

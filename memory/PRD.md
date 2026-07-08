@@ -967,6 +967,32 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+## Iter39 (2026-02-08) — Gestão de itens em coleção pelo dono + Bulk Fiscalização + fixes
+### Novas features
+- **Gerenciamento de itens da coleção (dono)**:
+  - Toolbar "Gerenciar itens" com botão "+ Adicionar item" no topo do grid da coleção.
+  - Modal `openAddItemModal` lista os itens salvos do usuário (`/favorites/me`) com busca por título; badge "✓ Já na coleção" para os já presentes; ao adicionar mostra "✓ Adicionado" e flag `modal._changed=true` para recarregar a página no fechamento.
+  - Botão × discreto no canto superior direito de cada card (visível no hover do dono) para remover item — usa `DELETE /collections/{id}/items/{post_id}`, com `confirmDialog` de segurança.
+- **Modo Seleção em massa na Fiscalização** (Admin):
+  - Toolbar `fisc-bulk-bar` com botão "Selecionar" que ativa o modo; ao ativar aparecem: contador, "Selecionar página", "Limpar", "Arquivar", "Desarquivar", "Excluir".
+  - Grid da linha adiciona 4ª coluna (28px) para checkbox quando `.fisc-item--selectable` — layout responsivo colapsa para 2 colunas em <640px.
+  - Ações em lote via `Promise.all` de PATCH/DELETE; recarrega apenas o listing (sem full page reload).
+- **Paginação Fiscalização** — 20 posts por página; setas prev/next embaixo; apenas re-renderiza o listing (mantém abas/header intactos).
+- **Editor de post — categoria/área editável**: adicionado `<select>` de área (books/films/series/people) no modal Editar publicação; backend já aceita `area` no PATCH `/posts/{id}` (P1).
+
+### Bug fixes
+- **Minha Estante** cards agora clicáveis inteiros (stretched-link CSS `::after` no `.shelf-card--clickable`); botões internos preservados via `z-index:2`.
+- **Popover "Adicionar à coleção"** — clique em item já presente agora mostra toast "Já está em X" (antes o botão disabled bloqueava o clique sem feedback); toast também aparece em erro de API.
+- **z-index do confirmDialog** (`.ui-modal`) subiu de 260 → **7000**, agora fica ACIMA do modal "Editar coleção" (z-index 5000) que estava cobrindo o popup de confirmação de troca de área.
+- **Trending esta semana**: cards mostram triângulos de voto (▲ verde para score ≥ 0, ▼ vermelho para negativo) ao lado dos outros stats. Também removido `author_image` do fallback do background dos podium cards (evita o mesmo avatar borrado em todos os 3).
+- **CSS Fiscalização — modo seleção**: grid `1fr auto auto` → `28px 1fr auto auto` quando selectable + responsive 2-col grid abaixo de 640px.
+
+### Não implementado nesta sessão (aguardando priorização do usuário)
+- **Rebrand Favoritos → Salvos** (escopo grande: ~30+ arquivos, tanto backend `FAV_COL`/`favorite_count` quanto frontend em toda UI).
+- **Sistema de Badges/Conquistas** no perfil (nova collection Firestore, modelo, endpoints, UI de aba, seletor de badge exibido).
+- **Reforma "Livros" na Estante como listas de leitura** (Já li / Lendo / Quero ler / Parei de ler) — precisa novo modelo `book_status` no backend + UI que não é apenas de favoritos por área.
+- **Página Contato ativa** com feed moderado (filtros de palavrão / info sensível, opção anônimo/username).
+
 ## Iter38 (2026-02-07) — Minha Estante, Curador de Plantão, Cropper na edição
 ### Novas features
 - **Minha Estante** (rebrand de Favoritos): página `/pages/favorites.html` reescrita como estante pessoal com 5 seções — Livros, Filmes, Séries, Pessoas, Minhas coleções. Cada seção é um **carrossel horizontal** com 4 cards por viewport e setas prev/next (scroll snap CSS). Cada card de favorito tem:

@@ -265,9 +265,18 @@
   background: #fff;
   border: 1px solid #E5E7EB;
   border-radius: 10px;
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+/* When selection mode is on, add a fixed checkbox column on the left.
+ * Grid template becomes: [check][meta 1fr][status auto][actions auto]. */
+.fisc-item--selectable {
+  grid-template-columns: 28px 1fr auto auto;
 }
 .fisc-item:hover { box-shadow: 0 6px 18px -10px rgba(0,0,0,0.2); }
+.fisc-item.is-selected {
+  background: rgba(0,136,169,0.06);
+  border-color: rgba(0,136,169,0.5);
+}
 .fisc-item__meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .fisc-item__title { font-family: "Libre Baskerville", Georgia, serif; font-size: 1rem; color: #24252A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fisc-item__sub { color: #6B7280; font-size: 0.8rem; }
@@ -314,6 +323,144 @@ button.fisc-status--action:hover > .fisc-status__hover,
 button.fisc-status--action:focus-visible > .fisc-status__hover   { opacity: 1; }
 button.fisc-status--action.is-working { opacity: 0.6; cursor: wait; }
 button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
+
+/* ============================================================
+   Fiscalização — bulk-selection toolbar + pagination
+   ============================================================ */
+.fisc-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  margin: 6px 0 8px;
+  flex-wrap: wrap;
+}
+.fisc-bulk-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: #fff;
+  color: #24252A;
+  border: 1px solid #E5E7EB;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.fisc-bulk-toggle:hover { border-color: #24252A; background: #F9FAFB; }
+.fisc-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: rgba(0,136,169,0.06);
+  border: 1px solid rgba(0,136,169,0.25);
+  border-radius: 999px;
+}
+.fisc-bulk-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #005e73;
+  padding: 0 6px;
+}
+.fisc-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  background: #fff;
+  color: #24252A;
+  border: 1px solid #E5E7EB;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.fisc-bulk-btn:hover { border-color: #24252A; background: #F9FAFB; }
+.fisc-bulk-btn--primary { background: #0088A9; color: #fff; border-color: #0088A9; }
+.fisc-bulk-btn--primary:hover { background: #006a86; border-color: #006a86; color: #fff; }
+.fisc-bulk-btn--danger { color: #B91C1C; border-color: rgba(185,28,28,0.35); }
+.fisc-bulk-btn--danger:hover { background: #FEF2F2; border-color: #B91C1C; }
+.fisc-bulk-btn:disabled { opacity: 0.55; cursor: wait; }
+
+/* Checkbox column in list rows — fixed narrow column, centered vertically */
+.fisc-item__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fisc-item__check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #0088A9;
+  margin: 0;
+}
+/* Responsive: on small screens, actions wrap under the meta and status.
+ * Grid collapses to 2 columns with the checkbox pinned top-left. */
+@media (max-width: 640px) {
+  .fisc-item {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "meta   status"
+      "actions actions";
+  }
+  .fisc-item--selectable {
+    grid-template-columns: 24px 1fr auto;
+    grid-template-areas:
+      "check  meta   status"
+      "check  actions actions";
+  }
+  .fisc-item__check    { grid-area: check;   align-self: center; }
+  .fisc-item__meta     { grid-area: meta; }
+  .fisc-status         { grid-area: status; justify-self: end; }
+  .fisc-item__actions  { grid-area: actions; justify-content: flex-end; margin-top: 4px; }
+}
+
+/* Pagination footer */
+.fisc-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 0 4px;
+}
+.fisc-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px; height: 36px;
+  background: #fff;
+  color: #24252A;
+  border: 1px solid #E5E7EB;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.fisc-page-btn:hover:not(:disabled) {
+  background: #24252A;
+  color: #fff;
+  border-color: #24252A;
+  transform: translateY(-1px);
+}
+.fisc-page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.fisc-page-info {
+  color: #6B7280;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-width: 140px;
+  text-align: center;
+}
 .fisc-status--trash     { background: rgba(239,68,68,0.10);   color: #991B1B; border: 1px solid rgba(239,68,68,0.28); }
 .fisc-status--trash.is-urgent { background: rgba(239,68,68,0.22); animation: fisc-pulse 1.4s ease-in-out infinite; }
 .fisc-status--trash.is-expired { background: #7f1d1d; color: #fff; }

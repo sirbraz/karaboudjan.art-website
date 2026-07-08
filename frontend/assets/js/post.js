@@ -271,6 +271,16 @@ function openEditModal(p) {
         <input type="text" class="input" id="post-edit-title" value="${esc(p.title || "")}" data-testid="post-edit-title" />
       </div>
       <div class="office-form__row">
+        <label>Categoria (área)</label>
+        <select class="input" id="post-edit-area" data-testid="post-edit-area">
+          <option value="books"  ${p.area === "books"  ? "selected" : ""}>Livros</option>
+          <option value="films"  ${p.area === "films"  ? "selected" : ""}>Filmes</option>
+          <option value="series" ${p.area === "series" ? "selected" : ""}>Séries</option>
+          <option value="people" ${p.area === "people" ? "selected" : ""}>Pessoas</option>
+        </select>
+        <span class="office-form__hint">Você só pode escolher áreas que estão liberadas no seu perfil de curador.</span>
+      </div>
+      <div class="office-form__row">
         <label>Corpo</label>
         <div id="post-edit-mount" data-testid="post-edit-mount"></div>
       </div>

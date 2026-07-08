@@ -11,7 +11,9 @@ const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", peopl
 function renderCard(p, rank) {
   const link = `pages/post.html?id=${encodeURIComponent(p.id)}`;
   const areaLabel = AREA_LABELS[p.area] || p.area || "";
-  const cover = p.cover_image || p.book_cover || p.author_image || "";
+  // Only real article/book covers — author avatars are excluded to prevent
+  // the same face blurring across all 3 podium slots.
+  const cover = p.cover_image || p.book_cover || "";
   const bg = cover
     ? `background-image:url('${cover.startsWith('/api/') ? cover : proxied(cover, { w: 900, q: 82 })}');`
     : "";
@@ -20,8 +22,13 @@ function renderCard(p, rank) {
     : `<span class="trending-card__avatar trending-card__avatar--initial">${(p.author_name || p.author_username || '?').trim().slice(0,1).toUpperCase()}</span>`;
   const badge = p.author_is_curator
     ? `<span class="curator-badge curator-badge--inline">${CURATOR_SVG}</span>`
-    : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span>` : "");
+    : (p.author_verified ? `<span class="verified-badge verified-badge--inline">${VERIFIED_SVG}</span> ` : "");
   const shortTitle = p.title && p.title.length > 90 ? p.title.slice(0, 90).trim() + "…" : (p.title || "");
+  // Vote score with triangles: score >= 0 → ▲ (positive), score < 0 → ▼
+  const voteScore = Number(p.vote_score) || 0;
+  const voteIsNeg = voteScore < 0;
+  const voteLabel = `${voteIsNeg ? "▼" : "▲"} ${Math.abs(voteScore)}`;
+  const voteCls = voteIsNeg ? "th-vote th-vote--neg" : "th-vote th-vote--pos";
   return `
     <a class="trending-card" href="${link}" style="${bg}" data-testid="trending-card-${p.id}" data-rank="${rank}">
       <div class="trending-card__rank">#${rank}</div>
@@ -38,7 +45,8 @@ function renderCard(p, rank) {
           </span>
         </div>
         <div class="trending-card__stats" data-testid="trending-stats-${p.id}">
-          <span aria-label="${p.favorite_count || 0} favoritos">❤ ${p.favorite_count || 0}</span>
+          <span class="${voteCls}" aria-label="pontuação ${voteScore >= 0 ? 'positiva' : 'negativa'} ${voteScore}">${voteLabel}</span>
+          <span aria-label="${p.favorite_count || 0} salvos">❤ ${p.favorite_count || 0}</span>
           <span aria-label="${p.comment_count || 0} comentários">💬 ${p.comment_count || 0}</span>
           <span aria-label="${p.share_count || 0} compartilhamentos" class="th-share">${SHARE_SVG} ${p.share_count || 0}</span>
         </div>

@@ -92,8 +92,33 @@
             </select>
           </label>
         </div>
+
+        <!-- Bulk selection toolbar — enters selection mode; buttons act on
+             every checked row at once. Hidden until "Selecionar" is toggled. -->
+        <div class="fisc-bulk-bar" id="fisc-bulk-bar" data-testid="fisc-bulk-bar">
+          <button class="fisc-bulk-toggle" type="button" data-role="fisc-toggle-select" data-testid="fisc-toggle-select">
+            <span data-toggle-label>◻ Selecionar</span>
+          </button>
+          <div class="fisc-bulk-actions" data-role="fisc-bulk-actions" hidden>
+            <span class="fisc-bulk-count" data-testid="fisc-bulk-count">0 selecionados</span>
+            <button class="fisc-bulk-btn" type="button" data-role="fisc-select-all-page" data-testid="fisc-select-all-page">Selecionar página</button>
+            <button class="fisc-bulk-btn" type="button" data-role="fisc-clear-selection" data-testid="fisc-clear-selection">Limpar</button>
+            <button class="fisc-bulk-btn fisc-bulk-btn--primary" type="button" data-role="fisc-bulk-archive" data-testid="fisc-bulk-archive">📦 Arquivar</button>
+            <button class="fisc-bulk-btn fisc-bulk-btn--primary" type="button" data-role="fisc-bulk-unarchive" data-testid="fisc-bulk-unarchive">↺ Desarquivar</button>
+            <button class="fisc-bulk-btn fisc-bulk-btn--danger" type="button" data-role="fisc-bulk-delete" data-testid="fisc-bulk-delete">🗑 Excluir</button>
+          </div>
+        </div>
+
         <div class="fisc-list" id="fisc-list" data-testid="fisc-list">
           <div class="fisc-loading">Carregando…</div>
+        </div>
+
+        <!-- Pagination controls: 20 posts per page. Only re-renders the list;
+             the rest of the office page (tabs, header) stays put. -->
+        <div class="fisc-pagination" id="fisc-pagination" data-testid="fisc-pagination" hidden>
+          <button class="fisc-page-btn" type="button" data-role="fisc-prev" data-testid="fisc-prev-page" aria-label="Página anterior">←</button>
+          <span class="fisc-page-info" data-role="fisc-info" data-testid="fisc-page-info">1 / 1</span>
+          <button class="fisc-page-btn" type="button" data-role="fisc-next" data-testid="fisc-next-page" aria-label="Próxima página">→</button>
         </div>
       </section>
     </main>

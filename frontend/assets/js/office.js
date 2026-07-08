@@ -582,6 +582,11 @@ let currentFiscFilter = "all";
 let currentFiscCurator = "";  // "" = all curators
 let fiscPosts = [];
 let fiscCountdownTimer = null;
+// Fiscalização — paginação + modo seleção
+const FISC_PAGE_SIZE = 20;
+let fiscPage = 1;
+let fiscSelectionMode = false;
+const fiscSelected = new Set();
 
 async function loadFiscalization() {
   const listEl = document.getElementById("fisc-list");
@@ -593,6 +598,8 @@ async function loadFiscalization() {
     if (!r.ok) throw new Error("fail");
     fiscPosts = (await r.json()).results || [];
     populateCuratorFilter();
+    fiscPage = 1;
+    fiscSelected.clear();
     renderFiscList();
     if (fiscCountdownTimer) clearInterval(fiscCountdownTimer);
     fiscCountdownTimer = setInterval(updateFiscCountdowns, 1000);
@@ -660,17 +667,29 @@ function updateFiscCountdowns() {
 
 function renderFiscList() {
   const listEl = document.getElementById("fisc-list");
+  const pagWrap = document.getElementById("fisc-pagination");
   const visible = currentFiscCurator
     ? fiscPosts.filter((p) => (p.author_username || "") === currentFiscCurator)
     : fiscPosts;
+
   if (!visible.length) {
     const msg = currentFiscCurator
       ? `Nenhum post de @${currentFiscCurator} nesta categoria.`
       : "Nenhum post nesta categoria.";
     listEl.innerHTML = `<div class="fisc-loading" data-testid="fisc-empty">${escapeHtml(msg)}</div>`;
+    if (pagWrap) pagWrap.hidden = true;
+    updateBulkBar();
     return;
   }
-  listEl.innerHTML = visible.map((p) => {
+
+  // Pagination — 20 per page, controls at the bottom
+  const totalPages = Math.max(1, Math.ceil(visible.length / FISC_PAGE_SIZE));
+  if (fiscPage > totalPages) fiscPage = totalPages;
+  if (fiscPage < 1) fiscPage = 1;
+  const start = (fiscPage - 1) * FISC_PAGE_SIZE;
+  const slice = visible.slice(start, start + FISC_PAGE_SIZE);
+
+  listEl.innerHTML = slice.map((p) => {
     let statusPill, actions;
     if (p.pending_delete_at) {
       const { label, cls } = fmtGrace(p.pending_delete_at);
@@ -679,9 +698,6 @@ function renderFiscList() {
         <button class="fisc-btn fisc-btn--restore" data-post="${p.id}" data-action="restore" data-testid="fisc-restore-${p.id}">↺ Restaurar</button>
         <button class="fisc-btn fisc-btn--purge" data-post="${p.id}" data-action="purge" data-testid="fisc-purge-${p.id}">⚡ Purgar agora</button>`;
     } else if (p.archived) {
-      // Admin-facing swap: pill shows "Arquivado" by default; on hover/focus
-      // it morphs into a "↺ Desarquivar" action. This is a real <button>
-      // so keyboard users (Tab + Enter) can also trigger it.
       statusPill = `<button type="button" class="fisc-status fisc-status--archived fisc-status--action" data-post="${p.id}" data-action="unarchive" data-testid="fisc-status-${p.id}" title="Clique para desarquivar" aria-label="Arquivado — clique para desarquivar">
         <span class="fisc-status__default">📦 Arquivado</span>
         <span class="fisc-status__hover">↺ Desarquivar</span>
@@ -691,8 +707,16 @@ function renderFiscList() {
       statusPill = `<span class="fisc-status fisc-status--published" data-testid="fisc-status-${p.id}">✅ Publicado</span>`;
       actions = `<a class="fisc-btn" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="fisc-open-${p.id}">Abrir</a>`;
     }
+    const checkbox = fiscSelectionMode
+      ? `<label class="fisc-item__check">
+           <input type="checkbox" data-role="fisc-row-check" data-post="${p.id}"
+                  ${fiscSelected.has(p.id) ? 'checked' : ''}
+                  data-testid="fisc-row-check-${p.id}" />
+         </label>`
+      : "";
     return `
-      <article class="fisc-item" data-testid="fisc-item-${p.id}">
+      <article class="fisc-item ${fiscSelectionMode ? 'fisc-item--selectable' : ''} ${fiscSelected.has(p.id) ? 'is-selected' : ''}" data-testid="fisc-item-${p.id}" data-post="${p.id}">
+        ${checkbox}
         <div class="fisc-item__meta">
           <strong class="fisc-item__title">${escapeHtml(p.title || "(sem título)")}</strong>
           <span class="fisc-item__sub">@${escapeHtml(p.author_username || "")} · ${AREA_LABEL[p.area] || p.area}</span>
@@ -701,6 +725,15 @@ function renderFiscList() {
         <div class="fisc-item__actions">${actions}</div>
       </article>`;
   }).join("");
+
+  // Pagination
+  if (pagWrap) {
+    pagWrap.hidden = totalPages <= 1;
+    const info = pagWrap.querySelector('[data-role="fisc-info"]');
+    if (info) info.textContent = `${fiscPage} / ${totalPages}  ·  ${visible.length} posts`;
+    pagWrap.querySelector('[data-role="fisc-prev"]').disabled = fiscPage <= 1;
+    pagWrap.querySelector('[data-role="fisc-next"]').disabled = fiscPage >= totalPages;
+  }
 
   // Wire restore/purge buttons
   listEl.querySelectorAll(".fisc-btn[data-action]").forEach((btn) => {
@@ -717,9 +750,7 @@ function renderFiscList() {
     });
   });
 
-  // Wire "Desarquivar" swap button on archived rows (Admin-only action).
-  // Uses the generic PATCH /posts/{id} {archived:false} — same endpoint the
-  // curator uses in their own My Office → so the admin action is symmetric.
+  // Wire "Desarquivar" swap button on archived rows
   listEl.querySelectorAll('.fisc-status[data-action="unarchive"]').forEach((btn) => {
     btn.addEventListener("click", async () => {
       const pid = btn.dataset.post;
@@ -730,18 +761,38 @@ function renderFiscList() {
           method: "PATCH",
           body: JSON.stringify({ archived: false }),
         });
-        if (r.ok) {
-          loadFiscalization();
-        } else {
-          btn.disabled = false;
-          btn.classList.remove("is-working");
-        }
-      } catch {
-        btn.disabled = false;
-        btn.classList.remove("is-working");
-      }
+        if (r.ok) loadFiscalization();
+        else { btn.disabled = false; btn.classList.remove("is-working"); }
+      } catch { btn.disabled = false; btn.classList.remove("is-working"); }
     });
   });
+
+  // Wire per-row checkbox
+  listEl.querySelectorAll('[data-role="fisc-row-check"]').forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const pid = cb.dataset.post;
+      if (cb.checked) fiscSelected.add(pid);
+      else fiscSelected.delete(pid);
+      cb.closest(".fisc-item")?.classList.toggle("is-selected", cb.checked);
+      updateBulkBar();
+    });
+  });
+
+  updateBulkBar();
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById("fisc-bulk-bar");
+  if (!bar) return;
+  const actions = bar.querySelector('[data-role="fisc-bulk-actions"]');
+  const toggleLabel = bar.querySelector("[data-toggle-label]");
+  const count = bar.querySelector('[data-testid="fisc-bulk-count"]');
+  actions.hidden = !fiscSelectionMode;
+  toggleLabel.textContent = fiscSelectionMode ? "✕ Sair da seleção" : "◻ Selecionar";
+  if (count) {
+    const n = fiscSelected.size;
+    count.textContent = n === 1 ? "1 selecionado" : `${n} selecionados`;
+  }
 }
 
 // Filter buttons
@@ -758,7 +809,74 @@ document.addEventListener("change", (e) => {
   const sel = e.target.closest('[data-role="curator-filter"]');
   if (!sel) return;
   currentFiscCurator = sel.value || "";
+  fiscPage = 1;
+  fiscSelected.clear();
   renderFiscList();
+});
+
+// --- Fiscalização: modo seleção + paginação + ações em lote --------------
+document.addEventListener("click", async (e) => {
+  const roleBtn = e.target.closest("[data-role]");
+  if (!roleBtn) return;
+  const role = roleBtn.dataset.role;
+
+  if (role === "fisc-toggle-select") {
+    fiscSelectionMode = !fiscSelectionMode;
+    if (!fiscSelectionMode) fiscSelected.clear();
+    renderFiscList();
+    return;
+  }
+  if (role === "fisc-clear-selection") { fiscSelected.clear(); renderFiscList(); return; }
+
+  if (role === "fisc-select-all-page") {
+    const visible = currentFiscCurator
+      ? fiscPosts.filter((p) => (p.author_username || "") === currentFiscCurator)
+      : fiscPosts;
+    const start = (fiscPage - 1) * FISC_PAGE_SIZE;
+    const slice = visible.slice(start, start + FISC_PAGE_SIZE);
+    // Toggle: if everyone on page already selected, clear this page instead
+    const allSelected = slice.length > 0 && slice.every((p) => fiscSelected.has(p.id));
+    for (const p of slice) {
+      if (allSelected) fiscSelected.delete(p.id);
+      else fiscSelected.add(p.id);
+    }
+    renderFiscList();
+    return;
+  }
+
+  if (role === "fisc-prev") { fiscPage = Math.max(1, fiscPage - 1); renderFiscList(); return; }
+  if (role === "fisc-next") { fiscPage += 1; renderFiscList(); return; }
+
+  if (role === "fisc-bulk-archive" || role === "fisc-bulk-unarchive" || role === "fisc-bulk-delete") {
+    if (fiscSelected.size === 0) return;
+    const ids = [...fiscSelected];
+    if (role === "fisc-bulk-delete") {
+      const ok = confirm(`Excluir ${ids.length} publicação(ões)? Elas irão para a lixeira (7 dias).`);
+      if (!ok) return;
+    }
+    roleBtn.disabled = true;
+    const archivedFlag = role === "fisc-bulk-archive";
+    try {
+      const tasks = ids.map((pid) => {
+        if (role === "fisc-bulk-delete") {
+          return apiFetch(`/posts/${encodeURIComponent(pid)}`, { method: "DELETE" });
+        }
+        return apiFetch(`/posts/${encodeURIComponent(pid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ archived: archivedFlag }),
+        });
+      });
+      const results = await Promise.all(tasks);
+      const failed = results.filter((r) => !r.ok).length;
+      if (failed) {
+        alert(`${failed} de ${ids.length} operação(ões) falharam. Recarregando lista…`);
+      }
+      fiscSelected.clear();
+      await loadFiscalization();  // full reload to reflect state
+    } finally {
+      roleBtn.disabled = false;
+    }
+  }
 });
 
 function escapeHtml(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }

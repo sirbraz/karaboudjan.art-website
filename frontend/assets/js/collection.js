@@ -133,10 +133,31 @@ async function render() {
     wireCoverUploader(id, collection, owner, posts);
     wireEditButton(id, collection, owner);
 
+    // Owner-only: item management toolbar (+ Adicionar item)
+    await new Promise((res) => { const un = onAuthReady((u) => { un(); res(u); }); });
+    const isOwner = auth.currentUser && owner && auth.currentUser.uid === owner.uid;
+
     // Post grid — reuse the network-post card style
     const grid = document.getElementById("col-posts");
+
+    // Add-item toolbar (owner only)
+    if (isOwner) {
+      const toolbar = document.createElement("div");
+      toolbar.className = "col-owner-toolbar";
+      toolbar.dataset.testid = "collection-owner-toolbar";
+      toolbar.innerHTML = `
+        <span class="col-owner-toolbar__label">Gerenciar itens</span>
+        <button type="button" class="col-owner-toolbar__btn" id="col-add-item-btn" data-testid="collection-add-item-btn">
+          <span aria-hidden="true">＋</span> Adicionar item
+        </button>
+      `;
+      grid.parentNode.insertBefore(toolbar, grid);
+      toolbar.querySelector("#col-add-item-btn")
+        .addEventListener("click", () => openAddItemModal(id, collection));
+    }
+
     if (!posts.length) {
-      grid.innerHTML = `<div class="post-loading" data-testid="collection-empty">Coleção ainda vazia.</div>`;
+      grid.innerHTML = `<div class="post-loading" data-testid="collection-empty">Coleção ainda vazia.${isOwner ? " Clique em Adicionar item para começar." : ""}</div>`;
       return;
     }
     grid.innerHTML = posts.map((p) => {
@@ -150,8 +171,12 @@ async function render() {
       const rawPreview = p.blurb ? p.blurb : stripHtml(p.body || "");
       const preview = rawPreview.slice(0, 200);
       const previewTail = rawPreview.length > 200 ? "…" : "";
+      const removeBtn = isOwner
+        ? `<button type="button" class="col-item-remove" data-post="${p.id}" data-testid="col-item-remove-${p.id}" aria-label="Remover da coleção" title="Remover da coleção">×</button>`
+        : "";
       return `
-        <article class="network-post network-post--clickable" data-testid="collection-post-${p.id}">
+        <article class="network-post network-post--clickable ${isOwner ? 'network-post--owner' : ''}" data-testid="collection-post-${p.id}">
+          ${removeBtn}
           <header class="network-post__meta">
             <a class="network-post__author" href="profile.html?u=${encodeURIComponent(p.author_username || '')}">
               ${av}
@@ -172,6 +197,35 @@ async function render() {
           </div>
         </article>`;
     }).join("");
+
+    // Wire remove buttons
+    if (isOwner) {
+      grid.querySelectorAll(".col-item-remove").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const pid = btn.dataset.post;
+          const ok = await confirmDialog({
+            title: "Remover da coleção?",
+            message: "O item some desta coleção mas continua na plataforma.",
+            confirmLabel: "Remover",
+            cancelLabel: "Cancelar",
+            danger: true,
+          });
+          if (!ok) return;
+          btn.disabled = true;
+          const r = await apiFetch(`/collections/${encodeURIComponent(id)}/items/${encodeURIComponent(pid)}`, { method: "DELETE" });
+          if (r.ok) {
+            btn.closest("article.network-post").remove();
+            // Update the post count
+            const countEl = document.getElementById("col-count");
+            if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent, 10) - 1);
+          } else {
+            btn.disabled = false;
+          }
+        });
+      });
+    }
   } catch { showNotFound(); }
 }
 
@@ -365,6 +419,110 @@ function setFollowState(btn, label, following) {
 function showNotFound() {
   document.getElementById("col-loading").hidden = true;
   document.getElementById("col-notfound").hidden = false;
+}
+
+// ---------------------------------------------------------------------------
+// Owner-only: modal to add items to the collection. Lists the user's
+// favorited posts as the fastest source of pickable items, plus a search
+// box that queries public posts.
+// ---------------------------------------------------------------------------
+async function openAddItemModal(colId, collection) {
+  document.querySelectorAll(".col-add-item-modal").forEach((m) => m.remove());
+  const modal = document.createElement("div");
+  modal.className = "col-add-item-modal";
+  modal.dataset.testid = "collection-add-item-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal._changed = false;  // set to true when the user adds any item
+  modal.innerHTML = `
+    <div class="col-add-item-modal__backdrop" data-close></div>
+    <div class="col-add-item-modal__panel">
+      <button type="button" class="col-add-item-modal__close" data-close aria-label="Fechar">×</button>
+      <h3>Adicionar itens</h3>
+      <p class="col-add-item-modal__hint">Escolha entre os itens que você já salvou. Já adicionados aparecem marcados.</p>
+      <input type="search" id="col-add-item-search" class="input" placeholder="Buscar por título…" data-testid="collection-add-item-search" />
+      <div class="col-add-item-list" id="col-add-item-list" data-testid="collection-add-item-list">
+        <div class="col-add-item-loading">Carregando seus itens…</div>
+      </div>
+      <div class="col-add-item-modal__actions">
+        <button type="button" class="col-edit-modal__btn col-edit-modal__btn--secondary" data-close data-testid="collection-add-item-close">Fechar</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const close = () => {
+    // If the user added any item, hard-reload so the grid + count reflect
+    // the fresh state (simpler than rebuilding the grid in place).
+    const shouldReload = modal._changed;
+    modal.remove();
+    if (shouldReload) window.location.reload();
+  };
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+
+  // Load user's favorites as the primary source
+  const listEl = modal.querySelector("#col-add-item-list");
+  const inColSet = new Set((collection.items || []).map((it) => it.post_id));
+  let allFavs = [];
+  try {
+    const r = await apiFetch("/favorites/me?limit=100");
+    if (r.ok) allFavs = (await r.json()).results || [];
+  } catch { /* ignore */ }
+
+  function renderList(filter = "") {
+    const q = filter.trim().toLowerCase();
+    const filtered = q
+      ? allFavs.filter((p) => (p.title || "").toLowerCase().includes(q))
+      : allFavs;
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="col-add-item-empty">Nenhum item ${q ? "corresponde à busca" : "salvo ainda"}.</div>`;
+      return;
+    }
+    listEl.innerHTML = filtered.map((p) => {
+      const inCol = inColSet.has(p.id);
+      return `
+        <div class="col-add-item-row ${inCol ? 'is-in' : ''}" data-post="${p.id}" data-testid="col-add-row-${p.id}">
+          <div class="col-add-item-row__meta">
+            <strong>${esc(p.title || "(sem título)")}</strong>
+            <span>@${esc(p.author_username || "")} · ${AREA_LABEL[p.area] || p.area}</span>
+          </div>
+          <button type="button" class="col-add-item-row__btn" data-post="${p.id}"
+                  ${inCol ? 'disabled' : ''}
+                  data-testid="col-add-item-btn-${p.id}">
+            ${inCol ? "✓ Já na coleção" : "＋ Adicionar"}
+          </button>
+        </div>`;
+    }).join("");
+    listEl.querySelectorAll(".col-add-item-row__btn:not([disabled])").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.dataset.post;
+        btn.disabled = true;
+        btn.textContent = "Adicionando…";
+        try {
+          const r = await apiFetch(`/collections/${encodeURIComponent(colId)}/items`, {
+            method: "POST",
+            body: JSON.stringify({ post_id: pid }),
+          });
+          if (!r.ok) {
+            btn.disabled = false;
+            btn.textContent = "＋ Adicionar";
+            return;
+          }
+          inColSet.add(pid);
+          btn.textContent = "✓ Adicionado";
+          btn.classList.add("is-just-added");
+          btn.closest(".col-add-item-row").classList.add("is-in");
+          modal._changed = true;
+        } catch {
+          btn.disabled = false;
+          btn.textContent = "＋ Adicionar";
+        }
+      });
+    });
+  }
+  renderList();
+
+  const search = modal.querySelector("#col-add-item-search");
+  search.addEventListener("input", (e) => renderList(e.target.value));
 }
 
 // ---------------------------------------------------------------------------

@@ -73,8 +73,10 @@ function favoriteCardHTML(p) {
   const coverArea = p.area === "films" ? "films" : (p.area === "series" ? "series" : (p.area === "people" ? "people" : "books"));
 
   return `
-    <article class="shelf-card" data-post-id="${p.id}" data-testid="shelf-card-${p.id}">
-      <div class="shelf-card__cover shelf-card__cover--${coverArea}">${coverInner}</div>
+    <article class="shelf-card shelf-card--clickable" data-post-id="${p.id}" data-testid="shelf-card-${p.id}">
+      <a class="shelf-card__cover-link" href="post.html?id=${encodeURIComponent(p.id)}" aria-label="Abrir ${esc(p.title || 'publicação')}">
+        <div class="shelf-card__cover shelf-card__cover--${coverArea}">${coverInner}</div>
+      </a>
       <div class="shelf-card__body">
         <span class="shelf-card__area">${AREA_LABEL[p.area] || p.area}</span>
         <a class="shelf-card__title-link" href="post.html?id=${encodeURIComponent(p.id)}" data-testid="shelf-card-open-${p.id}">
@@ -89,7 +91,7 @@ function favoriteCardHTML(p) {
           <button type="button" class="shelf-card__add-btn" data-role="add-to-col" data-post="${p.id}" data-testid="shelf-add-col-${p.id}" title="Adicionar à coleção">
             <span aria-hidden="true">＋</span> Adicionar à coleção
           </button>
-          <button type="button" class="shelf-card__fav-btn" data-role="unfav" data-post="${p.id}" data-testid="shelf-unfav-${p.id}" aria-label="Remover dos favoritos" title="Remover dos favoritos">
+          <button type="button" class="shelf-card__fav-btn" data-role="unfav" data-post="${p.id}" data-testid="shelf-unfav-${p.id}" aria-label="Remover dos salvos" title="Remover dos salvos">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
           </button>
         </div>
@@ -284,7 +286,7 @@ function openAddToCollectionPopover(anchor, postId) {
     ? collections.map((c) => `
         <button type="button" class="shelf-popover__item ${inColSet.has(c.id) ? 'is-in' : ''}"
                 data-col-id="${c.id}" data-testid="shelf-popover-col-${c.id}"
-                ${inColSet.has(c.id) ? 'disabled title="Já está nesta coleção"' : ''}>
+                title="${inColSet.has(c.id) ? 'Já está nesta coleção' : 'Adicionar a esta coleção'}">
           <span class="shelf-popover__item-name">${esc(c.name || "Coleção")}${c.is_private ? ' <span class="shelf-popover__lock">🔒</span>' : ''}</span>
           <span class="shelf-popover__item-count">${(c.items || []).length}</span>
           ${inColSet.has(c.id) ? '<span class="shelf-popover__check" aria-hidden="true">✓</span>' : ''}
@@ -317,6 +319,14 @@ function openAddToCollectionPopover(anchor, postId) {
   pop.querySelectorAll(".shelf-popover__item[data-col-id]").forEach((el) => {
     el.addEventListener("click", async () => {
       const cid = el.dataset.colId;
+      const c = collections.find((x) => x.id === cid);
+      // Already contains item — show friendly info toast and close
+      if (el.classList.contains("is-in")) {
+        showToast(`Já está em "${c?.name || 'coleção'}"`);
+        pop.remove();
+        openPopover = null;
+        return;
+      }
       el.disabled = true;
       try {
         const r = await apiFetch(`/collections/${cid}/items`, {
@@ -325,7 +335,6 @@ function openAddToCollectionPopover(anchor, postId) {
         });
         if (r.ok) {
           const updated = await r.json();
-          const c = collections.find((x) => x.id === cid);
           if (c) c.items = updated.items;
           const cname = c?.name || "coleção";
           showToast(`Adicionado a "${cname}" ✓`);
@@ -333,8 +342,12 @@ function openAddToCollectionPopover(anchor, postId) {
           openPopover = null;
         } else {
           el.disabled = false;
+          showToast(`Erro ao adicionar (${r.status})`);
         }
-      } catch { el.disabled = false; }
+      } catch (err) {
+        el.disabled = false;
+        showToast(`Erro: ${err.message}`);
+      }
     });
   });
 
