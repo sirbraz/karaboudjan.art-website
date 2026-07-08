@@ -31,7 +31,9 @@ async function loadFeed() {
       link.className = "curator-post-card";
       link.href = `/pages/post.html?id=${encodeURIComponent(p.id)}`;
       link.dataset.testid = `home-post-${p.id}`;
-      const cover = p.cover_image || p.book_cover || p.author_image;
+      // Only real article covers — never fall back to the author avatar,
+      // which would put the same face on every card by the same curator.
+      const cover = p.cover_image || p.book_cover;
       if (cover) {
         applyCover(link, cover, p.title, { w: 800, q: 82 });
       } else {

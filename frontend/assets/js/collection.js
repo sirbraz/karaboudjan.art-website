@@ -46,14 +46,20 @@ function renderCover(collection, posts) {
   }
   cover.classList.add(`collection-cover--n${cells.length}`);
   cover.innerHTML = cells.map((p) => {
-    const initial = (p.author_name || p.author_username || "?").trim().slice(0,1).toUpperCase();
-    const bg = p.author_image
-      ? (p.author_image.startsWith('/api/') ? p.author_image : proxied(p.author_image,{w:220,q:80}))
-      : "";
-    if (bg) {
+    // Prefer the article's own cover — that's the visual identity of the
+    // item. Only fall back to the initial-letter tile if the article has
+    // no cover. (Never leak the author avatar as the tile background —
+    // that misleads users into thinking the cover IS the author.)
+    const cov = p.cover_image || p.book_cover || "";
+    if (cov) {
+      const bg = cov.startsWith("/api/") ? cov : proxied(cov, { w: 220, q: 80 });
       return `<div class="collection-cover__cell"><img src="${bg}" alt="" /></div>`;
     }
-    const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
+    const initial = (p.title || p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    const areaColor = p.area === "films" ? "#5B21B6"
+                     : p.area === "series" ? "#065F46"
+                     : p.area === "people" ? "#B45309"
+                     : "#0088A9";
     return `<div class="collection-cover__cell collection-cover__cell--initial" style="background:linear-gradient(135deg, ${areaColor}, #24252A)">${initial}</div>`;
   }).join("");
 }
@@ -439,10 +445,16 @@ async function openAddItemModal(colId, collection) {
     <div class="col-add-item-modal__panel">
       <button type="button" class="col-add-item-modal__close" data-close aria-label="Fechar">×</button>
       <h3>Adicionar itens</h3>
-      <p class="col-add-item-modal__hint">Escolha entre os itens que você já salvou. Já adicionados aparecem marcados.</p>
-      <input type="search" id="col-add-item-search" class="input" placeholder="Buscar por título…" data-testid="collection-add-item-search" />
+      <p class="col-add-item-modal__hint">Busque por qualquer post público da plataforma. Já adicionados aparecem marcados.</p>
+      <div class="col-add-item-modal__filters">
+        <input type="search" id="col-add-item-search" class="input" placeholder="Buscar por título…" data-testid="collection-add-item-search" />
+        <div class="col-add-item-modal__scope" role="tablist">
+          <button type="button" class="col-add-item-scope-btn is-active" data-scope="all" data-testid="col-add-scope-all">Todos</button>
+          <button type="button" class="col-add-item-scope-btn" data-scope="mine" data-testid="col-add-scope-mine">Meus salvos</button>
+        </div>
+      </div>
       <div class="col-add-item-list" id="col-add-item-list" data-testid="collection-add-item-list">
-        <div class="col-add-item-loading">Carregando seus itens…</div>
+        <div class="col-add-item-loading">Carregando…</div>
       </div>
       <div class="col-add-item-modal__actions">
         <button type="button" class="col-edit-modal__btn col-edit-modal__btn--secondary" data-close data-testid="collection-add-item-close">Fechar</button>
@@ -459,22 +471,43 @@ async function openAddItemModal(colId, collection) {
   };
   modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
 
-  // Load user's favorites as the primary source
+  // State: current scope + cached data per scope
+  let scope = "all";
+  const cache = { all: null, mine: null };
   const listEl = modal.querySelector("#col-add-item-list");
   const inColSet = new Set((collection.items || []).map((it) => it.post_id));
-  let allFavs = [];
-  try {
-    const r = await apiFetch("/favorites/me?limit=100");
-    if (r.ok) allFavs = (await r.json()).results || [];
-  } catch { /* ignore */ }
+
+  async function loadScope(s) {
+    if (cache[s]) return cache[s];
+    listEl.innerHTML = `<div class="col-add-item-loading">Carregando…</div>`;
+    try {
+      // "all"  → GET /posts (public, non-archived, sorted DESC by created_at)
+      // "mine" → GET /favorites/me (posts the user has personally saved)
+      const url = s === "mine" ? "/favorites/me?limit=100" : "/posts?limit=100";
+      const r = await apiFetch(url);
+      const data = r.ok ? await r.json() : { results: [] };
+      cache[s] = data.results || [];
+    } catch {
+      cache[s] = [];
+    }
+    return cache[s];
+  }
 
   function renderList(filter = "") {
+    const items = cache[scope] || [];
     const q = filter.trim().toLowerCase();
     const filtered = q
-      ? allFavs.filter((p) => (p.title || "").toLowerCase().includes(q))
-      : allFavs;
+      ? items.filter((p) =>
+          (p.title || "").toLowerCase().includes(q) ||
+          (p.author_username || "").toLowerCase().includes(q))
+      : items;
     if (!filtered.length) {
-      listEl.innerHTML = `<div class="col-add-item-empty">Nenhum item ${q ? "corresponde à busca" : "salvo ainda"}.</div>`;
+      const emptyMsg = q
+        ? "Nenhum post corresponde à busca."
+        : (scope === "mine"
+            ? "Você ainda não salvou nenhum item."
+            : "Nenhum post público encontrado.");
+      listEl.innerHTML = `<div class="col-add-item-empty">${esc(emptyMsg)}</div>`;
       return;
     }
     listEl.innerHTML = filtered.map((p) => {
@@ -519,10 +552,28 @@ async function openAddItemModal(colId, collection) {
       });
     });
   }
+
+  // Boot: default scope is "all" (public posts) — user asked to allow
+  // adding items from other users' public posts.
+  await loadScope("all");
   renderList();
 
   const search = modal.querySelector("#col-add-item-search");
   search.addEventListener("input", (e) => renderList(e.target.value));
+
+  // Scope toggle: "Todos" vs "Meus salvos"
+  modal.querySelectorAll(".col-add-item-scope-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const newScope = btn.dataset.scope;
+      if (newScope === scope) return;
+      scope = newScope;
+      modal.querySelectorAll(".col-add-item-scope-btn").forEach((b) =>
+        b.classList.toggle("is-active", b.dataset.scope === scope)
+      );
+      await loadScope(scope);
+      renderList(search.value);
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------

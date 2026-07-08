@@ -5,7 +5,7 @@
  */
 import { auth, apiFetch, mountAuthNav, API } from "./auth-lib.js";
 import { mountRichEditor, sanitizeHtml } from "./editor-lib.js";
-import { confirmDialog } from "./ui-modal.js";
+import { confirmDialog, alertDialog } from "./ui-modal.js";
 
 mountAuthNav();
 
@@ -517,7 +517,14 @@ function openEditModal(item, kind) {
     if (sanitizeHtml(body) !== sanitizeHtml(item.body || "")) payload.body  = body;
     if (cover !== (item.cover_image || "")) payload.cover_image = cover;
     if (newArea && newArea !== item.area) {
-      if (!confirm(`Trocar a área de "${AREA_LABEL[item.area] || item.area}" para "${AREA_LABEL[newArea]}"? Isso pode mudar onde a publicação aparece nas listagens.`)) return;
+      const ok = await confirmDialog({
+        title: "Trocar a área da publicação?",
+        message: `Vai mudar de "${AREA_LABEL[item.area] || item.area}" para "${AREA_LABEL[newArea]}". Isso pode alterar onde a publicação aparece nas listagens.`,
+        confirmLabel: "Trocar área",
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
       payload.area = newArea;
     }
     if (!Object.keys(payload).length) { close(); return; }
@@ -740,7 +747,16 @@ function renderFiscList() {
     btn.addEventListener("click", async () => {
       const pid = btn.dataset.post;
       const action = btn.dataset.action;
-      if (action === "purge" && !confirm("Purgar este post permanentemente? Ação irreversível.")) return;
+      if (action === "purge") {
+        const ok = await confirmDialog({
+          title: "Purgar permanentemente?",
+          message: "Este post será apagado do banco AGORA e não poderá ser recuperado. Deseja continuar?",
+          confirmLabel: "Purgar agora",
+          cancelLabel: "Cancelar",
+          danger: true,
+        });
+        if (!ok) return;
+      }
       btn.disabled = true;
       try {
         const r = await apiFetch(`/admin/posts/${encodeURIComponent(pid)}/${action}`, { method: "POST" });
@@ -851,7 +867,13 @@ document.addEventListener("click", async (e) => {
     if (fiscSelected.size === 0) return;
     const ids = [...fiscSelected];
     if (role === "fisc-bulk-delete") {
-      const ok = confirm(`Excluir ${ids.length} publicação(ões)? Elas irão para a lixeira (7 dias).`);
+      const ok = await confirmDialog({
+        title: "Excluir publicações?",
+        message: `${ids.length} publicação${ids.length === 1 ? "" : "ões"} irão para a lixeira (7 dias). Você poderá restaurar dentro desse prazo antes que sejam apagadas de vez.`,
+        confirmLabel: `Excluir ${ids.length}`,
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
       if (!ok) return;
     }
     roleBtn.disabled = true;
@@ -869,10 +891,13 @@ document.addEventListener("click", async (e) => {
       const results = await Promise.all(tasks);
       const failed = results.filter((r) => !r.ok).length;
       if (failed) {
-        alert(`${failed} de ${ids.length} operação(ões) falharam. Recarregando lista…`);
+        await alertDialog({
+          title: "Algumas ações falharam",
+          message: `${failed} de ${ids.length} operação(ões) não puderam ser aplicadas. A lista será recarregada com o estado atual.`,
+        });
       }
       fiscSelected.clear();
-      await loadFiscalization();  // full reload to reflect state
+      await loadFiscalization();
     } finally {
       roleBtn.disabled = false;
     }

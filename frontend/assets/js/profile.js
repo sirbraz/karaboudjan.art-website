@@ -514,13 +514,21 @@ async function loadFollowedCollections() {
 }
 
 function tileForFollowed(p) {
-  if (p && p.author_image) {
-    const url = p.author_image.startsWith("/api/") ? p.author_image : proxied(p.author_image, { w: 300, q: 80 });
+  // Prefer the article's OWN cover as the mosaic tile — falls back to the
+  // title's initial letter on a hue-hashed gradient. Author avatars are
+  // never used here (they misled users into thinking the tile represented
+  // the author, not the item).
+  const cov = p && (p.cover_image || p.book_cover);
+  if (cov) {
+    const url = cov.startsWith("/api/") ? cov : proxied(cov, { w: 300, q: 80 });
     return `<div class="exp-col-card__cover-tile" style="background-image:url('${url}')"></div>`;
   }
   if (p) {
-    const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
-    const initial = (p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    const areaColor = p.area === "films" ? "#5B21B6"
+                     : p.area === "series" ? "#065F46"
+                     : p.area === "people" ? "#B45309"
+                     : "#0088A9";
+    const initial = (p.title || p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
     return `<div class="exp-col-card__cover-tile" style="background:linear-gradient(135deg, ${areaColor}, #24252A);display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Libre Baskerville',serif;font-size:1.1rem;">${initial}</div>`;
   }
   return `<div class="exp-col-card__cover-tile"></div>`;

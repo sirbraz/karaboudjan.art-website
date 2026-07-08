@@ -7,13 +7,20 @@ import { proxied } from "./proxied.js";
 import { esc } from "./home-common.js";
 
 function tileFor(p) {
-  if (p && p.author_image) {
-    const url = p.author_image.startsWith("/api/") ? p.author_image : proxied(p.author_image, { w: 300, q: 80 });
+  // Prefer the ARTICLE's own cover — that's the item's visual identity.
+  // Author avatars are never used here to avoid the "same face bleeds into
+  // every tile" bug when a curator has multiple items in the collection.
+  const cov = p && (p.cover_image || p.book_cover);
+  if (cov) {
+    const url = cov.startsWith("/api/") ? cov : proxied(cov, { w: 300, q: 80 });
     return `<div class="exp-col-card__cover-tile" style="background-image:url('${url}')"></div>`;
   }
   if (p) {
-    const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
-    const initial = (p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    const areaColor = p.area === "films" ? "#5B21B6"
+                     : p.area === "series" ? "#065F46"
+                     : p.area === "people" ? "#B45309"
+                     : "#0088A9";
+    const initial = (p.title || p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
     return `<div class="exp-col-card__cover-tile" style="background:linear-gradient(135deg, ${areaColor}, #24252A);display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Libre Baskerville',serif;font-size:1.1rem;">${initial}</div>`;
   }
   return `<div class="exp-col-card__cover-tile"></div>`;

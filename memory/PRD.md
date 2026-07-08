@@ -967,6 +967,33 @@ FRONTEND_URL=https://karaboudjan.art
 4. **Débitos técnicos** (P1): Firestore transactions em `votes.py`, cache TTL em `blocks.has_blocked`, cron scheduled `admin/posts/purge_expired`, rate-limit anti-spam anon vote
 5. **Fase 5 Moderação** (P2): reports (perfis/comentários) + painel admin + 3-strikes + ban temp/perma
 
+## Iter41 (2026-02-08) — Fixes visuais + padronização Karaboudjan
+### Bug fixes
+- **Cards da capa da coleção usam capa do ARTIGO, não do autor**: 4 arquivos corrigidos:
+  - `/app/frontend/assets/js/collection.js::renderCover` (mosaico da página da coleção).
+  - `/app/frontend/assets/js/explore-collections.js::tileFor` (cards "Explorar coleções" na home + "Novas essa semana").
+  - `/app/frontend/assets/js/profile.js::tileForFollowed` (previews de coleções seguidas no perfil).
+  - `/app/frontend/assets/js/index.js` (cards "Curadores em destaque" na home — fallback caiu de `cover_image → book_cover → author_image` para `cover_image → book_cover → gradiente colorido` apenas).
+  - **Rationale**: capa de coleção é identidade visual do ITEM, não da pessoa que publicou. Antes, quando um curador (ex: Bubbles) postava múltiplos artigos sem capa, a mesma face aparecia em todos os tiles do mosaico.
+- **Modal "Adicionar itens" — busca em posts públicos globais**: fonte trocada de `/favorites/me` (só salvos do dono) para `/posts` (feed público) com toggle segmentado **Todos / Meus salvos**. Cache por escopo, busca por título e username.
+- **Padronização Karaboudjan em popups do My Office**: 4 usos de `confirm()` / `alert()` nativos substituídos por `confirmDialog` / `alertDialog` do módulo `ui-modal.js` (troca de área da publicação, purga de post, exclusão em lote na Fiscalização, aviso de falhas em ações em lote).
+- **Segmented control "Todos / Meus salvos"** repaginado: fundo escuro sólido, sombra sutil, cor de texto contrastante, acessibilidade `focus-visible`, responsivo em mobile.
+- **Botão "×" para remover item** da coleção (visível no hover do dono) — z-index acima do stretched-link.
+
+## Iter40 (2026-02-08) — Adicionar posts públicos de qualquer usuário à coleção
+
+**Feature única desta rodada** (bug crítico de UX resolvido):
+- **Modal "Adicionar itens" agora aceita posts públicos de qualquer autor**:
+  - Fonte padrão trocada de `/favorites/me` (só salvos do dono) → `/posts` (feed público global).
+  - Adicionado **toggle "Todos / Meus salvos"** (segmented control) para o dono poder alternar entre buscar em toda a plataforma ou só nos que ele salvou.
+  - Busca filtra por título E por username do autor.
+  - Cache por escopo evita re-fetch ao alternar (dados carregam sob demanda).
+  - Rotulação limpa e mensagens de vazio contextuais ("Nenhum post público encontrado" vs "Você ainda não salvou nenhum item").
+
+**Motivação**: user pedia poder curar coleções incluindo o trabalho de outros curadores (ex: uma coleção "Melhores resenhas de Scorsese" que junta posts de vários autores) — o backend já suportava (`POST /collections/{id}/items` só valida que o post existe e é público), a limitação era só na UI do modal.
+
+**Screenshot validado**: Alice agora vê 14 posts públicos no modal, com posts do @bubbles, @qa_bob etc. Todos com botão "+ Adicionar". Item já na coleção → badge "✓ Já na coleção".
+
 ## Iter39 (2026-02-08) — Gestão de itens em coleção pelo dono + Bulk Fiscalização + fixes
 ### Novas features
 - **Gerenciamento de itens da coleção (dono)**:
