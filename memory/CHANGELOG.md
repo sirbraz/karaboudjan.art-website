@@ -1,5 +1,46 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 54 — OG dinâmico para posts + coleções (08 Jul 2026)
+
+### 🖼 Rich preview em qualquer URL compartilhada
+Estende a trilha da iter 53 (profile) para dois novos tipos de conteúdo:
+
+- **`GET /api/p/{post_id}`** — HTML com OG tags para publicações.
+- **`GET /api/c/{col_id}`** — HTML com OG tags para coleções.
+
+Ambos seguem o mesmo padrão: meta tags `og:*` + `twitter:*` corretas + meta-refresh 0s pro static page apropriado (`post.html?id=...` / `collection.html?id=...`).
+
+### 🎨 Renderers de OG PNG 1200×630 (Pillow)
+Cards visualmente distintos entre si e do design system Karaboudjan:
+
+- **Post OG**: fundo **dark gold-tinted** com barra de acento lateral, badge dourada com área (LIVROS/FILMES/SÉRIES/PESSOAS), selo `◈ CURADORIA OFICIAL` quando aplicável, título serif 60px wrap 3 linhas, curador + @handle dourado.
+- **Collection OG**: fundo **cream** com faixa diagonal dourada canto superior, "COLEÇÃO" eyebrow, título serif 74px wrap 3 linhas, pill dourada com count de itens (respeitando `dominant_area` → "3 livros" / "3 filmes"), "Curada por [Nome] @handle".
+- Wrap de texto com `_wrap_text()` (greedy + `draw.textlength`) — trunca com "…" quando excede N linhas.
+
+### ⚡ Endpoints PNG cacheados
+- `GET /api/posts/{post_id}/og.png` — cache 1h (postagens são raras de mudar).
+- `GET /api/collections/{col_id}/og.png` — cache 30min (coleções mudam mais).
+- Ambos com `Cache-Control: public` para o crawler cachear também.
+
+### 🔒 Guarda de conteúdo
+- Post: 404 se `deleted_at` ou `archived`.
+- Coleção: 404 se `is_private`.
+
+### 🔄 Refatoração
+- Extraído `_render_social_html()` helper — todos os 3 landings (profile, post, collection) compartilham template, garantindo consistência.
+- Extraído `_abs_base(request)` — deduplica a lógica de X-Forwarded-Host/Proto.
+
+### 🛡 Fallback OG default nas páginas estáticas
+- `post.html` e `collection.html` ganharam OG tags default (branded genérico) para o caso raro de alguém compartilhar a URL estática direto.
+
+### 🧪 Testes
+- `tests/test_social_og.py` cresceu para **11 testes** (5 profile + 3 post + 3 collection), todos passando. Validam: HTML shape, OG tag corretude, redirect, 404 pra conteúdo inexistente, PNG signature (`89 50 4E 47`) real, e que a URL do `og:image` responde 200.
+
+### Files touched
+- `backend/curator_og.py` (+ 280 linhas: `_wrap_text`, `_render_post_og_png`, `_render_collection_og_png`, `_count_alive_items`, 4 novos endpoints, helper `_render_social_html` refatorado)
+- `backend/tests/test_social_og.py` (+ 6 testes)
+- `frontend/pages/post.html` + `collection.html` (OG default fallback)
+
 ## Iteração 53 — Open Graph dinâmico por perfil (08 Jul 2026)
 
 ### 🔗 Rich preview em WhatsApp / X / Discord / Slack

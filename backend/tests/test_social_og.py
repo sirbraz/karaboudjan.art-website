@@ -88,3 +88,102 @@ class TestSocialProfileHTML:
         r = requests.get(img, timeout=15)
         assert r.status_code == 200
         assert r.headers.get("content-type", "").startswith("image/")
+
+
+# ---------------------------------------------------------------------------
+# Post OG landing — GET /api/p/{post_id}
+# ---------------------------------------------------------------------------
+def _find_post_id() -> str:
+    d = requests.get(f"{BASE}/api/posts?limit=5", timeout=10).json()
+    r = d.get("results") or []
+    assert r, "public feed must have at least one post"
+    return r[0]["id"]
+
+
+class TestSocialPostHTML:
+    def test_post_og_html_has_tags(self):
+        pid = _find_post_id()
+        r = requests.get(
+            f"{BASE}/api/p/{pid}",
+            headers={"User-Agent": WHATSAPP_UA},
+            timeout=10,
+        )
+        assert r.status_code == 200, r.text
+        assert r.headers.get("content-type", "").startswith("text/html")
+        html = r.text
+        assert _get_meta(html, "og:type") == "article"
+        assert _get_meta(html, "og:site_name") == "Karaboudjan.art"
+        assert _get_meta(html, "og:title")
+        img = _get_meta(html, "og:image")
+        assert img and img.startswith("https://") and f"/api/posts/{pid}/og.png" in img
+        og_url = _get_meta(html, "og:url")
+        assert og_url and og_url.endswith(f"/pages/post.html?id={pid}")
+
+    def test_post_og_png_renders(self):
+        pid = _find_post_id()
+        r = requests.get(f"{BASE}/api/posts/{pid}/og.png", timeout=20)
+        assert r.status_code == 200
+        assert r.headers.get("content-type", "").startswith("image/")
+        # PNG signature check.
+        assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_post_og_404_for_unknown(self):
+        r = requests.get(f"{BASE}/api/p/nonexistent_post_xyz_123456789", timeout=10)
+        assert r.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Collection OG landing — GET /api/c/{col_id}
+# ---------------------------------------------------------------------------
+def _login_alice_token() -> str:
+    FB_KEY = "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4"
+    d = requests.post(
+        f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FB_KEY}",
+        json={"email": "qa.alice@example.com", "password": "Test1234!", "returnSecureToken": True},
+        timeout=15,
+    ).json()
+    return d["idToken"]
+
+
+def _find_public_collection_id() -> str:
+    tok = _login_alice_token()
+    d = requests.get(
+        f"{BASE}/api/collections/me",
+        headers={"Authorization": f"Bearer {tok}"},
+        timeout=10,
+    ).json()
+    r = d.get("results") or d.get("collections") or (d if isinstance(d, list) else [])
+    # Grab any non-private collection Alice owns.
+    for c in r:
+        if not c.get("is_private"):
+            return c["id"]
+    raise AssertionError("no public collection to test with")
+
+
+class TestSocialCollectionHTML:
+    def test_collection_og_html_has_tags(self):
+        cid = _find_public_collection_id()
+        r = requests.get(
+            f"{BASE}/api/c/{cid}",
+            headers={"User-Agent": WHATSAPP_UA},
+            timeout=10,
+        )
+        assert r.status_code == 200, r.text
+        html = r.text
+        assert _get_meta(html, "og:type") == "article"
+        assert _get_meta(html, "og:site_name") == "Karaboudjan.art"
+        img = _get_meta(html, "og:image")
+        assert img and img.startswith("https://") and f"/api/collections/{cid}/og.png" in img
+        og_url = _get_meta(html, "og:url")
+        assert og_url and og_url.endswith(f"/pages/collection.html?id={cid}")
+
+    def test_collection_og_png_renders(self):
+        cid = _find_public_collection_id()
+        r = requests.get(f"{BASE}/api/collections/{cid}/og.png", timeout=20)
+        assert r.status_code == 200
+        assert r.headers.get("content-type", "").startswith("image/")
+        assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_collection_og_404_for_unknown(self):
+        r = requests.get(f"{BASE}/api/c/nonexistent_col_xyz_123456789", timeout=10)
+        assert r.status_code == 404

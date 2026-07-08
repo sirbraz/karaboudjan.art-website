@@ -1962,3 +1962,27 @@ Usuário reportou que as notificações estavam expondo a atividade dos usuário
 
 **Backlog remanescente (P2)**:
 - Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
+
+
+## Iteração 54 — OG dinâmico para posts + coleções (08 Jul 2026)
+
+**Fecha a trilha de social/viral** (iter 53 fez profile; agora post + collection).
+
+**Implementado**:
+- `GET /api/p/{post_id}` — HTML com OG tags + redirect pra `/pages/post.html?id=<id>`.
+- `GET /api/c/{col_id}` — HTML com OG tags + redirect pra `/pages/collection.html?id=<id>`.
+- `GET /api/posts/{post_id}/og.png` — PNG 1200×630 dark gold-tinted com badge de área, título wrap 3 linhas, curador + @handle. Cache 1h.
+- `GET /api/collections/{col_id}/og.png` — PNG 1200×630 cream com faixa diagonal dourada, título wrap 3 linhas, pill de item count (respeita dominant_area), "Curada por". Cache 30min.
+- Refatoração: helper `_render_social_html()` + `_abs_base()` compartilhados entre os 3 landings (profile, post, collection).
+- 404 pra posts deletados/arquivados e coleções privadas.
+- Fallback OG default em `post.html` e `collection.html` (branded genérico).
+- Testes: `test_social_og.py` agora tem 11/11 verdes.
+
+**Files**:
+- `backend/curator_og.py` (+280 linhas)
+- `backend/tests/test_social_og.py` (+6 testes; total 11)
+- `frontend/pages/post.html` + `collection.html` (OG default fallback)
+
+**Backlog remanescente (P2)**:
+- Seed de `name_search_fields` no legado — backfill já rodou; manter caso apareçam dados legados novos. Script: `/app/backend/scripts/backfill_denormalised.py`.
+- Compartilhamento explícito no frontend: botões "Compartilhar" nas páginas de post e coleção (hoje as URLs OG funcionam se coladas manualmente; um botão dedicado com modal WhatsApp/X/copy seria a próxima camada de UX).
