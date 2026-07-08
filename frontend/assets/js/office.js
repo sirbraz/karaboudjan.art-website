@@ -204,6 +204,16 @@ function renderPane(kind) {
         testid: "office-editor-body",
         draftKey: `karaboudjan:draft:publication:${auth.currentUser ? auth.currentUser.uid : "anon"}`,
       });
+      // Attach the title + area + cover to the same draft entry so a
+      // recovered draft brings the whole scaffolding back, not just body.
+      const titleInput = form.querySelector('input[name="title"]');
+      const areaSelect = form.querySelector('select[name="area"]');
+      const coverInput = form.querySelector('input[name="cover_image"]');
+      paneState.publication.editor.attachDraftInput(titleInput, "title");
+      const restoredArea = paneState.publication.editor.attachDraftInput(areaSelect, "area");
+      paneState.publication.editor.attachDraftInput(coverInput, "cover_image");
+      // If the area was restored, re-sync the official-toggle visibility.
+      if (restoredArea) syncOfficialRow();
     } else {
       wireBookPicker(form);
     }

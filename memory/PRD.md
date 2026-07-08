@@ -1659,3 +1659,41 @@ Expor um relatório público mensal de moderação usando o `admin_audit` — p�
 2. Client: digitar `"tolkien silmar"` na barra de busca — deve retornar "O Silmarillion, J.R.R. Tolkien".
 3. Novos itens (via seed/admin scripts) — chamar `apply_name_search_fields(doc)` antes de gravar no Firestore.
 
+
+---
+
+## Iteração 30 — Rascunho com Título + Smart Typo Suggestions (08 Jul 2026)
+
+**📝 Rascunho estendido — preserva título + área + capa (não só corpo):**
+- **`editor-lib.js`**: payload do draft mudou de string HTML pura → JSON `{body, extra: {title, area, cover_image}}`.
+- **Backwards compat**: se `localStorage` tiver o formato legado (string HTML), continua sendo restaurado como body-only.
+- **Nova API `attachDraftInput(el, key)`** — o caller registra qualquer input adicional (title/area/cover) para ser salvo/restaurado no mesmo ciclo de 3s throttle.
+- **Discard**: além de limpar o body, também zera os inputs extras registrados.
+- **office.js** wire-up: title, area e cover_image são atrelados ao draft do form de publicação. Quando o area é restaurado, `syncOfficialRow()` roda para re-avaliar o toggle "Artigo Oficial".
+
+**🔍 Smart Typo Suggestions ("Você quis dizer …?"):**
+- **`fuzzy-search.js` (novo)** — biblioteca client-side:
+  - `levenshtein(a, b)` — algoritmo clássico O(n*m), single-row DP para memória O(min(n,m)).
+  - `levenshteinLE(a, b, maxDist)` — versão com **early exit** quando o mínimo da linha atual excede o limite (roughly O(min(m,n) * maxDist)).
+  - `suggestSimilar(query, corpus, {limit})` — token-a-token, respeita AND-of-tokens.
+- **Threshold dinâmico** por tamanho da query:
+  - `len ≤ 4` → 1 edit permitida
+  - `5 ≤ len ≤ 7` → 2 edits
+  - `len ≥ 8` → 3 edits
+- **`search-lib.js` + `home-search.js`** — quando zero hits, faz um fetch amplo (`name_lower prefix` de 2-3 chars) e roda Levenshtein no client. Zero custo Firestore adicional além dessa varredura ampla.
+- **Casos validados via Node**:
+  - `tolkin` → `tolkien` (dist 1) ✅
+  - `silmarrillion` → `silmarillion` (dist 1) ✅
+  - `harri` → `harry` (dist 1) ✅
+  - Filtra prefix-matches (não sugere `silmarillion` para `silmar` — já é match anterior).
+- **Diacritics stripped** — "Coração" e "coracao" tratados como iguais.
+
+**UI:**
+- Novo heading amber "Você quis dizer:" na dropdown do search.
+- Item com ícone `↻`, termo em bold, e origem "em Livros / Filmes / Séries".
+- Click no item preenche o input e dispara `input` event — re-executa search com o termo corrigido.
+
+**Files touched:**
+- Frontend JS: `editor-lib.js` (draft JSON + attachDraftInput), `office.js` (wire title/area/cover), `fuzzy-search.js` (NEW), `search-lib.js` (gatherSuggestions), `home-search.js` (typo hints)
+- Frontend CSS: `style.css` (~50 linhas — `.suggestion-heading--typo`, `.suggestion-item--typo*`)
+

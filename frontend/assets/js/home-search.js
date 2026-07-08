@@ -100,6 +100,48 @@ async function searchBooks(searchText) {
   if (myToken !== searchAbort) return;
 
   if (bookDocs.length === 0 && users.length === 0) {
+    // Zero results — surface "Você quis dizer …?" candidates via a
+    // wide fetch anchored on the first 2-3 chars of the query, then
+    // Levenshtein-rank client-side. No extra Firestore reads beyond
+    // the seed fetch.
+    try {
+      const { suggestSimilar } = await import("./fuzzy-search.js");
+      const seed = (qTokens[0] || qPrefix || "").slice(0, 3);
+      if (seed && seed.length >= 2) {
+        const pool = await getDocs(query(
+          booksRef,
+          where("name_lower", ">=", seed),
+          where("name_lower", "<=", seed + "\uf8ff"),
+          orderBy("name_lower"),
+          limit(20),
+        )).then((s) => s.docs.map((d) => ({ name: d.data().name || "", source: "books" })))
+          .catch(() => []);
+        const hints = suggestSimilar(searchText, pool, { limit: 4 });
+        if (hints.length) {
+          const h = document.createElement("div");
+          h.className = "suggestion-heading suggestion-heading--typo";
+          h.textContent = "Você quis dizer:";
+          suggestionsContainer.appendChild(h);
+          const input = document.getElementById("search-input");
+          hints.forEach((s) => {
+            const item = document.createElement("div");
+            item.classList.add("suggestion-item", "suggestion-item--typo");
+            item.dataset.testid = `home-suggestion-typo-${s.term}`;
+            item.innerHTML = `<span class="suggestion-item__typo-icon" aria-hidden="true">↻</span> <strong>${s.term}</strong><span class="suggestion-item__typo-src"> em Livros</span>`;
+            item.onclick = () => {
+              if (input) {
+                input.value = s.term;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                input.focus();
+              }
+            };
+            suggestionsContainer.appendChild(item);
+          });
+          suggestionsContainer.style.display = "block";
+          return;
+        }
+      }
+    } catch { /* fuzzy import failed — silent */ }
     suggestionsContainer.style.display = "none";
     return;
   }

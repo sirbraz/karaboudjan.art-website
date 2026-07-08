@@ -180,6 +180,10 @@ export function mountRichEditor(host, opts = {}) {
   surface.innerHTML = sanitizeHtml(initial);
 
   // ---- Draft auto-save (localStorage, 3s throttle) ----
+  // The draft payload is a JSON object so the caller can attach *extra*
+  // fields (e.g. the article title, the cover URL) via
+  // `attachDraftInput(el, key)`. Legacy string-only drafts saved before
+  // this iteration are still restored — we treat them as body-only.
   const draftKey = opts.draftKey || null;
   let draftTimer = null;
   const draftBar = document.createElement("div");
@@ -187,10 +191,31 @@ export function mountRichEditor(host, opts = {}) {
   draftBar.hidden = true;
   host.appendChild(draftBar);
 
+  // Map of extra input elements to preserve alongside the body. Each entry
+  // is { key -> HTMLInputElement }; the value is `.value` on save, and
+  // written back on restore.
+  const extraInputs = new Map();
+
+  const buildDraftPayload = () => {
+    const extra = {};
+    for (const [key, el] of extraInputs) {
+      extra[key] = (el && typeof el.value === "string") ? el.value : "";
+    }
+    return { body: surface.innerHTML, extra };
+  };
+
   const saveDraft = () => {
     if (!draftKey) return;
     try {
-      localStorage.setItem(draftKey, surface.innerHTML);
+      const payload = buildDraftPayload();
+      // Elide empty payloads so we don't spam localStorage with "{body:''}".
+      const empty = !payload.body.trim() && Object.values(payload.extra).every((v) => !String(v || "").trim());
+      if (empty) {
+        localStorage.removeItem(draftKey);
+        draftBar.hidden = true;
+        return;
+      }
+      localStorage.setItem(draftKey, JSON.stringify(payload));
       draftBar.hidden = false;
       draftBar.textContent = `Rascunho salvo · ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
     } catch {
@@ -203,20 +228,43 @@ export function mountRichEditor(host, opts = {}) {
     draftTimer = setTimeout(saveDraft, 3000);
   };
 
-  // If a draft exists, restore it and let the caller decide via `restoreDraft`.
-  if (draftKey && !initial) {
-    const saved = localStorage.getItem(draftKey);
-    if (saved && saved.trim()) {
-      surface.innerHTML = sanitizeHtml(saved);
-      draftBar.hidden = false;
-      draftBar.innerHTML = `Rascunho recuperado · <button type="button" class="rich-editor__draft-discard" data-testid="rich-draft-discard">descartar</button>`;
-      const discardBtn = draftBar.querySelector(".rich-editor__draft-discard");
-      discardBtn.addEventListener("click", () => {
-        surface.innerHTML = "";
-        try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
-        draftBar.hidden = true;
-      });
-    }
+  const readSavedDraft = () => {
+    if (!draftKey) return null;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw || !raw.trim()) return null;
+      // JSON payload — the modern format.
+      if (raw.startsWith("{")) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            return {
+              body: typeof parsed.body === "string" ? parsed.body : "",
+              extra: (parsed.extra && typeof parsed.extra === "object") ? parsed.extra : {},
+            };
+          }
+        } catch { /* fall through */ }
+      }
+      // Legacy: body-only HTML string.
+      return { body: raw, extra: {} };
+    } catch { return null; }
+  };
+
+  const savedDraft = (!initial) ? readSavedDraft() : null;
+  if (savedDraft && (savedDraft.body.trim() || Object.values(savedDraft.extra).some((v) => String(v || "").trim()))) {
+    surface.innerHTML = sanitizeHtml(savedDraft.body || "");
+    draftBar.hidden = false;
+    draftBar.innerHTML = `Rascunho recuperado · <button type="button" class="rich-editor__draft-discard" data-testid="rich-draft-discard">descartar</button>`;
+    const discardBtn = draftBar.querySelector(".rich-editor__draft-discard");
+    discardBtn.addEventListener("click", () => {
+      surface.innerHTML = "";
+      // Also clear any restored extra fields.
+      for (const [, el] of extraInputs) {
+        if (el && "value" in el) el.value = "";
+      }
+      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+      draftBar.hidden = true;
+    });
   }
 
   surface.addEventListener("input", () => {
@@ -293,6 +341,33 @@ export function mountRichEditor(host, opts = {}) {
         try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
       }
       draftBar.hidden = true;
+    },
+    /**
+     * Attach an extra text-like input (title, cover URL, blurb, etc.) to
+     * the same draft entry. Its `.value` is snapshotted on the same 3s
+     * throttle as the body, and restored when the draft is recovered.
+     * Returns the restored value (or null) so the caller can e.g. bring
+     * back a title into the field without a page reload.
+     *
+     *    ed.attachDraftInput(document.getElementById("post-title"), "title");
+     */
+    attachDraftInput(el, key) {
+      if (!el || !key) return null;
+      extraInputs.set(key, el);
+      let restored = null;
+      if (savedDraft && savedDraft.extra && Object.prototype.hasOwnProperty.call(savedDraft.extra, key)) {
+        const v = savedDraft.extra[key];
+        if (typeof v === "string" && "value" in el) {
+          el.value = v;
+          restored = v;
+        }
+      }
+      // Reuse the existing 3s throttle — any keystroke in this input is
+      // treated like a body edit and schedules a full-payload save.
+      el.addEventListener("input", scheduleSave);
+      // Some paste/select flows on mobile fire 'change' but not 'input'.
+      el.addEventListener("change", scheduleSave);
+      return restored;
     },
   };
 }

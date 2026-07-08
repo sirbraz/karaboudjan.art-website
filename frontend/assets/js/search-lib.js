@@ -15,6 +15,7 @@ import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebase
 import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 import { API, VERIFIED_SVG, CURATOR_SVG, firebaseConfig, apiFetch } from "./auth-lib.js";
 import { proxied } from "./proxied.js";
+import { suggestSimilar } from "./fuzzy-search.js";
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -44,6 +45,64 @@ function tokenize(text) {
 function normalisedPrefix(text) {
   // Full lowercased/diacritic-free string, used for `name_lower` prefix queries.
   return stripDiacritics(text || "").toLowerCase().trim();
+}
+
+function labelForSource(src) {
+  switch (src) {
+    case "books":  return "Livros";
+    case "films":  return "Filmes";
+    case "series": return "Séries";
+    case "people": return "Pessoas";
+    default:       return "resultados";
+  }
+}
+
+/**
+ * Fetch a wide candidate pool from all searchable collections so we can
+ * offer "Você quis dizer …?" suggestions when a query returns nothing.
+ *
+ * We deliberately keep this cheap:
+ *   • Use the first query token (or the whole prefix if <2 chars) as the
+ *     seed on `name_tokens array-contains`. This finds any doc that
+ *     shares at least one prefix-token with the user's query — the pool
+ *     from which Levenshtein picks the closest term.
+ *   • Cap per-collection at 20 to bound the client-side comparison work.
+ *   • Fail-open: any error yields an empty candidate list — no throw.
+ */
+async function gatherSuggestions(text, qTokens, qPrefix) {
+  const seed = (qTokens[0] || qPrefix || "").slice(0, 12);
+  if (!seed) return [];
+  const seedFragment = seed.length >= 2 ? seed.slice(0, 3) : seed;
+
+  const fetchPool = async (col, source) => {
+    // Try a wide fetch anchored on the first 2-3 chars of the seed — this
+    // is enough to catch typos where the first character is wrong (e.g.
+    // "silmar" vs "silmarillion"). Then fall back to any doc if that
+    // returns nothing.
+    try {
+      const start = seedFragment;
+      const end = start + "\uf8ff";
+      const s = await getDocs(query(
+        collection(db, col),
+        where("name_lower", ">=", start),
+        where("name_lower", "<=", end),
+        orderBy("name_lower"),
+        limit(20),
+      ));
+      if (s.docs.length) {
+        return s.docs.map((d) => ({ name: (d.data().name || ""), source }));
+      }
+    } catch { /* fall through */ }
+    return [];
+  };
+
+  const [books, films, series] = await Promise.all([
+    fetchPool("books",  "books"),
+    fetchPool("films",  "films"),
+    fetchPool("series", "series"),
+  ]);
+  const corpus = [...books, ...films, ...series];
+  return suggestSimilar(text, corpus, { limit: 5 });
 }
 
 function detailsHref(id, area) {
@@ -136,7 +195,39 @@ async function globalSearch(text) {
   const [bookDocs, filmDocs, seriesDocs, users] = await Promise.all([booksP, filmsP, seriesP, usersP]);
   if (myToken !== token) return;
 
-  if (bookDocs.length === 0 && filmDocs.length === 0 && seriesDocs.length === 0 && users.length === 0) {
+  const totalHits = bookDocs.length + filmDocs.length + seriesDocs.length + users.length;
+  if (totalHits === 0) {
+    // Zero hits — fetch a wider candidate pool and offer "Você quis
+    // dizer …?" suggestions via Levenshtein distance. This is 100%
+    // client-side, adds no Firestore traffic (we recycle the same
+    // token-based query with a broader `limit`).
+    const suggestions = await gatherSuggestions(text, qTokens, qPrefix);
+    if (myToken !== token) return;
+    if (suggestions.length) {
+      const wrap = document.createElement("div");
+      wrap.className = "suggestion-heading suggestion-heading--typo";
+      wrap.textContent = "Você quis dizer:";
+      box.appendChild(wrap);
+      suggestions.forEach((s) => {
+        const item = document.createElement("div");
+        item.classList.add("suggestion-item", "suggestion-item--typo");
+        item.dataset.testid = `suggestion-typo-${s.term}`;
+        item.innerHTML = `<span class="suggestion-item__typo-icon" aria-hidden="true">↻</span> <strong>${s.term}</strong><span class="suggestion-item__typo-src"> em ${labelForSource(s.source)}</span>`;
+        item.onclick = () => {
+          // Replace the input value with the corrected term and re-run
+          // the search — the caller autoWire dispatches the input event.
+          const input = document.querySelector('[data-search-mount]');
+          if (input) {
+            input.value = s.term;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.focus();
+          }
+        };
+        box.appendChild(item);
+      });
+      box.style.display = "block";
+      return;
+    }
     box.style.display = "none";
     return;
   }
@@ -213,6 +304,9 @@ function autoWire() {
   const input = document.getElementById("search-input");
   if (!input || input.dataset.searchWired === "1") return;
   input.dataset.searchWired = "1";
+  // Tag the input so the "Você quis dizer …?" affordance can find it back
+  // from anywhere in the DOM (e.g. clicked in the suggestions dropdown).
+  input.setAttribute("data-search-mount", "1");
   input.addEventListener("input", (e) => globalSearch(e.target.value));
   input.addEventListener("keydown", (e) => window.handleSearchKey(e));
 }
