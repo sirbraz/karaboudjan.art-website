@@ -498,7 +498,21 @@ async def popular_collections(
             results = cache["results"]
             if area:
                 results = [r for r in results if (r.get("collection") or {}).get("dominant_area") == area]
-            return {"results": results[:limit], "cached": True}
+            # Defensive filter — the cache may still hold references to
+            # collections deleted since the last rebuild. Check each id
+            # against Firestore before serving. O(limit) reads per hit
+            # is cheap and prevents ghost rows in the UI.
+            alive = []
+            for r in results:
+                cid = (r.get("collection") or {}).get("id")
+                if not cid:
+                    continue
+                try:
+                    if fs.collection(COL_COL).document(cid).get().exists:
+                        alive.append(r)
+                except Exception:  # pragma: no cover
+                    pass
+            return {"results": alive[:limit], "cached": True}
 
     results = _build_popular_results(limit=50, area=None)  # always cache the wide, unfiltered list
     cache_ref.set({"results": results, "updated_at": _now(), "invalidated_at": None}, merge=False)
@@ -642,6 +656,14 @@ async def delete_collection(col_id: str, user: dict = Depends(require_firebase_u
         for snap_i in ref.collection(ITEMS_SUBCOL).limit(500).stream():
             snap_i.reference.delete()
     ref.delete()
+    # Invalidate the popular-collections cache so this deleted collection
+    # doesn't linger in the Home's "Explorar coleções" row for up to 30 min.
+    try:
+        fs.collection("system").document("popular_cache").set(
+            {"invalidated_at": _now()}, merge=True
+        )
+    except Exception as e:  # pragma: no cover
+        logger.warning("popular_cache invalidation on delete failed: %s", e)
     return {"ok": True}
 
 
