@@ -24,7 +24,7 @@ import logging
 import time
 import uuid
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from threading import Lock
 from typing import Optional
 
@@ -42,7 +42,9 @@ WALL_REACT_COL = "wall_reactions"
 
 wall_router = APIRouter()
 
-ALLOWED_REACTIONS = ("clap", "heart", "idea", "think")  # 👏 ❤️ 💡 🤔
+# Match the article-comment reactions (post.js::REACTION_EMOJIS). Kept in the
+# same order so the UI is instantly familiar to returning readers.
+ALLOWED_REACTIONS = ("heart", "clap", "wow", "think", "laugh", "target")
 
 # ---- Anti-spam rate limiter for anonymous reactions --------------------
 # 20 reactions per 60s per anon fingerprint (IP + UA + msg batch).
@@ -145,12 +147,13 @@ async def list_messages(
 ):
     """Public feed — newest first, paginated. Default 10/page.
 
-    Includes `total` (approx cap 200) and per-message `reactions` counts.
+    Includes `total` (approx cap 200), per-message `reactions` counts, and
+    `hot_this_week` = number of messages that received ≥1 reaction in the
+    last 7 days (rendered as a "🔥 N recados quentes esta semana" pill).
     """
     q_base = fs.collection(WALL_COL).order_by(
         "created_at", direction=firestore.Query.DESCENDING
     )
-    # Total (capped to avoid full-collection scans)
     total_snaps = list(q_base.limit(200).stream())
     total = len(total_snaps)
     page_slice = total_snaps[offset:offset + limit]
@@ -159,16 +162,34 @@ async def list_messages(
         d = snap.to_dict() or {}
         d["id"] = snap.id
         results.append(d)
-    # Batch reaction counts
     counts = _react_counts_for([r["id"] for r in results])
     for r in results:
         r["reactions"] = counts.get(r["id"], {k: 0 for k in ALLOWED_REACTIONS})
+
+    # Hot-this-week count: number of DISTINCT messages that received at least
+    # one reaction whose `last_ts` falls within the last 7 days. Bounded scan.
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    hot_ids: set[str] = set()
+    try:
+        hot_q = fs.collection(WALL_REACT_COL).where(
+            filter=firestore.FieldFilter("last_ts", ">=", week_ago)
+        ).limit(500)
+        for snap in hot_q.stream():
+            d = snap.to_dict() or {}
+            if int(d.get("count") or 0) > 0:
+                mid = d.get("msg_id")
+                if mid:
+                    hot_ids.add(mid)
+    except Exception as e:
+        logger.warning("hot_this_week count failed: %s", e)
+
     return {
         "results": results,
         "total": total,
         "limit": limit,
         "offset": offset,
         "has_more": offset + limit < total,
+        "hot_this_week": len(hot_ids),
     }
 
 

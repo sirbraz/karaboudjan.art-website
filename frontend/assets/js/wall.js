@@ -18,11 +18,15 @@ const errEl  = document.getElementById("wall-err");
 const rem    = document.getElementById("wall-remaining");
 
 const PAGE_SIZE = 10;
+// Match the article-comment reactions bar (post.js::REACTION_EMOJIS) so the
+// visual language is consistent across the site.
 const REACTIONS = [
-  { key: "clap",  label: "Aplaudir",  emoji: "👏" },
-  { key: "heart", label: "Adorar",    emoji: "❤️" },
-  { key: "idea",  label: "Ideia",     emoji: "💡" },
-  { key: "think", label: "Pensativo", emoji: "🤔" },
+  { key: "heart",  label: "Adorar",     emoji: "❤️" },
+  { key: "clap",   label: "Aplaudir",   emoji: "👏" },
+  { key: "wow",    label: "Uau",        emoji: "😮" },
+  { key: "think",  label: "Pensativo",  emoji: "🤔" },
+  { key: "laugh",  label: "Rir",        emoji: "😂" },
+  { key: "target", label: "Certeiro",   emoji: "🎯" },
 ];
 
 let myUid = null;
@@ -116,13 +120,26 @@ async function loadFeed() {
     if (!r.ok) throw new Error("load_failed");
     const data = await r.json();
     totalCount = data.total || 0;
+    const hot = data.hot_this_week || 0;
     if (!data.results || !data.results.length) {
       feed.innerHTML = `<div class="wall__empty" data-testid="wall-empty">Ainda nenhum recado por aqui. Seja o primeiro.</div>`;
       return;
     }
     const myReacts = readMyReacts();
     const cards = data.results.map((m) => renderItem(m, myReacts)).join("");
+    const hotPill = hot > 0
+      ? `<span class="wall-hot-pill" data-testid="wall-hot-pill" title="Recados que receberam reações nos últimos 7 dias">
+           🔥 <strong>${hot}</strong> ${hot === 1 ? "recado quente esta semana" : "recados quentes esta semana"}
+         </span>`
+      : "";
+    const meta = (totalCount > 0 || hot > 0)
+      ? `<div class="wall__meta" data-testid="wall-meta">
+           <span class="wall__meta-total">${totalCount} recado${totalCount === 1 ? "" : "s"} no total</span>
+           ${hotPill}
+         </div>`
+      : "";
     feed.innerHTML = `
+      ${meta}
       <div class="wall__grid" data-testid="wall-grid">${cards}</div>
       ${pagerHTML(currentPage, totalCount)}`;
 
