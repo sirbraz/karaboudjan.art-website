@@ -43,6 +43,12 @@
         <strong>Nenhum título, autor ou moderador aparece aqui.</strong> Só totais.
       </p>
       <p class="mod-report-generated" id="mod-report-generated" data-testid="mod-report-generated"></p>
+      <div class="mod-report-actions" data-testid="mod-report-actions">
+        <a class="mod-report-actions__btn" href="/api/moderation/report.csv?months=12" download data-testid="mod-report-csv-download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Baixar CSV (12 meses)
+        </a>
+      </div>
     </section>
 
     <section class="mod-report-cards" data-testid="mod-report-cards" aria-label="Totais do período">
@@ -94,6 +100,8 @@
       </p>
     </section>
   </main>
+
+  <footer id="app-footer" data-testid="app-footer"></footer>
 
   <script type="module" src="../assets/js/moderation-report.js"></script>
   <script type="module" src="../assets/js/header-toggle.js"></script>

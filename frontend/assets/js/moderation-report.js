@@ -3,7 +3,9 @@
  * Renders the public moderation report page from GET /api/moderation/report.
  * All data is anonymised — no titles, uids, or admin names ever appear.
  */
-import { API } from "./auth-lib.js";
+import { API, mountAuthNav } from "./auth-lib.js";
+
+mountAuthNav();
 
 const MONTH_LABELS_PT = [
   "jan.", "fev.", "mar.", "abr.", "mai.", "jun.",

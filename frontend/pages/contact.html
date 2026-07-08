@@ -1,141 +1,140 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="description" content="Fale com a equipe Karaboudjan.art" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Karaboudjan.art | Contato</title>
-    <link rel="stylesheet" href="../assets/css/style.css" />
-    <link rel="stylesheet" href="../assets/css/auth.css" />
-    <link rel="stylesheet" href="../assets/css/contact.css" />
-  </head>
-  <body>
-    <!--=============== NAV HEADER ===============-->
-    <header>
-      <a href="../index.html" class="nav__logo">
-        <img class="logo" src="../assets/img/logo.svg" alt="logo" />
-      </a>
-      <nav>
-        <ul class="nav__links">
-          <li><a href="library.html">Estante</a></li>
-          <li><a href="gallery.html">Gallery</a></li>
-          <li><a href="curators.html">Curadores</a></li>
-          <li><a href="about.html">Sobre</a></li>
-        </ul>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Fale com a equipe Karaboudjan.art — dúvida, sugestão ou parceria. Ou deixe um recado público no quadro da comunidade." />
+  <title>Contato — Karaboudjan.art</title>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+  <link rel="stylesheet" href="../assets/css/contact.css" />
+</head>
+<body>
+  <header>
+    <a href="../index.html" class="nav__logo"><img class="logo" src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+    <nav>
+      <ul class="nav__links">
+        <li><a href="library.html">Estante</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="curators.html">Curadores</a></li>
+        <li><a href="about.html">Sobre</a></li>
+      </ul>
+    </nav>
+    <div class="search-container search-container--header">
+      <input type="text" id="search-input" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="contact-search-input" />
+      <div id="suggestions" class="suggestions-list"></div>
+    </div>
+    <div class="nav-auth-area" data-auth-nav></div>
+  </header>
+
+  <main class="contact-shell">
+
+    <!-- HERO ------------------------------------------------------- -->
+    <section class="contact-hero">
+      <div class="contact-hero__deco" aria-hidden="true"></div>
+      <p class="contact-hero__eyebrow">Contato</p>
+      <h1 class="contact-hero__title">Duas maneiras de falar com a Karaboudjan</h1>
+      <p class="contact-hero__lead">
+        Escreva pra gente em <strong>privado</strong> se tem dúvida, sugestão ou parceria em vista.
+        Ou deixe um recado no <strong>quadro público da comunidade</strong> pra somar sua voz aos outros leitores.
+      </p>
+      <nav class="contact-hero__tabs" role="tablist" data-testid="contact-tabs">
+        <button type="button" class="contact-tab is-active" role="tab" aria-selected="true" data-target="private" data-testid="contact-tab-private">
+          <span class="contact-tab__ico">✉︎</span> Falar em privado
+        </button>
+        <button type="button" class="contact-tab" role="tab" aria-selected="false" data-target="public" data-testid="contact-tab-public">
+          <span class="contact-tab__ico">📌</span> Quadro público
+        </button>
       </nav>
-      <div class="search-container search-container--header">
-        <input
-          type="text"
-          id="search-input"
-          placeholder="Buscar livros, filmes, séries, pessoas..."
-          oninput="searchBooks(this.value)"
-          onkeydown="handleSearchKey(event)"
-          data-testid="contact-search-input"
-        />
-        <div id="suggestions" class="suggestions-list"></div>
-      </div>
-      <div class="nav-auth-area" data-auth-nav></div>
-    </header>
+    </section>
 
-    <!--=============== MAIN CONTENT ===============-->
-    <main class="contact-shell">
-      <section class="contact" data-testid="contact-card">
-        <h1 class="contact__title">Fale com a gente</h1>
-        <p class="contact__subtitle">Dúvida, sugestão ou parceria? Escreva pra gente.</p>
-        <form
-          action="https://formsubmit.co/b5ae69cb0844346503f6c1a3b0e6c22c"
-          method="POST"
-          onsubmit="showConfirmationPopup(event)"
-          data-testid="contact-form"
-        >
-          <input
-            type="hidden"
-            name="_next"
-            value="https://karaboudjan.art/thankyou.html"
-          />
-          <input type="text" name="_honey" style="display: none" />
+    <!-- PRIVATE FORM ---------------------------------------------- -->
+    <section class="contact-panel is-active" id="panel-private" role="tabpanel" data-testid="panel-private">
+      <div class="contact-card">
+        <header class="contact-card__head">
+          <h2>Fale em privado</h2>
+          <p>Sua mensagem vai direto pra caixa da moderação. Costumamos responder em até 48h.</p>
+        </header>
+        <form class="contact-form" action="https://formsubmit.co/b5ae69cb0844346503f6c1a3b0e6c22c" method="POST" onsubmit="showConfirmationPopup(event)" data-testid="contact-form">
+          <input type="hidden" name="_next" value="https://karaboudjan.art/thankyou.html" />
+          <input type="text" name="_honey" style="display:none" />
 
-          <label class="contact__label">
-            <span>Nome completo</span>
-            <input type="text" name="name" class="input" placeholder="Seu nome" required data-testid="contact-name" />
+          <div class="contact-form__grid">
+            <label class="contact-field">
+              <span class="contact-field__label">Nome completo</span>
+              <input type="text" name="name" class="contact-field__input" placeholder="Seu nome" required data-testid="contact-name" />
+            </label>
+            <label class="contact-field">
+              <span class="contact-field__label">Email</span>
+              <input type="email" name="email" class="contact-field__input" placeholder="voce@exemplo.com" required data-testid="contact-email" />
+            </label>
+          </div>
+
+          <label class="contact-field">
+            <span class="contact-field__label">Assunto</span>
+            <input type="text" name="_subject" class="contact-field__input" placeholder="Sobre o que é?" required data-testid="contact-subject" />
           </label>
 
-          <label class="contact__label">
-            <span>Assunto</span>
-            <input type="text" name="_subject" class="input" placeholder="Sobre o que é?" required data-testid="contact-subject" />
+          <label class="contact-field">
+            <span class="contact-field__label">Mensagem</span>
+            <textarea name="message" class="contact-field__input contact-field__input--area" placeholder="Escreva sua mensagem aqui…" required rows="6" data-testid="contact-message"></textarea>
           </label>
 
-          <label class="contact__label">
-            <span>Email</span>
-            <input type="email" name="email" class="input" placeholder="voce@exemplo.com" required data-testid="contact-email" />
+          <label class="contact-terms">
+            <input type="checkbox" id="termsCheckbox" onchange="toggleSubmitButton()" data-testid="contact-terms" />
+            <span>Aceito que a Karaboudjan use meu email <strong>apenas</strong> para responder este contato.</span>
           </label>
 
-          <label class="contact__label">
-            <span>Sua mensagem</span>
-            <textarea name="message" class="input" placeholder="Escreva sua mensagem aqui..." required data-testid="contact-message"></textarea>
-          </label>
-
-          <label class="contact__label--checkbox">
-            <input
-              type="checkbox"
-              class="input--checkbox"
-              id="termsCheckbox"
-              onchange="toggleSubmitButton()"
-              data-testid="contact-terms"
-            />
-            Aceito os termos
-          </label>
-
-          <button
-            type="submit"
-            class="contact__button"
-            id="sendButton"
-            disabled
-            data-testid="contact-submit"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              aria-hidden="true"
-            >
-              <path fill="none" d="M0 0h24v24H0z" />
-              <path
-                d="M1.946 9.315c-.522-.174-.527-.455.01-.634l19.087-6.362c.529-.176.832.12.684.638l-5.454 19.086c-.15.529-.455.547-.679.045L12 14l6-8-8 6-8.054-2.685z"
-              />
+          <button type="submit" class="contact-submit" id="sendButton" disabled data-testid="contact-submit">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>
             </svg>
-            <span>Contato</span>
+            <span>Enviar mensagem</span>
           </button>
         </form>
-      </section>
-
-      <!-- Estrutura do pop-up de confirmação -->
-      <div class="confirmation-popup" id="confirmationPopup" data-testid="contact-confirmation">
-        <div class="confirmation-content">
-          <p>Obrigado por entrar em contato! Em breve retornaremos.</p>
-          <button onclick="closeConfirmationPopup()" data-testid="contact-confirmation-close">Fechar</button>
-        </div>
       </div>
 
-      <!-- Quadro de recados público -->
-      <section class="wall" data-testid="wall-section">
-        <div class="wall__header">
-          <h2>Quadro de recados</h2>
-          <p>Sugestões, elogios, ideias — mensagens públicas da comunidade Karaboudjan.art.</p>
+      <aside class="contact-side">
+        <div class="contact-side__card">
+          <h3>Canais diretos</h3>
+          <ul>
+            <li><span>Suporte</span><a href="mailto:contato@karaboudjan.art">contato@karaboudjan.art</a></li>
+            <li><span>Moderação</span><a href="mailto:moderacao@karaboudjan.art">moderacao@karaboudjan.art</a></li>
+            <li><span>Parcerias</span><a href="mailto:parcerias@karaboudjan.art">parcerias@karaboudjan.art</a></li>
+          </ul>
         </div>
+        <div class="contact-side__card contact-side__card--muted">
+          <h3>Antes de escrever</h3>
+          <p>Talvez sua dúvida já esteja em uma dessas páginas:</p>
+          <ul class="contact-side__links">
+            <li><a href="about.html">Sobre a Karaboudjan</a></li>
+            <li><a href="transparency.html">Relatório de Transparência</a></li>
+            <li><a href="moderation-report.html">Relatório de Moderação</a></li>
+            <li><a href="settings-export.html">Meus dados (LGPD)</a></li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <!-- PUBLIC WALL ---------------------------------------------- -->
+    <section class="contact-panel" id="panel-public" role="tabpanel" data-testid="panel-public" hidden>
+      <div class="contact-card">
+        <header class="contact-card__head">
+          <h2>Quadro público de recados</h2>
+          <p>Sugestões, elogios, ideias — mensagens vistas por toda a comunidade Karaboudjan.art.</p>
+        </header>
 
         <form class="wall__form" id="wall-form" data-testid="wall-form" hidden>
           <div class="wall__form-row">
-            <input type="text" id="wall-topic" class="input" placeholder="Sobre o que é? (título curto)" maxlength="80" required data-testid="wall-topic" />
+            <input type="text" id="wall-topic" class="contact-field__input" placeholder="Sobre o que é? (título curto)" maxlength="80" required data-testid="wall-topic" />
           </div>
           <div class="wall__form-row">
-            <textarea id="wall-body" class="input" placeholder="Escreva sua mensagem pública..." maxlength="500" required data-testid="wall-body"></textarea>
+            <textarea id="wall-body" class="contact-field__input contact-field__input--area" placeholder="Escreva sua mensagem pública…" maxlength="500" required rows="4" data-testid="wall-body"></textarea>
           </div>
           <div class="wall__form-actions">
             <span class="wall__hint" id="wall-remaining">500 caracteres</span>
-            <button type="submit" class="wall__submit" data-testid="wall-submit">Publicar recado</button>
+            <button type="submit" class="contact-submit contact-submit--secondary" data-testid="wall-submit">Publicar recado</button>
           </div>
           <div class="auth-error" id="wall-err" data-testid="wall-error"></div>
         </form>
@@ -143,42 +142,63 @@
         <div class="wall__cta" id="wall-cta" data-testid="wall-cta" hidden>
           <p>Entre para deixar um recado público. <a href="login.html">Entrar</a> · <a href="register.html">Criar conta</a></p>
         </div>
+      </div>
 
-        <div class="wall__feed" id="wall-feed" data-testid="wall-feed">
-          <div class="wall__empty" data-testid="wall-empty">Carregando recados…</div>
-        </div>
-      </section>
-    </main>
+      <div class="wall__feed" id="wall-feed" data-testid="wall-feed">
+        <div class="wall__empty" data-testid="wall-empty">Carregando recados…</div>
+      </div>
+    </section>
 
-    <footer>
-      <p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p>
-    </footer>
+    <!-- Confirmation popup ---------------------------------------- -->
+    <div class="confirmation-popup" id="confirmationPopup" data-testid="contact-confirmation">
+      <div class="confirmation-content">
+        <div class="confirmation-content__ico" aria-hidden="true">✓</div>
+        <h3>Mensagem enviada!</h3>
+        <p>Obrigado por escrever. Retornamos em breve — costuma ser em até 48h.</p>
+        <button type="button" onclick="closeConfirmationPopup()" data-testid="contact-confirmation-close">Fechar</button>
+      </div>
+    </div>
+  </main>
 
-    <!--=============== JS ===============-->
-    <script src="../assets/js/contact.js"></script>
-    <script>
-      function toggleSubmitButton() {
-        document.getElementById("sendButton").disabled =
-          !document.getElementById("termsCheckbox").checked;
-      }
+  <footer id="app-footer"></footer>
 
-      function showConfirmationPopup(event) {
-        event.preventDefault(); // Impede o envio para exibir o pop-up primeiro
-        document.getElementById("confirmationPopup").classList.add("active");
-      }
-
-      function closeConfirmationPopup() {
-        document.getElementById("confirmationPopup").classList.remove("active");
-      }
-    </script>
-    <script type="module">
-      import { mountAuthNav } from "../assets/js/auth-lib.js";
-      mountAuthNav();
-    </script>
-    <script type="module" src="../assets/js/header-toggle.js"></script>
-    <script type="module" src="../assets/js/search-lib.js"></script>
-    <script type="module" src="../assets/js/wall.js"></script>
-    <script type="module" src="../assets/js/notifications.js"></script>
-      <script src="../assets/js/footer.js" type="module"></script>
+  <script src="../assets/js/contact.js"></script>
+  <script>
+    function toggleSubmitButton() {
+      document.getElementById("sendButton").disabled = !document.getElementById("termsCheckbox").checked;
+    }
+    function showConfirmationPopup(event) {
+      event.preventDefault();
+      document.getElementById("confirmationPopup").classList.add("active");
+    }
+    function closeConfirmationPopup() {
+      document.getElementById("confirmationPopup").classList.remove("active");
+    }
+    // Tab switching (private ↔ public) — accessible and keyboard-friendly.
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-target]");
+      if (!btn) return;
+      const target = btn.dataset.target;
+      document.querySelectorAll(".contact-tab").forEach((t) => {
+        const active = t === btn;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", String(active));
+      });
+      document.querySelectorAll(".contact-panel").forEach((p) => {
+        const active = p.id === `panel-${target}`;
+        p.classList.toggle("is-active", active);
+        p.hidden = !active;
+      });
+    });
+  </script>
+  <script type="module">
+    import { mountAuthNav } from "../assets/js/auth-lib.js";
+    mountAuthNav();
+  </script>
+  <script type="module" src="../assets/js/header-toggle.js"></script>
+  <script type="module" src="../assets/js/search-lib.js"></script>
+  <script type="module" src="../assets/js/wall.js"></script>
+  <script type="module" src="../assets/js/notifications.js"></script>
+  <script src="../assets/js/footer.js" type="module"></script>
 </body>
 </html>

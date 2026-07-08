@@ -16,13 +16,17 @@ function esc(s) {
 function areaLabel(a) { return a === "films" ? "Filmes" : a === "series" ? "Séries" : a === "people" ? "Pessoas" : "Livros"; }
 
 function tileFor(p) {
-  if (p && p.author_image) {
-    const url = p.author_image.startsWith("/api/") ? p.author_image : proxied(p.author_image, { w: 240, q: 80 });
+  // Prefer the POST cover image — collection tiles must show the artwork of
+  // the item, not the curator's face. Fall back to a colored initial when the
+  // post has no cover set.
+  const cover = p && (p.cover_image || p.cover || p.image || "");
+  if (cover) {
+    const url = cover.startsWith("/api/") ? cover : proxied(cover, { w: 240, q: 80 });
     return `<div class="curator-card__cover-tile" style="background-image:url('${url}')"></div>`;
   }
   if (p) {
     const areaColor = p.area === "films" ? "#5B21B6" : (p.area === "series" ? "#065F46" : "#0088A9");
-    const initial = (p.author_name || p.author_username || "?").trim().slice(0, 1).toUpperCase();
+    const initial = (p.title || p.name || "?").trim().slice(0, 1).toUpperCase();
     return `<div class="curator-card__cover-tile" style="background:linear-gradient(135deg, ${areaColor}, #24252A);display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Libre Baskerville',serif;font-size:0.9rem;">${initial}</div>`;
   }
   return `<div class="curator-card__cover-tile"></div>`;

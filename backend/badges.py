@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from auth_firebase import (
     require_firebase_user, fs, USERS_COL, USERNAMES_COL,
-    normalize_username, is_valid_username,
+    normalize_username, is_valid_username, _is_verified,
 )
 
 logger = logging.getLogger(__name__)
@@ -155,11 +155,17 @@ METRIC_FETCHERS = {
 
 def _compute_unlocked(uid: str, user_doc: dict) -> list[str]:
     """Return list of unlocked badge ids for uid. `user_doc` is used for the
-    'auto' badges (verified / curator)."""
+    'auto' badges (verified / curator).
+
+    IMPORTANT: Firestore stores `verified` and `curator` (raw). The `is_*`
+    variants are only present when a doc is serialised via _serialize_user.
+    Here we read the raw fields via `_is_verified` (which accepts bool | "true"
+    | "false" gracefully).
+    """
     unlocked: list[str] = []
-    if user_doc.get("verified"):
+    if _is_verified(user_doc.get("verified")):
         unlocked.append("verified")
-    if user_doc.get("is_curator"):
+    if _is_verified(user_doc.get("curator")):
         unlocked.append("curator")
 
     # Group thresholded badges by kind so we do 1 count() per metric
@@ -290,8 +296,8 @@ async def my_badges(user: dict = Depends(require_firebase_user)):
             counts[kind] = METRIC_FETCHERS[kind](uid)
         except Exception:
             counts[kind] = 0
-    counts["verified"]   = 1 if user_doc.get("verified") else 0
-    counts["curator"]    = 1 if user_doc.get("is_curator") else 0
+    counts["verified"]   = 1 if _is_verified(user_doc.get("verified")) else 0
+    counts["curator"]    = 1 if _is_verified(user_doc.get("curator")) else 0
 
     # Persist snapshot so other users can see the count in _serialize_user.
     try:

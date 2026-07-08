@@ -7,14 +7,19 @@ Two data sources:
 
 Endpoints:
   GET /api/transparency/monthly?months=12
-  GET /api/moderation/report?months=12   — dedicated public breakdown for the
+  GET /api/moderation/report?months=12   — JSON breakdown for the
         /pages/moderation-report.html page. NO titles/authors/uids leak.
+  GET /api/moderation/report.csv?months=12 — CSV export of the same data
+        for journalists / researchers / community analysis.
 """
 from __future__ import annotations
+import io
+import csv
 import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 from firebase_admin import firestore  # noqa: F401 — kept for future use
 
 from auth_firebase import fs
@@ -118,6 +123,83 @@ async def moderation_report(months: int = Query(12, ge=1, le=36)):
     Fully public — no titles, no author names, no admin identity. Only counts
     per action per month. Powers /pages/moderation-report.html.
     """
+    return _compute_moderation_report(months)
+
+
+@transparency_router.get("/moderation/report.csv")
+async def moderation_report_csv(months: int = Query(12, ge=1, le=36)):
+    """Same anonymised data as `/moderation/report`, but streamed as CSV
+    (RFC 4180, UTF-8 with BOM for Excel compatibility). Intended for
+    journalists, researchers and community members who want to run their own
+    analysis offline.
+
+    Column order is stable and documented in the header row. No sensitive
+    data ever appears (verified by test_iter47_moderation_csv).
+    """
+    data = _compute_moderation_report(months)
+    buf = io.StringIO()
+    # BOM so Excel opens UTF-8 correctly.
+    buf.write("\ufeff")
+    writer = csv.writer(buf, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
+    # Preamble comment lines (RFC-friendly — Excel + pandas skip via `#`).
+    writer.writerow(["# Karaboudjan.art — Relatório público de moderação"])
+    writer.writerow([f"# Gerado em: {data['generated_at']}"])
+    writer.writerow([f"# Janela: últimos {months} meses"])
+    writer.writerow(["# Fonte: admin_audit (contagens agregadas — nenhum dado pessoal exposto)"])
+    writer.writerow([])
+    # Header row
+    columns = [
+        "mes",
+        "posts_purgados",
+        "posts_purgados_expirados",
+        "posts_arquivados",
+        "posts_desarquivados",
+        "posts_restaurados",
+        "posts_editados_por_moderador",
+        "outras_acoes",
+    ]
+    writer.writerow(columns)
+    # Monthly rows (oldest first for easier plotting).
+    for b in reversed(data["months"]):
+        writer.writerow([
+            b["month"],
+            b.get("posts_purged", 0),
+            b.get("posts_purged_expired", 0),
+            b.get("posts_archived", 0),
+            b.get("posts_unarchived", 0),
+            b.get("posts_restored", 0),
+            b.get("posts_edited_by_admin", 0),
+            b.get("actions_other", 0),
+        ])
+    # Totals row
+    t = data["totals"]
+    writer.writerow([
+        "TOTAL",
+        t.get("posts_purged", 0),
+        t.get("posts_purged_expired", 0),
+        t.get("posts_archived", 0),
+        t.get("posts_unarchived", 0),
+        t.get("posts_restored", 0),
+        t.get("posts_edited_by_admin", 0),
+        t.get("actions_other", 0),
+    ])
+    buf.seek(0)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    filename = f"karaboudjan-moderacao-{stamp}.csv"
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "public, max-age=300",  # 5 min cache — updated live
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _compute_moderation_report(months: int) -> dict:
+    """Shared aggregator for the JSON and CSV endpoints. Reads `admin_audit`,
+    buckets by month, and returns fully anonymised counts."""
     now = datetime.now(timezone.utc)
     buckets: list[dict] = []
     for i in range(months):
@@ -133,7 +215,6 @@ async def moderation_report(months: int = Query(12, ge=1, le=36)):
         buckets.append(b)
     idx = {b["month"]: b for b in buckets}
 
-    # purge_expired is a batch action — count `meta.count` if present.
     try:
         q = fs.collection(ADMIN_AUDIT_COL).limit(5000).stream()
         for snap in q:
@@ -146,7 +227,6 @@ async def moderation_report(months: int = Query(12, ge=1, le=36)):
             action = d.get("action") or ""
             key = _ACTION_TO_BUCKET.get(action)
             if key == "posts_purged_expired":
-                # Batch — use meta.count if provided, else 1.
                 meta = d.get("meta") or {}
                 b[key] += int(meta.get("count") or 1)
             elif key:
@@ -156,7 +236,6 @@ async def moderation_report(months: int = Query(12, ge=1, le=36)):
     except Exception as e:
         logger.warning("moderation_report aggregate failed: %s", e)
 
-    # Overall totals (across ALL months in the window) for the hero cards.
     totals = {k: 0 for k in list(_ACTION_TO_BUCKET.values()) + ["actions_other"]}
     for b in buckets:
         for k in totals:

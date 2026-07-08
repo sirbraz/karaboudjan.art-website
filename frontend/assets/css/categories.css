@@ -1,0 +1,196 @@
+/*
+ * categories.css — Karaboudjan.art "Todas as categorias" page.
+ * Warm paper backdrop, deep serif headings, saturated area accents.
+ */
+
+.cat-shell {
+  max-width: 1180px;
+  margin: 32px auto 96px;
+  padding: 0 24px;
+  color: #24252A;
+}
+
+/* Hero -------------------------------------------------------------- */
+.cat-hero { margin-bottom: 44px; }
+.cat-crumb {
+  font-size: 0.82rem;
+  color: #64748B;
+  margin: 0 0 12px;
+  letter-spacing: 0.04em;
+}
+.cat-crumb a { color: #0088A9; text-decoration: none; font-weight: 600; }
+.cat-crumb a:hover { text-decoration: underline; }
+.cat-crumb span[aria-hidden="true"] { margin: 0 8px; opacity: 0.5; }
+.cat-hero h1 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2.8rem;
+  margin: 0 0 14px;
+  color: #24252A;
+  letter-spacing: -0.01em;
+}
+.cat-lead {
+  max-width: 720px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #4B5563;
+  margin: 0;
+}
+
+/* Sections ---------------------------------------------------------- */
+.cat-section { margin-bottom: 56px; }
+.cat-section__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.55rem;
+  color: #24252A;
+  border-bottom: 2px solid #E5E7EB;
+  padding-bottom: 12px;
+  margin: 0 0 20px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.cat-section__lead {
+  margin: -10px 0 20px;
+  color: #4B5563;
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+/* Grid — 3 columns → 2 → 1 */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+@media (max-width: 900px) { .cat-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .cat-grid { grid-template-columns: 1fr; } }
+
+/* Card -------------------------------------------------------------- */
+.cat-card {
+  position: relative;
+  display: block;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #E5E7EB;
+  border-radius: 16px;
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(.2,.8,.2,1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.cat-card--available:hover {
+  transform: translateY(-4px);
+  border-color: #B8860B;
+  box-shadow: 0 20px 40px -20px rgba(15, 23, 42, 0.2);
+}
+.cat-card--soon {
+  cursor: not-allowed;
+  background: #F8FAFC;
+  border-color: #E5E7EB;
+  color: #64748B;
+}
+.cat-card--soon:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.cat-card__art {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+  color: #fff;
+  transition: transform 0.25s ease;
+}
+.cat-card--available:hover .cat-card__art { transform: scale(1.08) rotate(-3deg); }
+.cat-card__art--books  { background: linear-gradient(135deg, #7C2D12, #B45309); }
+.cat-card__art--films  { background: linear-gradient(135deg, #0F172A, #334155); }
+.cat-card__art--series { background: linear-gradient(135deg, #4C1D95, #7E22CE); }
+.cat-card__art--people { background: linear-gradient(135deg, #0E7490, #14B8A6); }
+.cat-card__art--soon   { background: #E5E7EB; color: #94A3B8; }
+
+.cat-card__body h3 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.35rem;
+  margin: 0 0 8px;
+  color: inherit;
+}
+.cat-card__body p {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #4B5563;
+}
+.cat-card--soon .cat-card__body p { color: #64748B; }
+
+.cat-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #B8860B;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cat-card--available:hover .cat-card__cta { color: #7C2D12; }
+
+.cat-card__badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+/* Suggest CTA ------------------------------------------------------- */
+.cat-suggest {
+  margin-top: 40px;
+  padding: 40px 32px;
+  background: linear-gradient(135deg, #24252A, #3F3E44);
+  border-radius: 18px;
+  color: #E7E1D2;
+  text-align: center;
+}
+.cat-suggest h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.6rem;
+  margin: 0 0 10px;
+  color: #E7E1D2;
+}
+.cat-suggest p {
+  margin: 0 0 22px;
+  color: rgba(231, 225, 210, 0.75);
+  font-size: 0.98rem;
+}
+.cat-suggest__btn {
+  display: inline-block;
+  padding: 12px 28px;
+  border-radius: 999px;
+  background: #B8860B;
+  color: #24252A;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.cat-suggest__btn:hover {
+  background: #E7C866;
+  transform: translateY(-2px);
+}
+
+/* Mobile ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  .cat-shell { padding: 0 16px; }
+  .cat-hero h1 { font-size: 2rem; }
+  .cat-lead { font-size: 0.95rem; }
+  .cat-suggest { padding: 30px 20px; }
+}

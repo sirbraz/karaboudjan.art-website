@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categorias — Karaboudjan.art</title>
+  <meta name="description" content="Todas as categorias curadas na Karaboudjan.art — livros, filmes, séries, pessoas e o que ainda está por vir." />
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png" />
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+  <link rel="stylesheet" href="../assets/css/auth.css" />
+  <link rel="stylesheet" href="../assets/css/gallery.css" />
+  <link rel="stylesheet" href="../assets/css/categories.css" />
+</head>
+<body>
+  <header>
+    <a href="/" class="logo" aria-label="Início"><img src="../assets/img/logo.svg" alt="Karaboudjan.art" /></a>
+    <nav>
+      <ul class="nav__links">
+        <li><a href="library.html">Estante</a></li>
+        <li><a href="gallery.html">Gallery</a></li>
+        <li><a href="curators.html">Curadores</a></li>
+        <li><a href="about.html">Sobre</a></li>
+      </ul>
+    </nav>
+    <div class="search-container search-container--header">
+      <input type="text" id="search-input" placeholder="Buscar livros, filmes, séries, pessoas..." data-testid="categories-search-input" />
+      <div id="suggestions" class="suggestions-list"></div>
+    </div>
+    <div class="nav-auth-area" data-auth-nav></div>
+  </header>
+
+  <main class="cat-shell">
+    <section class="cat-hero">
+      <p class="cat-crumb">
+        <a href="gallery.html">Gallery</a>
+        <span aria-hidden="true">›</span>
+        <span>Categorias</span>
+      </p>
+      <h1 data-testid="categories-title">Todas as categorias</h1>
+      <p class="cat-lead">
+        Da estante clássica ao que ainda está por chegar. Escolha uma área para explorar
+        publicações, coleções curadas e recomendações da comunidade.
+      </p>
+    </section>
+
+    <section class="cat-section" data-testid="cat-section-available">
+      <h2 class="cat-section__title">Disponível agora</h2>
+      <div class="cat-grid" data-testid="cat-grid-available">
+        <a class="cat-card cat-card--available" href="library.html?area=books" data-testid="cat-card-books">
+          <div class="cat-card__art cat-card__art--books" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h14a4 4 0 0 1 4 4v32a3 3 0 0 0-3-3H4z"/><path d="M44 6H30a4 4 0 0 0-4 4v32a3 3 0 0 1 3-3h15z"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <h3>Livros</h3>
+            <p>Ficção, ensaio, romance, poesia — a biblioteca curada pela comunidade.</p>
+            <span class="cat-card__cta">Explorar<span aria-hidden="true"> →</span></span>
+          </div>
+        </a>
+
+        <a class="cat-card cat-card--available" href="library.html?area=films" data-testid="cat-card-films">
+          <div class="cat-card__art cat-card__art--films" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="40" height="32" rx="2"/><path d="M4 16h40M4 32h40M12 8v32M36 8v32"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <h3>Filmes</h3>
+            <p>Ensaios sobre cinema clássico, autoral, cult e as estreias que merecem atenção.</p>
+            <span class="cat-card__cta">Explorar<span aria-hidden="true"> →</span></span>
+          </div>
+        </a>
+
+        <a class="cat-card cat-card--available" href="library.html?area=series" data-testid="cat-card-series">
+          <div class="cat-card__art cat-card__art--series" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="36" height="24" rx="2"/><path d="M18 40h12M24 34v6"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <h3>Séries</h3>
+            <p>Arcos narrativos, showrunners, personagens e o contexto por trás das temporadas.</p>
+            <span class="cat-card__cta">Explorar<span aria-hidden="true"> →</span></span>
+          </div>
+        </a>
+
+        <a class="cat-card cat-card--available" href="library.html?area=people" data-testid="cat-card-people">
+          <div class="cat-card__art cat-card__art--people" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="16" r="7"/><path d="M8 40c2-8 8-12 16-12s14 4 16 12"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <h3>Pessoas</h3>
+            <p>Autoras, autores, cineastas e artistas — perfis biográficos e ensaios.</p>
+            <span class="cat-card__cta">Explorar<span aria-hidden="true"> →</span></span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section class="cat-section" data-testid="cat-section-soon">
+      <h2 class="cat-section__title">Em breve</h2>
+      <p class="cat-section__lead">Categorias em desenvolvimento — vote na comunidade em qual você quer ver primeiro.</p>
+      <div class="cat-grid" data-testid="cat-grid-soon">
+        <div class="cat-card cat-card--soon" data-testid="cat-card-podcasts" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6a12 12 0 0 0-12 12v10a12 12 0 0 0 24 0V18A12 12 0 0 0 24 6z"/><line x1="24" y1="34" x2="24" y2="42"/><line x1="18" y1="42" x2="30" y2="42"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Podcasts</h3>
+            <p>Recomendações e resenhas de programas em áudio — jornalismo, ensaio, ficção sonora.</p>
+          </div>
+        </div>
+
+        <div class="cat-card cat-card--soon" data-testid="cat-card-music" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 34V10l20-4v24"/><circle cx="14" cy="34" r="6"/><circle cx="34" cy="30" r="6"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Música</h3>
+            <p>Álbuns, discografias, contexto histórico e cruzamentos entre gêneros.</p>
+          </div>
+        </div>
+
+        <div class="cat-card cat-card--soon" data-testid="cat-card-games" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="14" width="40" height="22" rx="6"/><line x1="14" y1="22" x2="14" y2="30"/><line x1="10" y1="26" x2="18" y2="26"/><circle cx="32" cy="24" r="1.5" fill="currentColor"/><circle cx="36" cy="28" r="1.5" fill="currentColor"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Jogos</h3>
+            <p>Narrativas interativas, design de jogos e comentários sobre indie/AAA.</p>
+          </div>
+        </div>
+
+        <div class="cat-card cat-card--soon" data-testid="cat-card-comics" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="36" height="36" rx="3"/><path d="M6 24h36M24 6v36"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Quadrinhos</h3>
+            <p>HQs, mangás, graphic novels e o cânone do desenho sequencial.</p>
+          </div>
+        </div>
+
+        <div class="cat-card cat-card--soon" data-testid="cat-card-poetry" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h28v32H10z"/><line x1="16" y1="16" x2="32" y2="16"/><line x1="16" y1="22" x2="32" y2="22"/><line x1="16" y1="28" x2="26" y2="28"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Poesia</h3>
+            <p>Uma seção só pra versos — antologias, lançamentos e traduções.</p>
+          </div>
+        </div>
+
+        <div class="cat-card cat-card--soon" data-testid="cat-card-essays" aria-disabled="true">
+          <div class="cat-card__art cat-card__art--soon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h32v32H8z"/><path d="M14 16h20M14 22h20M14 28h14"/></svg>
+          </div>
+          <div class="cat-card__body">
+            <span class="cat-card__badge">Em breve</span>
+            <h3>Ensaios</h3>
+            <p>Textos de fôlego, crítica cultural e escritos originais da comunidade.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cat-suggest">
+      <div class="cat-suggest__inner">
+        <h2>Sente falta de alguma categoria?</h2>
+        <p>Escreva pra gente contando o que você quer ver por aqui. A curadoria cresce com sugestões.</p>
+        <a class="cat-suggest__btn" href="contact.html" data-testid="cat-suggest-cta">Sugerir uma categoria</a>
+      </div>
+    </section>
+  </main>
+
+  <footer id="app-footer" data-testid="app-footer"></footer>
+
+  <script type="module">
+    import { mountAuthNav } from "../assets/js/auth-lib.js";
+    mountAuthNav();
+  </script>
+  <script type="module" src="../assets/js/header-toggle.js"></script>
+  <script type="module" src="../assets/js/stats-badge.js"></script>
+  <script type="module" src="../assets/js/search-lib.js"></script>
+  <script type="module" src="../assets/js/notifications.js"></script>
+  <script src="../assets/js/footer.js" type="module"></script>
+</body>
+</html>
