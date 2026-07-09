@@ -394,7 +394,7 @@ async function renderOwnerActions(p) {
     if (nowArchiving) {
       const ok = await confirmDialog({
         title: "Arquivar publicação?",
-        message: "Ao arquivar, este post deixa de aparecer no feed público, no seu perfil e nas listagens. Você pode desarquivá-lo a qualquer momento pelo My Office.",
+        message: "Ao arquivar, este post deixa de aparecer no feed público, no seu perfil e nas listagens. Você pode desarquivá-lo a qualquer momento pela Escrivaninha.",
         confirmLabel: "Arquivar",
         cancelLabel: "Cancelar",
       });
@@ -412,7 +412,7 @@ async function renderOwnerActions(p) {
       return;
     }
     if (nowArchiving) {
-      // Redirect back to the previous page (or My Office as fallback) —
+      // Redirect back to the previous page (or Escrivaninha as fallback) —
       // staying on the archived post's URL would show a "Publicação não
       // encontrada" flash to anonymous readers and confuses the author.
       if (document.referrer && !document.referrer.includes("/pages/post.html")) {
@@ -437,7 +437,7 @@ async function renderOwnerActions(p) {
     const r = await apiFetch(`/posts/${p.id}`, { method: "DELETE" });
     if (!r.ok) return;
     // Show undo toast BEFORE navigating away. If not undone, redirect to
-    // My Office on expiration. Undo → soft-restore and reload the page.
+    // Escrivaninha on expiration. Undo → soft-restore and reload the page.
     const { showUndoToast } = await import("./undo-toast.js");
     showUndoToast({
       message: "Publicação excluída",

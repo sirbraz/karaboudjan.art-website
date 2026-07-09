@@ -1,5 +1,5 @@
 /*
- * office.js — Curator's workspace ("My Office").
+ * office.js — Curator's workspace ("Escrivaninha").
  * Full publication + recommendation editor. Both persist to `curator_posts`
  * in Firestore via /api/posts/{publications,recommendations}.
  */
@@ -656,7 +656,7 @@ async function init() {
   const r = await apiFetch("/users/me");
   if (!r.ok) { loading.hidden = true; denied.hidden = false; return; }
   const me = await r.json();
-  // My Office is now open to ALL logged-in users — everyone can post in any
+  // Escrivaninha is now open to ALL logged-in users — everyone can post in any
   // area. The distinction of an "Artigo Oficial" is a per-post toggle,
   // rendered only when the selected area matches the caller's `curator_areas`.
   allowedAreas = ["books", "people"];

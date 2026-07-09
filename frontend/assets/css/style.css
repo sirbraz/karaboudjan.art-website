@@ -3392,7 +3392,6 @@ img.exp-col-card__avatar { object-fit: cover; }
     color: #7A5A1F;
     background: rgba(207, 168, 79, 0.06);
     font-weight: 600;
-    margin-left: 4px;
 }
 .explore-filter--official:hover {
     border-color: #B08D57;
@@ -3558,21 +3557,34 @@ img.exp-col-card__avatar { object-fit: cover; }
         gap: 4px;
         padding-top: 4px;
     }
-    .curators-hero h1  { order: 1; }
-    .curators-hero p   { order: 2; margin-bottom: 4px; }
+    .curators-hero h1  { order: 1; font-size: 1.6rem; line-height: 1.15; }
+    .curators-hero p   { order: 2; margin-bottom: 4px; font-size: 0.9rem; }
     .hof-trophy-link {
         position: static;
         order: 3;
         display: inline-flex;
-        margin-top: 14px;
+        margin-top: 12px;
         margin-left: 0;
         align-self: flex-start;
-        padding: 9px 14px 9px 10px;
-        font-size: 0.82rem;
+        padding: 7px 12px 7px 8px;
+        font-size: 0.78rem;
+        box-shadow: 0 4px 10px -4px rgba(245,158,11,0.55);
     }
     .hof-trophy-link__icon {
-        width: 24px; height: 24px;
-        font-size: 0.9rem;
+        width: 20px; height: 20px;
+        font-size: 0.8rem;
+    }
+    /* Filter chip row — cleaner wrapping and denser sizing on phones. */
+    .curators-shell .explore-filters {
+        gap: 6px;
+        margin: 4px 0 20px;
+    }
+    .curators-shell .explore-filter {
+        font-size: 0.78rem;
+        padding: 6px 12px;
+    }
+    .curators-shell .explore-filter--official {
+        padding: 6px 12px;
     }
 }
 
@@ -4966,7 +4978,7 @@ body > #app-footer.app-footer {
 }
 
 /* ---------------------------------------------------------------------------
- * "Artigo Oficial" toggle inside the My Office publish/edit form.
+ * "Artigo Oficial" toggle inside the Escrivaninha publish/edit form.
  * Modern iOS-style switch — mirrors the admin/settings toggle pattern but
  * tinted gold for the editorial "curadoria oficial" theme.
  * ------------------------------------------------------------------------- */

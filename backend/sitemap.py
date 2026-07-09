@@ -3,7 +3,7 @@
 Exposes `GET /api/sitemap.xml` — a valid sitemaps.org XML document that
 lists:
 
-  * The homepage + evergreen static pages (about, gallery, curators,
+  * The homepage + evergreen static pages (about, curators,
     library, hall of fame, transparency, contact).
   * Every non-banned public curator (`/pages/profile.html?u=<user>`).
   * Every non-deleted / non-archived publication post (`/pages/post.html`).
@@ -49,7 +49,6 @@ STATIC_PAGES: list[tuple[str, str, str]] = [
     # (path, changefreq, priority)
     ("/",                           "daily",   "1.0"),
     ("/pages/about.html",           "monthly", "0.6"),
-    ("/pages/gallery.html",         "daily",   "0.9"),
     ("/pages/curators.html",        "daily",   "0.9"),
     ("/pages/library.html",         "weekly",  "0.7"),
     ("/pages/hall-of-fame.html",    "daily",   "0.8"),

@@ -1,5 +1,5 @@
 """
-Iteration 40 — My Office is open to everyone; is_official flag guarded by
+Iteration 40 — Escrivaninha is open to everyone; is_official flag guarded by
 curator_areas / admin; notifications 7-day rolling window.
 """
 import os
@@ -61,7 +61,7 @@ def _publish(token, area, title_suffix="", is_official=False):
     body = {
         "area": area,
         "title": f"TEST_iter40 {area} {title_suffix} {int(time.time())}",
-        "body": "Lorem ipsum dolor sit amet, this is a QA post used to test the is_official flag on My Office.",
+        "body": "Lorem ipsum dolor sit amet, this is a QA post used to test the is_official flag on Escrivaninha.",
         "is_official": is_official,
     }
     r = requests.post(f"{BASE}/api/posts/publications", json=body, headers=_auth(token), timeout=20)
@@ -103,7 +103,7 @@ def test_alice_admin_can_official_anywhere(alice_token):
 
 
 def test_non_curator_publish_regular_works(bob_token):
-    # Any logged-in user must be able to publish (My Office open to all)
+    # Any logged-in user must be able to publish (Escrivaninha open to all)
     r = _publish(bob_token, "people", "regular", is_official=False)
     assert r.status_code == 200, r.text
     assert r.json()["is_official"] is False

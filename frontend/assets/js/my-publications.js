@@ -1,7 +1,7 @@
 /*
  * my-publications.js — Página "Minhas publicações"
  *
- * Espelha o comportamento da Fiscalização (em My Office) mas escopo:
+ * Espelha o comportamento da Fiscalização (na Escrivaninha) mas escopo:
  * cada usuário vê APENAS suas próprias publicações — via `GET /posts/me`.
  * Barra flutuante estilo Estante para ações em lote.
  */

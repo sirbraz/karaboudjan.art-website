@@ -21,7 +21,6 @@ const FOOTER_HTML = `
         <div class="ka-footer__col">
           <h4>Descobrir</h4>
           <a href="/pages/library.html">Estante</a>
-          <a href="/pages/gallery.html">Gallery</a>
           <a href="/pages/curators.html">Curadores</a>
         </div>
         <div class="ka-footer__col">
@@ -48,7 +47,7 @@ const FOOTER_HTML = `
         <strong data-role="num" data-key="curators">—</strong>
         <span>curadores</span>
       </a>
-      <a class="ka-footer__counter" href="/pages/gallery.html" data-testid="fc-posts">
+      <a class="ka-footer__counter" href="/pages/library.html" data-testid="fc-posts">
         <strong data-role="num" data-key="posts">—</strong>
         <span>publicações</span>
       </a>

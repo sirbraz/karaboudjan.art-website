@@ -209,7 +209,7 @@ class TestHiddenPostFiltering:
             assert archived_post_ctx["post_id"] not in ids
 
     def test_archived_post_in_bobs_own_posts_me(self, archived_post_ctx, bob_token):
-        # Bob's own /posts/me MUST still include the archived post (My Office)
+        # Bob's own /posts/me MUST still include the archived post (Escrivaninha)
         r = requests.get(f"{API}/posts/me", headers=_h(bob_token), timeout=15)
         assert r.status_code == 200, r.text
         body = r.json()

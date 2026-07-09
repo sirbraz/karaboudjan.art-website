@@ -92,7 +92,7 @@ class TestArchivedVisibility:
             )
             assert r_me.status_code == 200
             me_ids = [p["id"] for p in (r_me.json().get("results") or r_me.json().get("posts") or [])]
-            assert pid in me_ids, "owner should still see archived post in My Office"
+            assert pid in me_ids, "owner should still see archived post in Escrivaninha"
         finally:
             # Restore archived=false
             requests.patch(

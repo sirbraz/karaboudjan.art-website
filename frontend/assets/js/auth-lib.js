@@ -244,10 +244,10 @@ export function mountAuthNav() {
     ].filter(Boolean).join(" ");
     const adminLink = isAdmin
       ? `<a href="/pages/admin.html" class="user-menu__item user-menu__item--admin" data-testid="nav-admin">Painel Admin</a>` : "";
-    // My Office is open to ALL logged-in users (any user can publish posts,
+    // Escrivaninha is open to ALL logged-in users (any user can publish posts,
     // recommendations, etc.). The old rule that gated it behind `is_curator`
     // was left over from before we democratised the editor.
-    const officeLink = `<a href="/pages/office.html" class="user-menu__item${isCurator ? " user-menu__item--curator" : ""}" data-testid="nav-my-office">My Office</a>`;
+    const officeLink = `<a href="/pages/office.html" class="user-menu__item${isCurator ? " user-menu__item--curator" : ""}" data-testid="nav-my-office">Escrivaninha</a>`;
     authArea.innerHTML = `
       <div class="user-menu" data-testid="user-menu">
         <button class="user-menu__trigger" data-testid="user-menu-trigger" aria-expanded="false">

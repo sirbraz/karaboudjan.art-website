@@ -352,7 +352,7 @@ async def list_my_posts(
     limit: int = Query(50, ge=1, le=100),
     user: dict = Depends(require_firebase_user),
 ):
-    """Author's own posts (for the My Office page)."""
+    """Author's own posts (for the Escrivaninha page)."""
     q = fs.collection(POSTS_COL).where(
         filter=firestore.FieldFilter("author_uid", "==", user["uid"])
     ).limit(limit * 2)
@@ -383,7 +383,7 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=50)):
         if (d.get("created_at") or "") < cutoff:
             continue
         if d.get("archived"):
-            # Archived posts are only visible to the owner in My Office.
+            # Archived posts are only visible to the owner in Escrivaninha.
             continue
         # Books-only platform: skip legacy films/series posts.
         if d.get("area") not in ALLOWED_AREAS:
@@ -409,7 +409,7 @@ async def get_post(post_id: str, request: Request):
     """Public permalink for a single publication/recommendation.
 
     Archived posts return 404 to everyone EXCEPT:
-      - the post's author (can always reach their own via My Office);
+      - the post's author (can always reach their own via Escrivaninha);
       - admins, but ONLY for posts authored by an official curator
         (moderation oversight of the official pipeline).
     """
@@ -609,7 +609,7 @@ async def list_public_posts(
     include_archived: bool = Query(False),
     limit: int = Query(30, ge=1, le=100),
 ):
-    """Public feed of all curator posts (for Home/Gallery landing).
+    """Public feed of all curator posts (for the Home landing feed).
 
     Marks the top-3 posts (by favorite_count + share_count*2 + comment_count)
     among the returned window as `is_trending=True` — powers the "🔥 Em alta"
@@ -628,7 +628,7 @@ async def list_public_posts(
         d = snap.to_dict() or {}
         # Books-only platform: legacy films/series posts never appear in
         # public listings anymore (kept in Firestore for author history
-        # inside My Publications, but never surfaced on Home/Gallery/API).
+        # inside My Publications, but never surfaced on Home/API).
         if d.get("area") not in ALLOWED_AREAS:
             continue
         if kind and d.get("kind") != kind:
@@ -702,7 +702,7 @@ async def personalized_feed(
 
 # ---------------------------------------------------------------------------
 # Admin fiscalization — list ALL curator posts (published + archived + pending
-# delete) so admins can review everything from the My Office panel.
+# delete) so admins can review everything from the Escrivaninha panel.
 # ---------------------------------------------------------------------------
 def _require_admin(user: dict) -> dict:
     """Return caller doc if admin, else 403."""

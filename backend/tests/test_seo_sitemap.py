@@ -45,7 +45,7 @@ class TestSitemap:
         # Homepage.
         assert any(loc.endswith("/") for loc in locs), "homepage missing"
         # A few evergreen pages that must always be listed.
-        for expected in ("/pages/about.html", "/pages/gallery.html",
+        for expected in ("/pages/about.html",
                          "/pages/curators.html", "/pages/hall-of-fame.html"):
             assert any(loc.endswith(expected) for loc in locs), \
                 f"static page {expected} missing"

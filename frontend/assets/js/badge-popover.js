@@ -47,7 +47,7 @@ const TYPE_DEFAULTS = {
     eyebrow: "Selo editorial",
     title: "Curadoria oficial",
     desc: "Este artigo foi publicado por um(a) curador(a) credenciado(a) como voz oficial da Karaboudjan.art para esta área. Curadores(as) oficiais são selecionados(as) manualmente pela editoria por consistência, profundidade e qualidade editorial.",
-    footer: "Posts sem este selo são artigos comuns — qualquer usuário(a) pode publicá-los livremente no My Office.",
+    footer: "Posts sem este selo são artigos comuns — qualquer usuário(a) pode publicá-los livremente na Escrivaninha.",
     ctaHref: "/pages/curators.html",
     ctaLabel: "Ver curadores oficiais →",
   },
@@ -69,7 +69,7 @@ const TYPE_DEFAULTS = {
     eyebrow: "Selo editorial",
     title: "Curador(a) oficial",
     desc: "Perfil credenciado pela editoria como voz oficial da Karaboudjan.art em uma ou mais áreas (Livros, Filmes, Séries ou Pessoas). Curadores podem marcar publicações como <em>Artigo Oficial</em>, o que concede o selo dourado ◈.",
-    footer: "Curadoria oficial é atribuída manualmente. Qualquer usuário pode escrever no My Office; só os oficiais concedem selo editorial aos próprios posts.",
+    footer: "Curadoria oficial é atribuída manualmente. Qualquer usuário pode escrever na Escrivaninha; só os oficiais concedem selo editorial aos próprios posts.",
     ctaHref: "/pages/curators.html",
     ctaLabel: "Ver todos os curadores →",
   },
@@ -85,7 +85,7 @@ const TYPE_DEFAULTS = {
 
 // Achievement copy: id → { title, desc }. Keep in sync with backend catalog.
 const ACHIEVEMENT_COPY = {
-  first_post:    { title: "Estreante",              desc: "Publicou o primeiro artigo ou recomendação no My Office." },
+  first_post:    { title: "Estreante",              desc: "Publicou o primeiro artigo ou recomendação na Escrivaninha." },
   creator_5:     { title: "Escritor(a)",            desc: "Alcançou 5 publicações — pegou o hábito de escrever para o público." },
   creator_25:    { title: "Voz da casa",            desc: "Publicou 25 artigos — presença editorial constante na plataforma." },
   saver_10:      { title: "Colecionador(a)",        desc: "Salvou 10 itens em suas listas — está montando um repertório." },

@@ -164,7 +164,7 @@ function bookCardHTML(bookId, listKey) {
   const titleShort = title.length > 30 ? title.slice(0, 30) + "…" : title;
   return `
     <article class="shelf-book" data-book-id="${esc(bookId)}" data-list="${listKey}" data-testid="shelf-book-card-${esc(bookId)}">
-      <a class="shelf-book__link" href="details.html?id=${encodeURIComponent(bookId)}&area=books" aria-label="${esc(title)}">
+      <a class="shelf-book__link" href="book.html?id=${encodeURIComponent(bookId)}" aria-label="${esc(title)}">
         <div class="shelf-book__cover" ${coverStyle}>
           ${coverUrl ? "" : `<span class="shelf-book__cover-initial">${esc((title || "?").slice(0,1).toUpperCase())}</span>`}
           <span class="shelf-book__ribbon shelf-book__ribbon--${listKey}" aria-hidden="true"></span>

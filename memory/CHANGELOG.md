@@ -1,5 +1,47 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 68 — Perfil público, Estante OL, Reviews paginados, remoção Gallery, rename Escrivaninha (09 Fev 2026)
+
+### 🔴 Bug fix — Listas de leitura invisíveis no perfil
+- Default de `list_visibility` invertido de `all False` para `all True` (`auth_firebase.py`). Novo padrão é público.
+- Migração one-off: `scripts/migrate_list_visibility_to_public.py` + follow-up blanket-flip de valores False remanescentes. 13 users escaneados, 12 flipados. Julian passou a mostrar "Quero ler" com 1 livro no perfil público.
+- Copy de Configurações atualizada: "Por padrão, todas começam públicas — desmarque as que quiser manter privadas."
+- `reading_lists.py` `public_user_lists`: fallback para público quando `list_visibility` está ausente/inválido, preservando toggles explícitos do usuário.
+
+### 🖼️ Estante — capas com fallback ao Open Library
+- `/api/books/snapshots` agora consulta OL quando o `book_id` (OL...W) não existe na coleção `books` do Firestore. Cobre "Minha Estante" (`favorites.html`), perfil (`profile.js`) e reading-list page.
+- `profile.js` migrado para batch-fetch via `/books/snapshots` — antes só olhava o Firestore local via SDK, o que escondia livros OL-native da estante do usuário.
+- Links da Estante (`favorites.js`, `reading-list-page.js`) agora apontam para `book.html?id=OL...` em vez do antigo `details.html?id=...&area=books` (que mostrava "Livro não encontrado").
+
+### 📖 Biblioteca Pública — feed com trending OL
+- `openlibrary.py::list_community_books` agora mescla: (1) livros com atividade da comunidade primeiro, (2) trending mensal do Open Library preenchendo o restante. Cache do trending: 1h. Total_pages passou de ~1 para 5+.
+- Bug de roteamento corrigido: `api_router.include_router` agora vem ANTES de `_ol_router` em `server.py` (o catch-all `/api/books/{ol_id}` estava sobrescrevendo `/api/books/snapshots`).
+
+### 📚 book.html — Reviews paginados + save icon
+- Grid trocado de `auto-fill` para 2 colunas fixas no desktop, 1 no mobile (`<=720px`).
+- Paginação client-side: 10 reviews/página (desktop) e 5 (mobile), setas prev/next em SVG pill.
+- Ícone de coração (♥) substituído por bookmark (SVG) — reflete a semântica de "save" (não "like").
+- `data-testid`s: `book-reviews-pager`, `book-reviews-prev`, `book-reviews-next`, `book-reviews-pager-info`, `book-review-saves-{id}`.
+
+### 🧹 Removida a página Gallery
+- Deletados: `pages/gallery.html`, `assets/js/gallery-trending.js`, `assets/css/gallery.css`.
+- Removidos 25+ links `<li><a href="gallery.html">Gallery</a></li>` de todos os headers.
+- `footer.js`: link "Gallery" e contador `fc-posts` (que apontava para gallery) redirecionados para `library.html`.
+- `sitemap.py` e teste `test_seo_sitemap.py`: `/pages/gallery.html` removido da lista de páginas estáticas.
+- `index.html`, `categories.html` (crumb + link CSS): saneados.
+
+### ✍️ Rename "My Office" → "Escrivaninha"
+- Só o rótulo user-facing muda; URLs (`/pages/office.html`) e IDs de rota ficam iguais para não quebrar bookmarks/notificações/redirects existentes.
+- Alterados: `office.html` (title, h1, copy), `my-publications.html` (breadcrumb), `post.html` (link "publicação não encontrada"), `auth-lib.js` (menu do usuário), `badge-popover.js` (3 menções em achievements/copy), `post.js` (3 comentários e modal), `office.js`, `my-publications.js` (comentários), CSS (comentários), `posts.py` (docstrings + comentários), tests iter20/35/40.
+- Copy do hero da Escrivaninha refeita: "Puxe a cadeira, abra o caderno. Aqui você publica artigos e recomenda leituras com calma, do jeito Karaboudjan."
+
+### 🎨 Curadores — layout mobile
+- Removidos filtros obsoletos "Filmes" e "Séries" (plataforma agora só livros).
+- "Pessoas" renomeado para "Autores" (alinhado ao roadmap P2 de perfis de autor).
+- Mobile <=620px: hero H1 encolhe (1.6rem), Hall da Fama vira chip discreto, filter chips têm padding/gap menores. Layout que antes quebrava em 3 linhas agora cabe em 1.
+- Bug side-effect: `.explore-filter--official { margin-left: 4px }` removido (quebrava alinhamento com flex-wrap).
+
+
 ## Iteração 64 — Pivot para plataforma de livros + Quick Review + OL + Upvote/Save + Masonry (09 Jul 2026)
 
 ### 📚 Pivot: só Livros + Pessoas

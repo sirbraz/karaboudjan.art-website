@@ -209,14 +209,14 @@ function bookCardHTML(bookId) {
       </label>
       <span class="rl-card__handle" aria-hidden="true" title="Arraste para reordenar">☰</span>
 
-      <a class="rl-card__link" href="details.html?id=${encodeURIComponent(bookId)}&area=books" aria-label="${esc(title)}">
+      <a class="rl-card__link" href="book.html?id=${encodeURIComponent(bookId)}" aria-label="${esc(title)}">
         <div class="rl-card__cover" ${coverStyle}>
           ${coverUrl ? "" : `<span class="rl-card__cover-initial">${esc((title || "?").slice(0,1).toUpperCase())}</span>`}
         </div>
       </a>
 
       <div class="rl-card__body">
-        <a class="rl-card__title-link" href="details.html?id=${encodeURIComponent(bookId)}&area=books">
+        <a class="rl-card__title-link" href="book.html?id=${encodeURIComponent(bookId)}">
           <h3 class="rl-card__title">${esc(title)}</h3>
         </a>
         ${year ? `<p class="rl-card__year">${esc(year)}</p>` : ""}
