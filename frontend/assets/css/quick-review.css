@@ -300,9 +300,9 @@ body.no-scroll { overflow: hidden; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px 12px;
+  padding: 10px 14px;
+  background: #fff;
   border-top: 1px solid rgba(0,0,0,0.06);
-  background: rgba(255, 253, 244, 0.7);
 }
 
 .curator-post-card__upvote,

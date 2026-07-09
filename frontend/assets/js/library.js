@@ -1,116 +1,127 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+/*
+ * library.js — Estante pública. Fonte agora é o Open Library (via nosso
+ * proxy `/api/books`). Só puxamos o essencial de OL: título, autor, capa,
+ * ano. Reviews e avaliações vivem no Firestore (nossa comunidade).
+ *
+ * Books are ranked by community activity (posts + reading-list adds), então
+ * a Estante mostra primeiro os livros que a comunidade Karaboudjan mais tem
+ * discutido.
+ */
+import { API } from "./auth-lib.js";
 import { applyCover } from "./cover-fallback.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4",
-  authDomain: "blog-212cc.firebaseapp.com",
-  projectId: "blog-212cc",
-  storageBucket: "blog-212cc.appspot.com",
-  messagingSenderId: "129403661971",
-  appId: "1:129403661971:web:c5378f587ff417e3732766",
-  measurementId: "G-YBBXBBLZ8R"
-};
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
 
 const DESKTOP_PAGE_SIZE = 15;
 const MOBILE_PAGE_SIZE = 12;
-// On mobile the aspect-ratio 2:3 card grid gets denser vertically, so 12 is
-// a natural "page fill" without forcing the reader to scroll for two extra rows.
 const isMobileViewport = () => window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
 const pageSize = () => (isMobileViewport() ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE);
-let allBooks = [];   // cached in-memory for pagination
+
 let currentPage = 1;
-let currentArea = "books"; // books | films | series
-const AREA_LABELS = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
-const AREA_COLLECTIONS = { books: "books", films: "films", series: "series", people: "people" };
+let totalPages = 1;
+let currentArea = "books"; // only "books" and "people" today
+const AREA_LABELS = { books: "Livros", people: "Pessoas" };
 
-// window.searchBooks is provided globally by search-lib.js — no local override
-// so the Estante can search books+films+series+usuários like every other page.
+// window.searchBooks is provided globally by search-lib.js.
 
-function getYearFromDateString(dateString) {
-  if (!dateString) return "";
-  if (/^\d{4}$/.test(dateString)) return dateString;
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) return dateString.split("/")[2];
-  return "";
-}
-
-function renderPage() {
+async function renderPage() {
   const grid = document.getElementById("library-grid");
   const info = document.getElementById("library-pager-info");
   const prev = document.getElementById("library-prev");
   const next = document.getElementById("library-next");
-  const PAGE_SIZE = pageSize();
-  const totalPages = Math.max(1, Math.ceil(allBooks.length / PAGE_SIZE));
-  if (currentPage < 1) currentPage = 1;
-  if (currentPage > totalPages) currentPage = totalPages;
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const slice = allBooks.slice(start, start + PAGE_SIZE);
 
-  grid.innerHTML = "";
-  if (slice.length === 0) {
-    const emptyMsg = allBooks.length === 0
-      ? `Nenhum item em ${AREA_LABELS[currentArea].toLowerCase()} ainda.`
-      : "Nenhum item nesta página.";
-    grid.innerHTML = `<p class="library-empty" data-testid="library-empty">${emptyMsg}</p>`;
-  } else {
-    slice.forEach(({ id, book }) => {
-      const item = document.createElement("div");
-      item.classList.add("book-item");
-      item.dataset.testid = `library-book-${id}`;
-      const cover = document.createElement("div");
-      cover.classList.add("cover");
-      applyCover(cover, book.cover, book.name, { w: 400, q: 80 });
-      const title = document.createElement("h3");
-      const name = book.name || "Título desconhecido";
-      title.textContent = name.length > 30 ? name.slice(0, 30) + "..." : name;
-      const year = document.createElement("p");
-      year.textContent = getYearFromDateString(book.date);
-      item.appendChild(cover);
-      item.appendChild(title);
-      if (year.textContent) item.appendChild(year);
-      item.addEventListener("click", () => { window.location.href = `details.html?id=${id}&area=${currentArea}`; });
-      grid.appendChild(item);
-    });
+  grid.innerHTML = `<p class="library-empty">Carregando…</p>`;
+
+  if (currentArea !== "books") {
+    // "Pessoas" — no backing endpoint yet (perfis IMDb-style são backlog P2).
+    // Show a friendly placeholder so the picker still works.
+    grid.innerHTML = `<p class="library-empty" data-testid="library-empty">
+      Perfis de autores em breve! A Karaboudjan está construindo essa página.
+    </p>`;
+    totalPages = 1;
+    info.textContent = "1 / 1";
+    prev.disabled = true;
+    next.disabled = true;
+    return;
   }
+
+  try {
+    const url = `${API}/books?page=${currentPage}&limit=${pageSize()}`;
+    const r = await fetch(url);
+    const data = r.ok ? await r.json() : { results: [], total_pages: 1 };
+    const books = data.results || [];
+    totalPages = Math.max(1, data.total_pages || 1);
+
+    grid.innerHTML = "";
+    if (!books.length) {
+      grid.innerHTML = `<p class="library-empty" data-testid="library-empty">
+        A comunidade ainda não escreveu sobre nenhum livro. Seja o primeiro —
+        toque em <strong>Review rápido</strong> para começar.
+      </p>`;
+    } else {
+      books.forEach((b) => {
+        if (!b || !b.id) return;
+        const item = document.createElement("a");
+        item.classList.add("book-item");
+        item.dataset.testid = `library-book-${b.id}`;
+        item.href = `book.html?id=${encodeURIComponent(b.id)}`;
+
+        const cover = document.createElement("div");
+        cover.classList.add("cover");
+        applyCover(cover, b.cover_url_large || b.cover_url || "", b.title, { w: 400, q: 80 });
+
+        const title = document.createElement("h3");
+        const name = b.title || "Título desconhecido";
+        title.textContent = name.length > 30 ? name.slice(0, 30) + "…" : name;
+
+        const author = document.createElement("p");
+        author.className = "book-item__author";
+        author.textContent = b.author || "Autor(a) desconhecido(a)";
+
+        item.appendChild(cover);
+        item.appendChild(title);
+        item.appendChild(author);
+        // Small activity chip
+        if ((b.post_count || 0) + (b.reader_count || 0) > 0) {
+          const chip = document.createElement("span");
+          chip.className = "book-item__activity";
+          const parts = [];
+          if (b.post_count) parts.push(`${b.post_count} review${b.post_count > 1 ? "s" : ""}`);
+          if (b.reader_count) parts.push(`${b.reader_count} leitor${b.reader_count > 1 ? "es" : ""}`);
+          chip.textContent = parts.join(" · ");
+          item.appendChild(chip);
+        }
+        grid.appendChild(item);
+      });
+    }
+  } catch (e) {
+    console.error("library load failed", e);
+    grid.innerHTML = `<p class="library-empty">Erro ao carregar. Recarregue a página.</p>`;
+    totalPages = 1;
+  }
+
   info.textContent = `${currentPage} / ${totalPages}`;
   prev.disabled = currentPage <= 1;
   next.disabled = currentPage >= totalPages;
 }
 
-async function loadArea(area) {
-  currentArea = AREA_COLLECTIONS[area] ? area : "books";
+function loadArea(area) {
+  currentArea = area === "people" ? "people" : "books";
   currentPage = 1;
-  const grid = document.getElementById("library-grid");
   const title = document.getElementById("library-title");
   const subtitle = document.getElementById("library-subtitle");
   const label = document.getElementById("library-area-label");
   const lbl = AREA_LABELS[currentArea];
   if (title) title.textContent = `Estante · ${lbl}`;
-  if (subtitle) subtitle.textContent = `Todo o acervo de ${lbl.toLowerCase()}, do primeiro ao último título.`;
+  if (subtitle) subtitle.textContent = currentArea === "books"
+    ? "Livros que a comunidade Karaboudjan tem discutido — reviews e leituras."
+    : "Autoras e autores — perfis biográficos, obras e prêmios.";
   if (label) label.textContent = lbl;
-  grid.innerHTML = `<p class="library-empty">Carregando ${lbl.toLowerCase()}…</p>`;
-  try {
-    const col = AREA_COLLECTIONS[currentArea];
-    const q = query(collection(db, col), orderBy("name"));
-    const snap = await getDocs(q);
-    allBooks = [];
-    snap.forEach((d) => allBooks.push({ id: d.id, book: d.data() }));
-    renderPage();
-  } catch (e) {
-    console.error("library load failed", e);
-    // Firestore returns permission/collection errors for empty collections;
-    // treat as empty (films/series may not exist yet).
-    allBooks = [];
-    renderPage();
-  }
+  renderPage();
 }
 
 function readAreaFromUrl() {
   const p = new URLSearchParams(window.location.search);
   const a = (p.get("area") || "").toLowerCase();
-  return AREA_COLLECTIONS[a] ? a : "books";
+  return a === "people" ? "people" : "books";
 }
 
 function wireAreaPicker() {
@@ -118,32 +129,16 @@ function wireAreaPicker() {
   const menu = document.getElementById("library-area-menu");
   if (!btn || !menu) return;
   const reposition = () => {
-    // Use viewport-fixed coords so the menu is always visually anchored to
-    // the button, immune to flex/wrap gymnastics on the parent row.
     const r = btn.getBoundingClientRect();
     menu.style.position = "fixed";
-    // Right-align to the button
     menu.style.right = "auto";
     menu.style.left = Math.max(8, Math.round(r.right - menu.offsetWidth)) + "px";
-    // Open ABOVE if there's room; otherwise below.
     const above = r.top - menu.offsetHeight - 10;
-    if (above > 8) {
-      menu.style.top = above + "px";
-    } else {
-      menu.style.top = (r.bottom + 8) + "px";
-    }
+    menu.style.top = (above > 8 ? above : r.bottom + 8) + "px";
   };
   const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-  const open = () => {
-    menu.hidden = false;
-    btn.setAttribute("aria-expanded", "true");
-    // Measure then reposition (menu needs to be in flow to measure).
-    requestAnimationFrame(reposition);
-  };
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (menu.hidden) open(); else close();
-  });
+  const open  = () => { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); requestAnimationFrame(reposition); };
+  btn.addEventListener("click", (e) => { e.stopPropagation(); if (menu.hidden) open(); else close(); });
   menu.querySelectorAll("li[data-area]").forEach((li) => {
     li.addEventListener("click", () => {
       const a = li.dataset.area;
@@ -154,9 +149,7 @@ function wireAreaPicker() {
       loadArea(a);
     });
   });
-  document.addEventListener("click", (e) => {
-    if (!menu.contains(e.target) && e.target !== btn) close();
-  });
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target) && e.target !== btn) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   window.addEventListener("scroll", () => { if (!menu.hidden) close(); }, { passive: true });
   window.addEventListener("resize", () => { if (!menu.hidden) reposition(); });
@@ -164,28 +157,18 @@ function wireAreaPicker() {
 
 window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("library-prev").addEventListener("click", () => {
-    currentPage -= 1;
-    renderPage();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (currentPage > 1) { currentPage -= 1; renderPage(); window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
   document.getElementById("library-next").addEventListener("click", () => {
-    currentPage += 1;
-    renderPage();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (currentPage < totalPages) { currentPage += 1; renderPage(); window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
-  // Re-render when the viewport crosses the mobile/desktop breakpoint so
-  // page size adapts (12 on mobile, 15 on desktop). Debounced.
   let resizeTimer = null;
   let lastMobile = isMobileViewport();
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       const nowMobile = isMobileViewport();
-      if (nowMobile !== lastMobile) {
-        lastMobile = nowMobile;
-        currentPage = 1;
-        renderPage();
-      }
+      if (nowMobile !== lastMobile) { lastMobile = nowMobile; currentPage = 1; renderPage(); }
     }, 200);
   });
   wireAreaPicker();

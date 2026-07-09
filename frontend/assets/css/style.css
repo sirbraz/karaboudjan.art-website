@@ -3984,6 +3984,29 @@ main .feed#library-grid .book-item h3 {
     margin: 6px 0 4px;
 }
 main .feed#library-grid .book-item p { color: #6b7280; font-size: 0.82rem; margin: 0; }
+main .feed#library-grid .book-item {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+main .feed#library-grid .book-item__author {
+    color: #6b7280;
+    font-size: 0.78rem;
+    margin: 2px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+main .feed#library-grid .book-item__activity {
+    display: inline-block;
+    margin-top: 6px;
+    background: rgba(180, 140, 54, 0.12);
+    color: #8a6a1e;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+}
 .library-empty { grid-column: 1 / -1; text-align: center; color: #6b7280; padding: 40px; }
 
 .library-pager, .admin-pager {
@@ -4029,30 +4052,43 @@ main .feed#library-grid .book-item p { color: #6b7280; font-size: 0.82rem; margi
     position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    aspect-ratio: 4 / 3;
-    min-height: 220px;
     border-radius: 14px;
     overflow: hidden;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.06);
+    box-shadow: 0 12px 30px -22px rgba(0,30,45,0.4);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    text-decoration: none;
+    color: inherit;
+}
+.feed .curator-post-card:hover { transform: translateY(-3px); box-shadow: 0 20px 38px -22px rgba(0,30,45,0.5); }
+
+/* The clickable link section = cover area with overlaid meta + title */
+.curator-post-card__link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    aspect-ratio: 4 / 3;
+    min-height: 200px;
     color: #fff;
     background: #24252A;
     background-size: cover;
     background-position: center;
-    cursor: pointer;
-    box-shadow: 0 12px 30px -20px rgba(0,30,45,0.5);
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
     text-decoration: none;
+    cursor: pointer;
 }
-.feed .curator-post-card:hover { transform: translateY(-3px); box-shadow: 0 20px 38px -20px rgba(0,30,45,0.6); }
-.feed .curator-post-card::after {
+.curator-post-card__link::after {
     content: "";
     position: absolute; inset: 0;
     background: linear-gradient(to top, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0.5) 40%, rgba(0,0,0,0.08) 70%, rgba(0,0,0,0) 100%);
     pointer-events: none;
 }
-.feed .curator-post-card > * { position: relative; z-index: 1; }
+.curator-post-card__link > * { position: relative; z-index: 1; }
+
 .curator-post-card__meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     padding: 12px 14px 4px;
@@ -4067,9 +4103,8 @@ main .feed#library-grid .book-item p { color: #6b7280; font-size: 0.82rem; margi
     font-weight: 700;
     backdrop-filter: blur(6px);
 }
-.curator-post-card__area--films  { background: rgba(139,92,246,0.55); }
-.curator-post-card__area--series { background: rgba(16,185,129,0.55); }
 .curator-post-card__area--books  { background: rgba(0,136,169,0.55); }
+.curator-post-card__area--people { background: rgba(180, 140, 54, 0.55); }
 .curator-post-card__title {
     padding: 0 14px;
     font-family: "Libre Baskerville", Georgia, serif;
@@ -4087,6 +4122,11 @@ main .feed#library-grid .book-item p { color: #6b7280; font-size: 0.82rem; margi
     opacity: 0.92;
 }
 .curator-post-card__author::before { content: "por "; opacity: 0.75; }
+
+@media (max-width: 560px) {
+    .curator-post-card__link { aspect-ratio: 16 / 10; min-height: 180px; }
+    .curator-post-card__title { font-size: 0.95rem; }
+}
 
 /* Section wrapper for "Artigos mais recentes" */
 .recent-posts { max-width: 1180px; margin: 40px auto 20px; padding: 0 24px; }

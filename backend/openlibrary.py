@@ -199,4 +199,80 @@ async def list_reviews_for_book(ol_id: str, limit: int = 20):
     return {"book_id": ol_id, "count": len(results), "results": results}
 
 
+@ol_router.get("")
+async def list_community_books(page: int = 1, limit: int = 15):
+    """Public Karaboudjan "Estante" — every book the community has interacted
+    with (via a curator_post or a reading_list entry). Data source is
+    Firestore for the id list + activity stats; the display fields
+    (title/author/cover) come from Open Library.
+
+    Only the minimum OL fields are fetched, per Karaboudjan design: title,
+    author, cover, publish year. Everything else (reviews, ratings, reader
+    counts) stays in our own Firestore.
+    """
+    from auth_firebase import fs as _fs
+    from firebase_admin import firestore as _firestore
+    from posts import POSTS_COL
+    # Collect unique book_ids from posts AND reading_lists — each with
+    # a small counter so we can rank by community activity.
+    activity: dict[str, dict] = {}
+
+    def _touch(bid: str, source: str) -> None:
+        if not bid or not isinstance(bid, str) or not bid.startswith("OL"):
+            return
+        row = activity.setdefault(bid, {"post_count": 0, "reader_count": 0})
+        if source == "post":
+            row["post_count"] += 1
+        elif source == "reader":
+            row["reader_count"] += 1
+
+    for snap in _fs.collection(POSTS_COL).where(
+        filter=_firestore.FieldFilter("area", "==", "books")
+    ).stream():
+        d = snap.to_dict() or {}
+        if d.get("archived") or d.get("pending_delete_at"):
+            continue
+        _touch(d.get("book_id"), "post")
+
+    for snap in _fs.collection("reading_lists").stream():
+        d = snap.to_dict() or {}
+        _touch(d.get("book_id"), "reader")
+
+    # Rank by activity: posts weigh more than list adds.
+    sorted_ids = sorted(
+        activity.items(),
+        key=lambda kv: (kv[1]["post_count"] * 3 + kv[1]["reader_count"]),
+        reverse=True,
+    )
+    total = len(sorted_ids)
+    limit = max(1, min(limit, 50))
+    page = max(1, page)
+    start = (page - 1) * limit
+    page_ids = [bid for bid, _ in sorted_ids[start:start + limit]]
+
+    # Batch-fetch OL details for this page only. Uses the same cache as the
+    # single-book endpoint so consecutive pages become nearly free.
+    import asyncio
+    async def _one(bid: str) -> Optional[dict]:
+        try:
+            data = await get_book(bid)  # reuses cache
+        except HTTPException:
+            return None
+        act = activity.get(bid, {})
+        return {
+            **data,
+            "post_count":   act.get("post_count", 0),
+            "reader_count": act.get("reader_count", 0),
+        }
+    results = await asyncio.gather(*[_one(b) for b in page_ids])
+    results = [r for r in results if r]
+    return {
+        "page": page,
+        "limit": limit,
+        "total": total,
+        "total_pages": max(1, (total + limit - 1) // limit),
+        "results": results,
+    }
+
+
 __all__ = ["ol_router"]
