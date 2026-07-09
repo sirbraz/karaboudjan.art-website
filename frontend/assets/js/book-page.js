@@ -54,8 +54,144 @@ async function fetchAuthorNames(authorKeys) {
 }
 
 async function fetchReviews(olId) {
-  const r = await fetch(`${API}/books/${encodeURIComponent(olId)}/reviews?limit=25`);
+  // Backend caps at 50; that's the working set for pagination on the client.
+  const r = await fetch(`${API}/books/${encodeURIComponent(olId)}/reviews?limit=50`);
   return r.ok ? await r.json() : { results: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Reviews pagination — desktop 10/page (2 columns), mobile 5/page (1 column).
+// State kept in module scope so pager buttons and resize can drive it.
+// ---------------------------------------------------------------------------
+const REVIEWS_DESKTOP_PER_PAGE = 10;
+const REVIEWS_MOBILE_PER_PAGE  = 5;
+const REVIEWS_MOBILE_QUERY     = "(max-width: 720px)";
+
+const reviewsState = { all: [], page: 1 };
+
+function reviewsPerPage() {
+  return window.matchMedia && window.matchMedia(REVIEWS_MOBILE_QUERY).matches
+    ? REVIEWS_MOBILE_PER_PAGE
+    : REVIEWS_DESKTOP_PER_PAGE;
+}
+
+// Reddit-style bookmark/save icon — replaces the old heart. Filled version
+// shown when the review has any saves so glanceable state stays honest.
+function saveIconSvg(active) {
+  const stroke = active ? "#B48C36" : "currentColor";
+  const fill   = active ? "#B48C36" : "none";
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+}
+
+function reviewCardHTML(r) {
+  const author = r.author_name || r.author_username || "Anônimo";
+  const isRec = r.kind === "recommendation";
+  const kindBadge = isRec
+    ? `<span class="book-review-card__kind book-review-card__kind--recommendation">Recomendações</span>`
+    : `<span class="book-review-card__kind">Artigo</span>`;
+  const avatarSrc = r.author_image ? proxied(r.author_image, { w: 80, q: 82 }) : "";
+  const excerpt = (r.blurb || r.body_preview || "").slice(0, 260);
+  const saves = r.favorite_count || 0;
+  return `
+    <a class="book-review-card" href="/pages/post.html?id=${encodeURIComponent(r.id)}" data-testid="book-review-${r.id}">
+      <div class="book-review-card__head">
+        <div class="book-review-card__avatar">
+          ${avatarSrc
+            ? `<img src="${avatarSrc}" alt="" loading="lazy" />`
+            : `<div class="book-review-card__avatar-fallback">${ESC(author[0] || '?')}</div>`}
+        </div>
+        <div class="book-review-card__author">
+          <strong>${ESC(author)}</strong>
+          <span>@${ESC(r.author_username || '')} · ${ESC(fmtDate(r.created_at))}</span>
+        </div>
+        ${kindBadge}
+      </div>
+      <h3 class="book-review-card__title">${ESC(r.title || 'Sem título')}</h3>
+      ${excerpt ? `<p class="book-review-card__excerpt">${ESC(excerpt)}${excerpt.length >= 260 ? '…' : ''}</p>` : ''}
+      <div class="book-review-card__foot">
+        <span class="book-review-card__stat" data-testid="book-review-votes-${r.id}">▲ ${r.vote_score || 0}</span>
+        <span class="book-review-card__stat book-review-card__stat--save" data-testid="book-review-saves-${r.id}">${saveIconSvg(saves > 0)} ${saves}</span>
+        <span class="book-review-card__stat" data-testid="book-review-comments-${r.id}">💬 ${r.comment_count || 0}</span>
+      </div>
+    </a>
+  `;
+}
+
+function renderReviewsPage() {
+  const el = document.getElementById("book-reviews");
+  const pager = document.getElementById("book-reviews-pager");
+  const info = pager.querySelector('[data-role="info"], .book-reviews__pager-info');
+  const prevBtn = pager.querySelector('[data-role="prev"]');
+  const nextBtn = pager.querySelector('[data-role="next"]');
+
+  const all = reviewsState.all;
+  if (!all.length) {
+    el.innerHTML = `
+      <div class="book-reviews__empty" data-testid="book-reviews-empty">
+        <p>Ainda ninguém escreveu um review deste livro na Karaboudjan.</p>
+        <p><strong>Seja o primeiro!</strong> Toque no botão <em>Escrever review</em> acima.</p>
+      </div>
+    `;
+    pager.hidden = true;
+    return;
+  }
+
+  const per = reviewsPerPage();
+  const totalPages = Math.max(1, Math.ceil(all.length / per));
+  if (reviewsState.page > totalPages) reviewsState.page = totalPages;
+  if (reviewsState.page < 1) reviewsState.page = 1;
+  const start = (reviewsState.page - 1) * per;
+  const slice = all.slice(start, start + per);
+
+  el.innerHTML = slice.map(reviewCardHTML).join("");
+  el.dataset.perPage = String(per);   // used by CSS to swap 1↔2 columns
+  el.dataset.testidPage = String(reviewsState.page);
+
+  if (totalPages > 1) {
+    pager.hidden = false;
+    if (info) info.textContent = `${reviewsState.page} / ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = reviewsState.page <= 1;
+    if (nextBtn) nextBtn.disabled = reviewsState.page >= totalPages;
+  } else {
+    pager.hidden = true;
+  }
+}
+
+function renderReviews(reviews) {
+  const countEl = document.getElementById("book-reviews-count");
+  reviewsState.all = reviews || [];
+  reviewsState.page = 1;
+  countEl.textContent = String(reviewsState.all.length || 0);
+  renderReviewsPage();
+}
+
+function wireReviewsPager() {
+  const pager = document.getElementById("book-reviews-pager");
+  if (!pager) return;
+  const scrollToReviewsTop = () => {
+    const section = document.querySelector('[data-testid="book-reviews-section"]');
+    if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  pager.addEventListener("click", (e) => {
+    const btn = e.target.closest('[data-role]');
+    if (!btn) return;
+    if (btn.dataset.role === "prev") reviewsState.page = Math.max(1, reviewsState.page - 1);
+    if (btn.dataset.role === "next") reviewsState.page += 1;   // clamped in renderReviewsPage
+    renderReviewsPage();
+    scrollToReviewsTop();
+  });
+
+  // Re-paginate when viewport crosses the mobile breakpoint so the card
+  // count-per-page (10 vs 5) matches the visible column layout.
+  let lastMobile = window.matchMedia(REVIEWS_MOBILE_QUERY).matches;
+  window.addEventListener("resize", () => {
+    const nowMobile = window.matchMedia(REVIEWS_MOBILE_QUERY).matches;
+    if (nowMobile !== lastMobile) {
+      lastMobile = nowMobile;
+      reviewsState.page = 1;
+      renderReviewsPage();
+    }
+  }, { passive: true });
 }
 
 function renderHero(book, authors) {
@@ -104,53 +240,6 @@ function renderHero(book, authors) {
     (book.description || `Reviews e estatísticas da comunidade sobre "${book.title}".`).slice(0, 300));
   if (ogImg && book.cover_url_large) ogImg.setAttribute("content", book.cover_url_large);
   document.title = `${book.title} — Karaboudjan.art`;
-}
-
-function renderReviews(reviews) {
-  const el = document.getElementById("book-reviews");
-  const countEl = document.getElementById("book-reviews-count");
-  countEl.textContent = String(reviews.length || 0);
-  if (!reviews.length) {
-    el.innerHTML = `
-      <div class="book-reviews__empty" data-testid="book-reviews-empty">
-        <p>Ainda ninguém escreveu um review deste livro na Karaboudjan.</p>
-        <p><strong>Seja o primeiro!</strong> Toque no botão <em>Escrever review</em> acima.</p>
-      </div>
-    `;
-    return;
-  }
-  el.innerHTML = reviews.map((r) => {
-    const author = r.author_name || r.author_username || "Anônimo";
-    const isRec = r.kind === "recommendation";
-    const kindBadge = isRec
-      ? `<span class="book-review-card__kind book-review-card__kind--recommendation">Recomendações</span>`
-      : `<span class="book-review-card__kind">Artigo</span>`;
-    const avatarSrc = r.author_image ? proxied(r.author_image, { w: 80, q: 82 }) : "";
-    const excerpt = (r.blurb || r.body_preview || "").slice(0, 260);
-    return `
-      <a class="book-review-card" href="/pages/post.html?id=${encodeURIComponent(r.id)}" data-testid="book-review-${r.id}">
-        <div class="book-review-card__head">
-          <div class="book-review-card__avatar">
-            ${avatarSrc
-              ? `<img src="${avatarSrc}" alt="" loading="lazy" />`
-              : `<div class="book-review-card__avatar-fallback">${ESC(author[0] || '?')}</div>`}
-          </div>
-          <div class="book-review-card__author">
-            <strong>${ESC(author)}</strong>
-            <span>@${ESC(r.author_username || '')} · ${ESC(fmtDate(r.created_at))}</span>
-          </div>
-          ${kindBadge}
-        </div>
-        <h3 class="book-review-card__title">${ESC(r.title || 'Sem título')}</h3>
-        ${excerpt ? `<p class="book-review-card__excerpt">${ESC(excerpt)}${excerpt.length >= 260 ? '…' : ''}</p>` : ''}
-        <div class="book-review-card__foot">
-          <span>▲ ${r.vote_score || 0}</span>
-          <span>♥ ${r.favorite_count || 0}</span>
-          <span>💬 ${r.comment_count || 0}</span>
-        </div>
-      </a>
-    `;
-  }).join("");
 }
 
 function wireHeroButtons(book) {
@@ -281,6 +370,7 @@ async function boot() {
 
   renderHero(book, authorNames);
   renderReviews(reviewsPayload.results || []);
+  wireReviewsPager();
   wireHeroButtons(book);
 
   // Mount the ratings/stats widget for this book.

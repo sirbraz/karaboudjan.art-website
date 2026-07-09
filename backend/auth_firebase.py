@@ -180,7 +180,10 @@ async def require_verified_user(user: dict = Depends(require_firebase_user)) -> 
 # Helpers
 # ---------------------------------------------------------------------------
 def _default_visibility() -> dict:
-    return {"read": False, "reading": False, "dropped": False, "want": False}
+    # Lists start PUBLIC by default. Users can opt-in to privacy per list
+    # via Configurações. This matches the mental model most readers expect
+    # (add a book to a shelf and it shows up on your profile immediately).
+    return {"read": True, "reading": True, "dropped": True, "want": True}
 
 
 def _now_iso() -> str:

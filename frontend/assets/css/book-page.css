@@ -184,8 +184,11 @@
 /* ---------- REVIEWS ---------- */
 .book-reviews {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+.book-reviews[data-per-page="5"] {
+  grid-template-columns: 1fr;
 }
 .book-reviews__placeholder,
 .book-reviews__empty {
@@ -289,6 +292,51 @@
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
 }
+.book-review-card__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.book-review-card__stat--save svg { flex-shrink: 0; }
+
+/* Reviews pagination pager (Prev / info / Next) */
+.book-reviews__pager {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.book-reviews__pager[hidden] { display: none; }
+.book-reviews__pager-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 140, 54, 0.4);
+  background: #fff;
+  color: #24252A;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.book-reviews__pager-btn:hover:not(:disabled) {
+  background: #B48C36;
+  color: #fff;
+  transform: translateY(-1px);
+}
+.book-reviews__pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.book-reviews__pager-info {
+  font-size: 0.9rem;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+  min-width: 60px;
+  text-align: center;
+}
 
 .book-error {
   text-align: center;
@@ -320,7 +368,7 @@
   .book-hero__meta,
   .book-hero__actions { justify-content: center; }
   .book-section h2 { font-size: 1.35rem; }
-  .book-reviews { grid-template-columns: 1fr; gap: 14px; }
+  .book-reviews { grid-template-columns: 1fr !important; gap: 14px; }
 }
 
 /* Reading list picker (Já li / Lendo / Quero ler / Parei de ler) */

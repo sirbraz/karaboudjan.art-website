@@ -1,0 +1,29 @@
+{
+  "summary": "Iter50 (profile-lists/library-mixed-feed/book-reviews bundle) fully verified. Backend pytest 5/5 pass: Julian's public /api/users/julian/lists returns the OL16921114W book in 'want' (no null lists after migration); qa_alice all-public defaults confirmed; PATCH list_visibility {read:false} correctly flips public view to null and restores when re-enabled; /api/books/snapshots?ids=OL16921114W falls back to Open Library and returns the L cover URL + title even though the book has no local Firestore doc; /api/books (mixed feed) returns 30 items per page with total_pages=3, community-active book (post_count>0) first. Frontend: profile.html?u=julian shows 'Quero ler 1' tab with the Marijuana Grower's Handbook cover + link to book.html?id=OL16921114W. book.html renders #book-reviews with data-per-page=10 on desktop (2 cols: 567px 567px), data-per-page=5 on mobile 390px (1 col: 374px), .book-review-card__stat--save svg present (bookmark icon), no heart classes, #book-reviews-pager exists but hidden (single review, correct). Reading-list picker present. library.html shows 15 cards on page 1 + pagination; login as qa.alice succeeds and lands on home. Console warnings on home/gallery/curators are pre-existing MIME warnings for a couple of module scripts (already noted in previous iterations) — unrelated to this bundle.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter50_profile_lists.py",
+    "/app/test_reports/pytest/iter50_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "reading_lists.public_user_lists correctly treats missing/invalid list_visibility dict as fully public (matches migration), and setdefault(True) covers legacy docs with only partial keys.",
+    "books_snapshots hybrid path (local Firestore first, then OL fallback for OL...W ids) is correct; note that OL fallback intentionally leaves author blank to avoid an extra /authors/OL...A hop — book.html later resolves author from OL directly, which matches what we see (Ed Rosenthal shows correctly on the book page).",
+    "server.py mounts api_router BEFORE _ol_router (verified via curl — /api/books/snapshots is no longer shadowed).",
+    "book-page.js: pager correctly hidden when totalPages<=1 (verified in DOM: #book-reviews-pager exists but not visible). Save SVG (bookmark) confirmed via selector .book-review-card__stat--save svg (1 node in single-review case).",
+    "CSS grid: .book-reviews defaults to 2 columns on ≥721px, falls back to 1 column when data-per-page='5' or viewport ≤720px — both branches verified with getComputedStyle."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter50_profile_lists.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com/Test1234!, julian is a public curator (no password needed for view tests).",
+  "seed_data_creation": "test_patch_visibility_persists temporarily sets qa_alice list_visibility.read=false then restores to true (idempotent, cleans up).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend regression file test_iter50_profile_lists.py covers: julian public lists (want has OL16921114W), qa_alice non-null all lists, PATCH visibility privacy toggle round-trip, snapshots OL fallback, mixed library feed pagination. Reuse for any future changes to reading_lists.py or openlibrary.py mixed feed. Only 1 book (OL16921114W) currently has a review, so pager visibility only verifiable through DOM structure (present but hidden), not multi-page navigation.",
+  "rca of the issue": "Root cause of the original bug was auth_firebase._default_visibility() historically returning all-False for new users, and legacy Users docs sometimes storing a partial dict. Fix flipped default to all-True + migrate_list_visibility_to_public.py blanket-updated legacy accounts; public_user_lists now also treats missing dicts as public. Verified end-to-end: Julian's want list is publicly visible and profile UI renders it."
+}

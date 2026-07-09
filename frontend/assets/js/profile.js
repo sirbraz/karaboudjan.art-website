@@ -33,8 +33,23 @@ const LIST_META = [
 async function fetchBook(bookId) {
   try {
     const snap = await getDoc(doc(db, "books", bookId));
-    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-  } catch { return null; }
+    if (snap.exists()) return { id: snap.id, ...snap.data() };
+  } catch { /* fall through to OL fallback */ }
+  return null;
+}
+
+// Batch-fetch book metadata (with Open Library fallback) for the shelf grid.
+// The `/books/snapshots` endpoint already merges local Firestore data with
+// OL details for OL-native ids that were never posted on Karaboudjan.
+async function fetchBooksBatch(bookIds) {
+  if (!bookIds || !bookIds.length) return {};
+  const chunk = bookIds.slice(0, 60);
+  try {
+    const r = await fetch(`${API}/books/snapshots?ids=${encodeURIComponent(chunk.join(","))}`);
+    if (!r.ok) return {};
+    const data = await r.json();
+    return data.books || {};
+  } catch { return {}; }
 }
 
 const SHELF_PAGE_SIZE = 8;
@@ -87,14 +102,24 @@ async function renderLists(lists) {
       ` : ""}
     `;
     const grid = contentEl.querySelector(".profile-books");
+    // Batch snapshot fetch (falls back to Open Library for OL-native ids
+    // that aren't in the local Firestore `books` collection).
+    const snapshots = await fetchBooksBatch(pageItems.map((b) => b.book_id));
     for (const b of pageItems) {
-      const book = await fetchBook(b.book_id);
+      const snap = snapshots[b.book_id];
+      const book = snap
+        ? {
+            id: b.book_id,
+            name: snap.name || "",
+            cover: snap.cover_image || "",
+          }
+        : await fetchBook(b.book_id); // legacy fallback (local Firestore only)
       if (!book) continue;
       const bookHref = window.location.pathname.startsWith("/pages/")
-        ? `details.html?id=${encodeURIComponent(book.id)}`
-        : `pages/details.html?id=${encodeURIComponent(book.id)}`;
+        ? `book.html?id=${encodeURIComponent(book.id)}`
+        : `pages/book.html?id=${encodeURIComponent(book.id)}`;
       const cover = book.cover
-        ? `background-image:url('${proxied(book.cover, {w:300,q:80})}')`
+        ? `background-image:url('${book.cover.startsWith('/api/') ? book.cover : proxied(book.cover, {w:300,q:80})}')`
         : "";
       const item = document.createElement("a");
       item.className = "profile-book";

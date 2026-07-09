@@ -199,16 +199,61 @@ async def list_reviews_for_book(ol_id: str, limit: int = 20):
     return {"book_id": ol_id, "count": len(results), "results": results}
 
 
+# Cache the OL trending pool separately (longer TTL — it barely changes).
+_TRENDING_TTL = 3600  # 1h
+_trending_cache: tuple[float, list[dict]] | None = None
+
+
+async def _fetch_ol_trending(limit: int = 60) -> list[dict]:
+    """Fetch a pool of popular/trending books from Open Library. Cached
+    for an hour so the Estante feed is nearly free after warmup. Returns
+    normalized book dicts (same shape as _normalize_search_doc)."""
+    global _trending_cache
+    now = time.time()
+    if _trending_cache and (now - _trending_cache[0] < _TRENDING_TTL):
+        return _trending_cache[1]
+
+    url = f"{OL_BASE}/trending/monthly.json"
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.get(url, params={"limit": limit})
+        r.raise_for_status()
+        raw = r.json()
+    except Exception as e:
+        logger.warning("OL trending fetch failed: %s", e)
+        return []
+
+    docs = raw.get("works") or []
+    pool: list[dict] = []
+    for d in docs:
+        wid = _work_id_from_key(d.get("key") or "")
+        if not wid or not wid.startswith("OL"):
+            continue
+        pool.append({
+            "id":                wid,
+            "title":             d.get("title") or "",
+            "author":            (d.get("author_name") or ["Autor desconhecido"])[0],
+            "authors":           d.get("author_name") or [],
+            "first_publish_year": d.get("first_publish_year"),
+            "cover_id":          d.get("cover_i"),
+            "cover_url":         _cover_url(d.get("cover_i"), "M"),
+            "cover_url_large":   _cover_url(d.get("cover_i"), "L"),
+        })
+    _trending_cache = (now, pool)
+    return pool
+
+
 @ol_router.get("")
 async def list_community_books(page: int = 1, limit: int = 15):
-    """Public Karaboudjan "Estante" — every book the community has interacted
-    with (via a curator_post or a reading_list entry). Data source is
-    Firestore for the id list + activity stats; the display fields
-    (title/author/cover) come from Open Library.
+    """Public Karaboudjan "Estante". Merges two sources so the shelf works
+    even when the community is small:
+      1. Books the community has interacted with (post/reading-list) —
+         ranked by activity and shown first with an activity chip.
+      2. Open Library trending pool — fills remaining slots so new visitors
+         still see something to explore.
 
-    Only the minimum OL fields are fetched, per Karaboudjan design: title,
-    author, cover, publish year. Everything else (reviews, ratings, reader
-    counts) stays in our own Firestore.
+    Only the minimum OL fields are fetched (title/author/cover/year).
+    Reviews, ratings and reader counts stay in our own Firestore.
     """
     from auth_firebase import fs as _fs
     from firebase_admin import firestore as _firestore
@@ -244,26 +289,64 @@ async def list_community_books(page: int = 1, limit: int = 15):
         key=lambda kv: (kv[1]["post_count"] * 3 + kv[1]["reader_count"]),
         reverse=True,
     )
-    total = len(sorted_ids)
+    community_ids = [bid for bid, _ in sorted_ids]
+
+    # Trending pool from OL, minus ids already covered by the community.
+    trending = await _fetch_ol_trending(60)
+    community_set = set(community_ids)
+    trending_ids = [t["id"] for t in trending if t["id"] not in community_set]
+    trending_map = {t["id"]: t for t in trending}
+
+    # Merge: community first, then trending fill.
+    merged_ids = community_ids + trending_ids
+    total = len(merged_ids)
     limit = max(1, min(limit, 50))
     page = max(1, page)
     start = (page - 1) * limit
-    page_ids = [bid for bid, _ in sorted_ids[start:start + limit]]
+    page_ids = merged_ids[start:start + limit]
 
-    # Batch-fetch OL details for this page only. Uses the same cache as the
-    # single-book endpoint so consecutive pages become nearly free.
     import asyncio
+
     async def _one(bid: str) -> Optional[dict]:
-        try:
-            data = await get_book(bid)  # reuses cache
-        except HTTPException:
+        # Community books hit /works/{id}.json (via get_book) so we get the
+        # rich cover; trending pool already has enough fields to skip the
+        # extra hop.
+        if bid in community_set:
+            try:
+                data = await get_book(bid)
+            except HTTPException:
+                data = None
+        else:
+            data = None
+
+        if not data:
+            src = trending_map.get(bid)
+            if src:
+                data = {
+                    "id": src["id"],
+                    "title": src["title"],
+                    "description": "",
+                    "cover_id": src.get("cover_id"),
+                    "cover_url": src.get("cover_url"),
+                    "cover_url_large": src.get("cover_url_large"),
+                    "subjects": [],
+                    "author_keys": [],
+                }
+        if not data:
             return None
+        # Attach author label from trending (if we have it) since /works
+        # doesn't inline author names.
+        author_label = ""
+        if bid in trending_map:
+            author_label = trending_map[bid].get("author") or ""
         act = activity.get(bid, {})
         return {
             **data,
+            "author":       author_label,
             "post_count":   act.get("post_count", 0),
             "reader_count": act.get("reader_count", 0),
         }
+
     results = await asyncio.gather(*[_one(b) for b in page_ids])
     results = [r for r in results if r]
     return {

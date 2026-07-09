@@ -546,11 +546,15 @@ api_router.include_router(_sitemap_router)
 api_router.include_router(_community_router)
 # Content stats (ratings + reading counts) — has own /api prefix.
 app.include_router(_content_stats_router)
+
+# Include the main API router BEFORE the Open Library router — the OL router
+# has a catch-all `/api/books/{ol_id}` that would otherwise swallow specific
+# endpoints like `/api/books/snapshots` (mounted under api_router via
+# reading_lists.py).
+app.include_router(api_router)
+
 # Open Library book search proxy — has own /api prefix.
 app.include_router(_ol_router)
-
-# Include the router in the main app
-app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,

@@ -225,10 +225,13 @@ async def book_status(
 @lists_router.get("/books/snapshots")
 async def books_snapshots(ids: str = Query("", description="Comma-separated book ids")):
     """Batch snapshot of book metadata (name, author, cover) for the Estante
-    reading-list shelves. Public — book metadata is public in the `books`
-    Firestore collection. Bounded at 60 ids per call."""
+    reading-list shelves. Public — book metadata is public. Reads local
+    Firestore first (fast, cached community-owned entries) and falls back
+    to Open Library for OL-native ids (`OL...W`) that never had a Karaboudjan
+    post/interaction. Bounded at 60 ids per call."""
     id_list = [s.strip() for s in ids.split(",") if s.strip()][:60]
     out: dict[str, dict] = {}
+    missing_ol: list[str] = []
     for bid in id_list:
         try:
             snap = fs.collection("books").document(bid).get()
@@ -241,8 +244,42 @@ async def books_snapshots(ids: str = Query("", description="Comma-separated book
                     "cover_image": d.get("cover_image") or d.get("cover") or "",
                     "date": d.get("date") or "",
                 }
+                # If the local doc has no cover but this is an OL id, still
+                # enrich via OL below.
+                if bid.startswith("OL") and not out[bid]["cover_image"]:
+                    missing_ol.append(bid)
+            elif bid.startswith("OL"):
+                missing_ol.append(bid)
         except Exception as e:
             logger.warning("books_snapshots %s failed: %s", bid, e)
+
+    if missing_ol:
+        try:
+            import asyncio
+            from openlibrary import get_book as _ol_get_book
+            async def _one(bid: str):
+                try:
+                    return bid, await _ol_get_book(bid)
+                except Exception:
+                    return bid, None
+            fetched = await asyncio.gather(*[_one(b) for b in missing_ol])
+            # Author name from OL requires an extra hop to /authors/OL...A —
+            # skip it here to keep the shelf endpoint cheap; the details page
+            # already resolves author names in full.
+            for bid, data in fetched:
+                if not data:
+                    continue
+                existing = out.get(bid, {})
+                out[bid] = {
+                    "id": bid,
+                    "name": existing.get("name") or data.get("title") or "",
+                    "author": existing.get("author") or "",
+                    "cover_image": existing.get("cover_image") or data.get("cover_url_large") or data.get("cover_url") or "",
+                    "date": existing.get("date") or "",
+                }
+        except Exception as e:
+            logger.warning("books_snapshots OL fallback failed: %s", e)
+
     return {"books": out}
 
 
@@ -272,7 +309,13 @@ async def public_user_lists(username: str, viewer: Optional[str] = Query(None)):
     if not user_snap.exists:
         raise HTTPException(status_code=404, detail="not_found")
 
-    visibility = user_snap.to_dict().get("list_visibility") or {}
+    visibility = user_snap.to_dict().get("list_visibility")
+    # Missing/invalid dict → treat as public (matches new default). Users who
+    # explicitly toggled visibility keep their preferences intact.
+    if not isinstance(visibility, dict):
+        visibility = {}
+    for lt in VALID_LISTS:
+        visibility.setdefault(lt, True)
     is_owner = (viewer == uid) if viewer else False
 
     all_lists = _fetch_user_lists(uid)
