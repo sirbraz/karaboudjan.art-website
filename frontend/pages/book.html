@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Karaboudjan.art | Livro</title>
+
+    <!-- Dynamic OG tags injected by book-page.js -->
+    <meta property="og:type" content="book" />
+    <meta property="og:site_name" content="Karaboudjan.art" />
+    <meta id="og-title" property="og:title" content="Karaboudjan.art" />
+    <meta id="og-desc"  property="og:description" content="Curadoria humana de livros." />
+    <meta id="og-image" property="og:image" content="" />
+
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
+    <link rel="stylesheet" href="../assets/css/auth.css" />
+    <link rel="stylesheet" href="../assets/css/content-stats.css" />
+    <link rel="stylesheet" href="../assets/css/quick-review.css" />
+    <link rel="stylesheet" href="../assets/css/book-page.css" />
+  </head>
+  <body>
+    <header>
+      <img class="logo" src="../assets/img/logo.svg" alt="logo" />
+      <nav>
+        <ul class="nav__links">
+          <li><a href="library.html">Estante</a></li>
+          <li><a href="gallery.html">Gallery</a></li>
+          <li><a href="curators.html">Curadores</a></li>
+          <li><a href="about.html">Sobre</a></li>
+        </ul>
+      </nav>
+      <div class="search-container">
+        <input type="text" id="search-input"
+               placeholder="Buscar livros e autores..."
+               oninput="searchBooks(this.value)"
+               onkeydown="handleSearchKey(event)" />
+        <div id="suggestions" class="suggestions-list"></div>
+      </div>
+      <div class="nav-auth-area" data-auth-nav></div>
+    </header>
+
+    <main class="book-shell" data-testid="book-shell">
+      <div id="book-loading" class="book-loading" data-testid="book-loading">
+        Buscando este livro no Open Library…
+      </div>
+
+      <section id="book-content" class="book-content" data-testid="book-content" hidden>
+        <div class="book-hero">
+          <div class="book-hero__cover" id="book-hero-cover" data-testid="book-hero-cover"></div>
+          <div class="book-hero__body">
+            <div class="book-hero__crumb" data-testid="book-hero-crumb">
+              <a href="library.html">Estante</a>
+              <span aria-hidden="true">›</span>
+              <span>Livro</span>
+            </div>
+            <h1 id="book-title" class="book-hero__title" data-testid="book-title">—</h1>
+            <p id="book-author" class="book-hero__author" data-testid="book-author"></p>
+            <div class="book-hero__meta" id="book-meta" data-testid="book-meta"></div>
+            <div class="book-hero__actions">
+              <button type="button" id="book-quick-review-btn" class="book-hero__cta book-hero__cta--primary" data-testid="book-quick-review-btn">
+                <span aria-hidden="true">✦</span> Escrever review
+              </button>
+              <button type="button" id="book-save-btn" class="book-hero__cta" data-testid="book-save-btn" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span data-role="save-label">Salvar em Quero ler</span>
+              </button>
+              <button type="button" id="book-share-btn" class="book-hero__cta book-hero__cta--ghost" data-testid="book-share-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                Compartilhar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <section class="book-section" data-testid="book-about">
+          <h2>Sobre o livro</h2>
+          <div id="book-description" class="book-description" data-testid="book-description">
+            <p class="book-description__placeholder">Sem descrição disponível no Open Library.</p>
+          </div>
+          <div id="book-subjects" class="book-subjects" data-testid="book-subjects"></div>
+        </section>
+
+        <section class="book-section" data-testid="book-stats-section">
+          <h2>Comunidade Karaboudjan</h2>
+          <div id="content-stats-mount" data-testid="content-stats-mount"></div>
+        </section>
+
+        <section class="book-section" data-testid="book-reviews-section">
+          <div class="book-section__head">
+            <h2>Reviews da comunidade</h2>
+            <span id="book-reviews-count" class="book-section__count" data-testid="book-reviews-count">0</span>
+          </div>
+          <div id="book-reviews" class="book-reviews" data-testid="book-reviews">
+            <div class="book-reviews__placeholder">Carregando reviews…</div>
+          </div>
+        </section>
+      </section>
+
+      <section id="book-error" class="book-error" data-testid="book-error" hidden>
+        <h1>Livro não encontrado</h1>
+        <p>Não conseguimos localizar esse livro no Open Library.</p>
+        <a href="library.html" class="book-error__back">← Voltar para a estante</a>
+      </section>
+    </main>
+
+    <footer><p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
+
+    <script src="../assets/js/search-lib.js" type="module"></script>
+    <script src="../assets/js/stats-badge.js" type="module"></script>
+    <script type="module">
+      import { mountAuthNav } from "../assets/js/auth-lib.js";
+      mountAuthNav();
+    </script>
+    <script>
+      function handleSearchKey(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const q = document.getElementById("search-input").value.trim();
+          if (q) window.location.href = `results.html?search=${encodeURIComponent(q)}`;
+        }
+      }
+    </script>
+    <script src="../assets/js/notifications.js" type="module"></script>
+    <script src="../assets/js/quick-review.js" type="module"></script>
+    <script src="../assets/js/book-page.js" type="module"></script>
+    <script src="../assets/js/footer.js" type="module"></script>
+  </body>
+</html>

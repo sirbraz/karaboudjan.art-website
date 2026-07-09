@@ -167,4 +167,36 @@ async def get_book(ol_id: str):
     return payload
 
 
+@ol_router.get("/{ol_id}/reviews")
+async def list_reviews_for_book(ol_id: str, limit: int = 20):
+    """List all Karaboudjan community reviews (curator_posts) linked to a
+    given Open Library work id. Ordered newest-first.
+
+    A "review" here = any published post (publication or recommendation)
+    where `book_id == ol_id`. We import Firestore lazily to keep this
+    module cheap for search-only callers.
+    """
+    if not ol_id.startswith("OL"):
+        raise HTTPException(status_code=400, detail="invalid_ol_id")
+    from auth_firebase import fs as _fs
+    from firebase_admin import firestore as _firestore
+    from posts import _serialize_post, ALLOWED_AREAS, POSTS_COL
+    q = (
+        _fs.collection(POSTS_COL)
+        .where(filter=_firestore.FieldFilter("book_id", "==", ol_id))
+        .limit(min(max(limit, 1), 50))
+    )
+    results = []
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        if d.get("archived") or d.get("pending_delete_at"):
+            continue
+        if d.get("area") not in ALLOWED_AREAS:
+            continue
+        results.append(_serialize_post(d))
+    # Sort newest first (Firestore where+order_by needs an index; sort in-mem is fine at 50 max)
+    results.sort(key=lambda p: (p.get("created_at") or ""), reverse=True)
+    return {"book_id": ol_id, "count": len(results), "results": results}
+
+
 __all__ = ["ol_router"]
