@@ -777,6 +777,62 @@
     .shelf-book__title { font-size: 0.85rem; }
 }
 
+/* --- Mobile compaction: convert sub-shelf horizontal carousels into a
+   2-column wrapping grid so books don't get cut on the viewport edges. --- */
+@media (max-width: 560px) {
+    .shelf-sublist {
+        padding: 16px 14px 20px;
+        border-radius: 10px;
+    }
+    .shelf-sublist__head {
+        gap: 10px;
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+    }
+    /* Neutralise the horizontal scroll + convert to a wrap grid */
+    .shelf-sublist .shelf-carousel {
+        overflow: visible;
+    }
+    .shelf-sublist .shelf-carousel__track {
+        display: grid;
+        grid-auto-flow: initial;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-columns: initial;
+        gap: 18px 14px;
+        overflow-x: hidden;
+        padding: 4px 2px 20px;
+        scroll-snap-type: none;
+    }
+    /* Show only the first 4 books on mobile — "Ver todos →" already
+       exists for the full list. Keeps the shelf compact. */
+    .shelf-sublist .shelf-carousel__track > .shelf-book:nth-child(n+5) {
+        display: none;
+    }
+    /* Hide the horizontal shelf-line/glow — they only make sense with a
+       horizontal row of covers. */
+    .shelf-sublist .shelf-carousel::after,
+    .shelf-sublist .shelf-carousel::before {
+        display: none;
+    }
+    .shelf-sublist__nav { display: none; }
+    .shelf-sublist__more {
+        margin-left: auto;
+        font-size: 0.8rem;
+    }
+    /* Book label spacing */
+    .shelf-book__title { font-size: 0.82rem; }
+    .shelf-book__year  { font-size: 0.72rem; }
+}
+@media (max-width: 380px) {
+    /* Very narrow (older phones): single column keeps everything readable */
+    .shelf-sublist .shelf-carousel__track {
+        grid-template-columns: 1fr;
+    }
+    .shelf-sublist .shelf-carousel__track > .shelf-book:nth-child(n+3) {
+        display: none;
+    }
+}
+
 
 /* ============================================================
    Paginated shelf sections — Filmes/Séries/Pessoas/Coleções
