@@ -24,7 +24,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from auth_firebase import fs, require_firebase_user
+from auth_firebase import fs, require_firebase_user, require_active_user
 
 logger = logging.getLogger("access_streak")
 streak_router = APIRouter(prefix="/api")
@@ -90,7 +90,7 @@ def _snapshot_state(profile: dict) -> dict:
 
 
 @streak_router.post("/users/me/ping-streak")
-async def ping_streak(user: dict = Depends(require_firebase_user)):
+async def ping_streak(user: dict = Depends(require_active_user)):
     ref = fs.collection(USERS_COL).document(user["uid"])
     snap = ref.get()
     profile = snap.to_dict() or {} if snap.exists else {}

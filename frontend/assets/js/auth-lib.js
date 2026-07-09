@@ -76,6 +76,51 @@ export async function apiFetch(path, init = {}) {
   }
   const url = path.startsWith("http") ? path : `${API}${path}`;
   const res = await fetch(url, { ...init, headers });
+  // Intercept moderation / verification 403s once — show a friendly modal
+  // instead of leaking raw JSON. Callers that pass `init.silent403 = true`
+  // opt out (e.g. background streak pings). When we handle the modal, we
+  // also blank the response body so downstream callers that do
+  // `await r.text()` / `throw new Error(await r.text())` don't leak the raw
+  // JSON detail into the UI.
+  if (res.status === 403 && !init.silent403) {
+    try {
+      const cloned = res.clone();
+      const body = await cloned.json();
+      const reason = body && body.detail && typeof body.detail === "object"
+        ? body.detail.reason
+        : null;
+      if (reason === "suspended" || reason === "banned" || reason === "email_not_verified") {
+        // Only show ONE modal at a time; batched 403s (parallel calls) would
+        // spam otherwise. A flag on window is fine because dialogs auto-clear
+        // themselves on close.
+        if (!window.__kbrModerationModalOpen) {
+          window.__kbrModerationModalOpen = true;
+          import("./ui-modal.js").then(({ alertDialog }) => {
+            const d = body.detail;
+            let title = "Ação bloqueada";
+            if (reason === "suspended") title = "Conta suspensa";
+            else if (reason === "banned") title = "Conta banida";
+            else if (reason === "email_not_verified") title = "Verifique seu email";
+            alertDialog({
+              title,
+              message: d.message || "Você não pode realizar esta ação agora.",
+              confirmLabel: reason === "email_not_verified" ? "Ir para configurações" : "Entendido",
+            }).then(() => {
+              window.__kbrModerationModalOpen = false;
+              if (reason === "email_not_verified") {
+                window.location.href = "/pages/settings.html#email-verification";
+              }
+            });
+          }).catch(() => { window.__kbrModerationModalOpen = false; });
+        }
+        // Blank the body so callers doing `throw new Error(await r.text())`
+        // don't dump the raw JSON detail on top of our friendly modal.
+        const stub = new Response("", { status: 403, statusText: res.statusText, headers: res.headers });
+        Object.defineProperty(stub, "kbrModerationHandled", { value: true });
+        return stub;
+      }
+    } catch { /* not JSON — pass through */ }
+  }
   return res;
 }
 
@@ -181,12 +226,12 @@ export function mountAuthNav() {
       const alreadyPinged = sessionStorage.getItem("kbr:streak_pinged");
       if (!alreadyPinged) {
         sessionStorage.setItem("kbr:streak_pinged", "1");
-        apiFetch("/users/me/ping-streak", { method: "POST" })
+        apiFetch("/users/me/ping-streak", { method: "POST", silent403: true })
           .then((r) => r.ok ? r.json() : null)
           .then(renderStreakPill)
           .catch(() => { /* silent */ });
       } else {
-        apiFetch("/users/me/streak")
+        apiFetch("/users/me/streak", { silent403: true })
           .then((r) => r.ok ? r.json() : null)
           .then(renderStreakPill)
           .catch(() => { /* silent */ });

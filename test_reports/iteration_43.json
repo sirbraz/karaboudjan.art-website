@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 49 (bug bundle A-D) verified end-to-end. Backend: 11/11 pytest cases pass — structured 403 payload for suspended user (publish/recommend/ping-streak) and for email_not_verified user (publish, recommendation, comments, favorites, follow, ping-streak) all return {detail:{reason,message,...}} as spec'd. Regression: qa_alice (verified, not suspended) can still POST /api/posts/publications (200). Frontend: office.html modal 'Conta suspensa' renders with correct message, 'Entendido' button, NO raw JSON leak on page. Both 'Gerenciar todas ↗' links (office-manage-publication, office-manage-recommendation) present in respective panes pointing to my-publications.html. Home feed shows the golden 'RECOMENDAÇÕES' pill (curator-post-card__kind--recommendation) only on recommendation cards; publication cards have no kind pill.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter49_moderation_403.py",
+    "/app/test_reports/pytest/iter49_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "auth_firebase.py require_active_user correctly handles all four gate cases (banned / suspended / email_not_verified / active) and returns dict-shape detail — perfectly matches the frontend apiFetch modal interceptor contract.",
+    "access_streak.ping_streak now uses require_active_user (line 93) as intended — unverified users no longer bump streaks.",
+    "office.js renderPane inlines the office-manage-link inside the pane HTML — fixes the innerHTML overwrite that was wiping the static link.",
+    "index.js home renderer emits data-testid=home-kind-rec-<postId> and curator-post-card__kind--recommendation for kind==='recommendation'."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter49_moderation_403.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.alice@example.com/Test1234! (uid 8itb7O3u30cu4QRL1XDakgtjc3e2), qa.bob@example.com/Test1234!",
+  "seed_data_creation": "Temporarily set suspended_until on qa_alice (cleared after tests). Created a fresh unverified Firebase user (deleted after tests). Created one recommendation post to verify home pill (deleted after tests).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 4 UX fixes (A suspended modal, B email-verify gate, C RECOMENDAÇÕES pill, D Gerenciar todas link) verified. Pytest module test_iter49_moderation_403.py is idempotent (fixtures set/clear suspended_until and create/delete ephemeral users). qa_alice suspension_until has been cleared at end of run.",
+  "rca of the issue": "N/A — verifying an already-implemented fix bundle."
+}

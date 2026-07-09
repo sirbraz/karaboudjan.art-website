@@ -43,9 +43,13 @@ async function loadFeed() {
       const shortTitle = title.length > 60 ? title.slice(0, 60).trim() + "…" : title;
       const author = p.author_name || p.author_username || "Anônimo";
       const areaLabel = AREA_LABELS[p.area] || p.area || "";
+      const kindBadge = p.kind === "recommendation"
+        ? `<span class="curator-post-card__kind curator-post-card__kind--recommendation" data-testid="home-kind-rec-${p.id}">Recomendações</span>`
+        : "";
       link.innerHTML = `
         <div class="curator-post-card__meta">
           <span class="curator-post-card__area curator-post-card__area--${p.area || 'books'}">${areaLabel}</span>
+          ${kindBadge}
           ${p.is_trending ? `<span class="curator-post-card__trending" data-testid="home-trending-${p.id}" aria-label="Em alta">🔥 Em alta</span>` : ""}
         </div>
         <h3 class="curator-post-card__title">${shortTitle.replace(/[<>&"']/g, (m) => ({ "<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;" }[m]))}</h3>

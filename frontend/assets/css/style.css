@@ -606,6 +606,34 @@ img.network-post__avatar { object-fit: cover; }
     font-size: 0.72rem;
     letter-spacing: 0.03em;
 }
+.network-post__kind--recommendation {
+    background: rgba(180, 140, 54, 0.14);
+    color: #8a6a1e;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(180, 140, 54, 0.35);
+    letter-spacing: 0.04em;
+}
+.curator-post-card__kind {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: rgba(255, 255, 255, 0.85);
+    color: #24252A;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+}
+.curator-post-card__kind--recommendation {
+    background: rgba(180, 140, 54, 0.92);
+    color: #fff;
+    border-color: rgba(255, 235, 190, 0.5);
+    box-shadow: 0 2px 6px -1px rgba(0, 0, 0, 0.15);
+}
 .network-post__time { color: #9ca3af; margin-left: auto; }
 
 .network-post__title {

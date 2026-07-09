@@ -430,20 +430,63 @@ async def require_active_user(user: dict = Depends(require_firebase_user)) -> di
         return user
     profile = snap.to_dict() or {}
     if profile.get("banned"):
-        raise HTTPException(status_code=403, detail="banned")
+        # Bans são permanentes por padrão; devolvemos um motivo curto quando
+        # existe no doc pra o frontend mostrar um aviso útil em vez de "banned".
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "reason": "banned",
+                "message": profile.get("ban_reason") or "Sua conta foi permanentemente banida por violação das nossas diretrizes.",
+            },
+        )
     suspended_until = profile.get("suspended_until")
     if suspended_until:
         try:
             from datetime import datetime as _dt, timezone as _tz
             until = _dt.fromisoformat(suspended_until.replace("Z", "+00:00"))
-            if until > _dt.now(_tz.utc):
-                raise HTTPException(status_code=403, detail="suspended")
+            now = _dt.now(_tz.utc)
+            if until > now:
+                remaining = until - now
+                # Human-friendly remaining time — days when ≥1, else hours.
+                days = remaining.days
+                hours = remaining.seconds // 3600
+                mins = (remaining.seconds % 3600) // 60
+                if days > 0:
+                    remain_label = f"{days} dia{'s' if days != 1 else ''}" + (f" e {hours}h" if hours else "")
+                elif hours > 0:
+                    remain_label = f"{hours}h{mins:02d}min"
+                else:
+                    remain_label = f"{mins} minuto{'s' if mins != 1 else ''}"
+                reason = profile.get("suspension_reason") or "Violação das diretrizes de conduta."
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "reason": "suspended",
+                        "message": f"Sua conta está suspensa por {remain_label} restantes. Motivo: {reason}",
+                        "suspended_until": suspended_until,
+                        "remaining_label": remain_label,
+                        "suspension_reason": reason,
+                    },
+                )
         except HTTPException:
             raise
         except Exception:
             # If the stored value is malformed, fail OPEN — don't lock a
             # user out of the platform because of a formatting bug.
             pass
+    # Email verification gate: comment, save, publish, and streak mark all
+    # require a verified email. Read endpoints stay open so users can still
+    # browse while they verify.
+    if not user.get("email_verified"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "reason": "email_not_verified",
+                "message": "Verifique seu email para continuar. Enviamos um link de confirmação para "
+                          + (user.get("email") or "seu email") + ".",
+                "email": user.get("email"),
+            },
+        )
     return user
 
 

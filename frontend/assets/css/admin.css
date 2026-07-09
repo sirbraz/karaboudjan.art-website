@@ -622,6 +622,62 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
     margin: 20px 0 12px;
 }
 
+.office-list-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin: 0 0 12px;
+}
+
+.office-manage-link {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #B48C36;
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid rgba(180, 140, 54, 0.5);
+    border-radius: 999px;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+.office-manage-link:hover {
+    background: rgba(180, 140, 54, 0.1);
+    color: #8a6a1e;
+}
+
+.office-verify-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255, 219, 138, 0.16);
+    border: 1px solid rgba(180, 140, 54, 0.45);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin: 18px 0 4px;
+    color: #4a3b12;
+    font-size: 0.92rem;
+    line-height: 1.4;
+}
+.office-verify-banner__icon {
+    font-size: 1.35rem;
+    line-height: 1;
+    color: #B48C36;
+}
+.office-verify-banner__body { flex: 1; }
+.office-verify-banner__body strong { display: block; color: #24252A; margin-bottom: 2px; }
+.office-verify-banner__email { font-weight: 600; color: #24252A; }
+.office-verify-banner__cta {
+    background: #B48C36;
+    color: #fff;
+    text-decoration: none;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    transition: background 0.18s ease;
+}
+.office-verify-banner__cta:hover { background: #8a6a1e; }
+
 .office-list {
     display: flex;
     flex-direction: column;

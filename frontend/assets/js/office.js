@@ -171,6 +171,13 @@ function renderPane(kind) {
     ` : `<div class="office-empty">Nenhuma área liberada. Peça a um administrador.</div>`}
 
     <h3 class="office-list-title">Suas ${isPub ? "publicações" : "recomendações"}</h3>
+    <div class="office-list-toolbar" data-testid="office-list-toolbar-${kind}">
+      <a href="my-publications.html${isPub ? "" : "?kind=recommendation"}"
+         class="office-manage-link"
+         data-testid="office-manage-${kind}">
+         Gerenciar todas ↗
+      </a>
+    </div>
     <div class="office-list" data-list="${kind}" data-testid="office-list-${kind}">
       <div class="office-empty">Carregando…</div>
     </div>
@@ -247,7 +254,14 @@ function renderPane(kind) {
       try {
         const endpoint = isPub ? "/posts/publications" : "/posts/recommendations";
         const r = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
-        if (!r.ok) { errEl.textContent = `Erro: ${(await r.text()) || r.status}`; return; }
+        if (!r.ok) {
+          // apiFetch already shows a friendly modal for suspended / banned /
+          // email-not-verified 403s — don't duplicate the raw JSON below.
+          if (r.status !== 403) {
+            errEl.textContent = `Erro: ${(await r.text()) || r.status}`;
+          }
+          return;
+        }
         form.reset();
         if (isPub) {
           paneState.publication.editor.setHtml("");
@@ -655,6 +669,27 @@ async function init() {
   areasInfo.textContent = officialLabels.length
     ? `◈ Curadoria oficial liberada em: ${officialLabels.join(" · ")}. Nos demais posts, seu artigo é comum.`
     : "Publique em qualquer área. Curadoria oficial é liberada por um admin.";
+
+  // Verification banner — proactively warns users whose email is not yet
+  // confirmed. The backend already blocks the underlying POSTs, but this
+  // banner surfaces the reason before the user wastes typing effort.
+  if (me.email_verified === false) {
+    const banner = document.createElement("div");
+    banner.className = "office-verify-banner";
+    banner.dataset.testid = "office-verify-banner";
+    banner.innerHTML = `
+      <span class="office-verify-banner__icon" aria-hidden="true">✉</span>
+      <span class="office-verify-banner__body">
+        <strong>Verifique seu email para publicar.</strong>
+        Enviamos um link de confirmação para
+        <span class="office-verify-banner__email">${(me.email || "seu email").replace(/[<>&"']/g,(m)=>({"<":"&lt;",">":"&gt;","&":"&amp;","\"":"&quot;","'":"&#39;"}[m]))}</span>.
+      </span>
+      <a href="/pages/settings.html#email-verification" class="office-verify-banner__cta" data-testid="office-verify-cta">
+        Reenviar link
+      </a>
+    `;
+    areasInfo.insertAdjacentElement("afterend", banner);
+  }
 
   loading.hidden = true;
   shell.hidden = false;

@@ -203,7 +203,7 @@ async function render() {
               <span class="network-post__name">${esc(p.author_name || p.author_username)}${badge}</span>
             </a>
             <span class="network-post__area">${AREA_LABEL[p.area] || p.area}</span>
-            <span class="network-post__kind">${kindLabel}</span>
+            <span class="network-post__kind${p.kind === "recommendation" ? " network-post__kind--recommendation" : ""}" data-testid="col-kind-${p.id}">${p.kind === "recommendation" ? "Recomendações" : kindLabel}</span>
             <time class="network-post__time">${fmtDate(p.created_at)}</time>
           </header>
           <a class="network-post__title-link" href="post.html?id=${encodeURIComponent(p.id)}" aria-label="Ler ${esc(p.title)}">
