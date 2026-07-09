@@ -223,3 +223,248 @@ body > footer p {
     margin: 0;
     opacity: 0.8;
 }
+/* ============================================================================
+ * Results page v2 — dedicated search with tabs (Tudo / Livros / Pessoas)
+ * ==========================================================================*/
+.results-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+.results-hero { margin-bottom: 28px; }
+.results-hero__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 2rem;
+  color: var(--off-dark);
+  margin-bottom: 4px;
+}
+.results-hero__subtitle {
+  color: #6b7280;
+  font-size: 0.95rem;
+  margin-bottom: 18px;
+  min-height: 1.2em;
+}
+.results-searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid rgba(180, 140, 54, 0.28);
+  border-radius: 999px;
+  padding: 4px 6px 4px 20px;
+  box-shadow: 0 4px 12px -4px rgba(0,0,0,0.08);
+}
+.results-searchbar:focus-within {
+  border-color: rgba(180, 140, 54, 0.7);
+  box-shadow: 0 6px 16px -4px rgba(180, 140, 54, 0.35);
+}
+.results-searchbar__input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  padding: 10px 4px;
+  background: transparent;
+  font-family: inherit;
+}
+.results-searchbar__submit {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: none;
+  background: #B48C36;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.results-searchbar__submit:hover { background: #8a6a1e; transform: scale(1.05); }
+
+.results-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid rgba(0,0,0,0.08);
+}
+.results-tab {
+  background: transparent;
+  border: none;
+  padding: 12px 18px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: #6b7280;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  font-family: inherit;
+}
+.results-tab:hover { color: var(--off-dark); }
+.results-tab--active {
+  color: #B48C36;
+  border-bottom-color: #B48C36;
+  font-weight: 600;
+}
+
+.results-loading, .results-empty {
+  padding: 40px 0;
+  text-align: center;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+
+.results-block { margin-top: 32px; }
+.results-block__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.results-block__head h2 {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.35rem;
+  color: var(--off-dark);
+}
+.results-block__count {
+  color: #B48C36;
+  font-size: 0.9em;
+  font-weight: 600;
+  padding-left: 6px;
+}
+.results-block__hint {
+  color: #9ca3af;
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+/* Books grid — responsive card grid */
+.results-books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 20px;
+}
+.results-book {
+  display: block;
+  background: #fff;
+  border-radius: 10px;
+  padding: 12px;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid rgba(0,0,0,0.05);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.results-book:hover {
+  transform: translateY(-3px);
+  border-color: rgba(180, 140, 54, 0.4);
+  box-shadow: 0 16px 28px -14px rgba(0,0,0,0.18);
+}
+.results-book__cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: linear-gradient(135deg, #24252A 0%, #8B2325 100%);
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+.results-book__cover--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: "Libre Baskerville", serif;
+  font-size: 2rem;
+}
+.results-book__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  color: var(--off-dark);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.results-book__author { font-size: 0.8rem; color: #6b7280; }
+.results-book time { font-size: 0.75rem; color: #9ca3af; }
+
+/* Users list — horizontal cards */
+.results-users {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.results-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(0,0,0,0.05);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.results-user:hover {
+  transform: translateY(-2px);
+  border-color: rgba(180, 140, 54, 0.4);
+  box-shadow: 0 10px 20px -10px rgba(0,0,0,0.15);
+}
+.results-user__avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #B48C36, #8a6a1e);
+}
+.results-user__avatar--initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.4rem;
+  font-family: "Libre Baskerville", serif;
+}
+.results-user__body { min-width: 0; flex: 1; }
+.results-user__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--off-dark);
+  font-size: 0.95rem;
+}
+.results-user__handle { color: #6b7280; font-size: 0.82rem; }
+.results-user__badge {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+}
+.results-user__badge--verified { background: #16a34a; }
+.results-user__badge--curator  { background: #B48C36; }
+
+@media (max-width: 620px) {
+  .results-page { padding: 24px 16px 60px; }
+  .results-hero__title { font-size: 1.6rem; }
+  .results-searchbar { padding: 3px 4px 3px 14px; }
+  .results-tabs { gap: 2px; overflow-x: auto; }
+  .results-tab { padding: 10px 12px; font-size: 0.85rem; white-space: nowrap; }
+  .results-books { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+  .results-users { grid-template-columns: 1fr; }
+}
+
+.results-block__empty {
+  color: #9ca3af;
+  font-style: italic;
+  padding: 24px 0;
+  text-align: center;
+}

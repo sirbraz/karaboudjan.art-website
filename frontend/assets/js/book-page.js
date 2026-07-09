@@ -13,6 +13,7 @@
  */
 import { API, apiFetch, auth, onAuthReady } from "./auth-lib.js";
 import { mountContentStats } from "./content-stats.js";
+import { openReviewModal } from "./quick-review.js";
 import { proxied } from "./proxied.js";
 
 const ESC = (s) => (s || "").replace(/[<>&"']/g, (m) => (
@@ -198,6 +199,9 @@ function renderHero(book, authors) {
   document.getElementById("book-title").textContent = book.title || "Sem título";
   const authorEl = document.getElementById("book-author");
   authorEl.textContent = authors.length ? authors.join(" · ") : "Autor(a) desconhecido(a)";
+  // Stash the resolved author line on the book so wireHeroButtons can pass it
+  // into the Quick Review modal without another lookup.
+  book._authorLabel = authors.length ? authors[0] : "";
 
   const coverEl = document.getElementById("book-hero-cover");
   if (book.cover_url_large || book.cover_url) {
@@ -243,15 +247,21 @@ function renderHero(book, authors) {
 }
 
 function wireHeroButtons(book) {
-  // Quick Review — reuses the global FAB modal by dispatching a click on the FAB.
+  // "Escrever review" — opens the Quick Review modal with THIS book already
+  // selected (skipping the OL search step). The floating FAB is hidden on
+  // book pages so this hero CTA is the single entry point.
   document.getElementById("book-quick-review-btn").addEventListener("click", () => {
-    const fab = document.getElementById("quick-review-fab");
-    if (fab) {
-      fab.click();
-    } else {
-      // Not signed in — send to login
+    if (!auth.currentUser) {
       window.location.href = `/pages/login.html?next=${encodeURIComponent(window.location.href)}`;
+      return;
     }
+    openReviewModal({
+      id:      book.id,
+      title:   book.title || "",
+      author:  book._authorLabel || "",   // Populated by renderHero() when authors were resolved.
+      cover_url: book.cover_url_large || book.cover_url || "",
+      first_publish_year: book.first_publish_year || null,
+    });
   });
 
   // Share

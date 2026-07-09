@@ -50,10 +50,24 @@ function closeModal() {
   document.body.classList.remove("no-scroll");
 }
 
+/**
+ * Opens the Quick Review modal.
+ *
+ * @param {object|null} preselected  Optional pre-selected book object
+ *                                    ({id,title,author,cover_url,first_publish_year}).
+ *                                    When provided, the book search step is skipped
+ *                                    and the modal jumps straight to the review body.
+ *                                    Used by `book-page.js` where the book is already
+ *                                    the context of the whole page.
+ */
+export function openReviewModal(preselected = null) {
+  openModal(preselected);
+}
+
 let selectedBook = null;
 let searchDebounce = null;
 
-function openModal() {
+function openModal(preselected = null) {
   if (document.getElementById(MODAL_ID)) return;
   selectedBook = null;
 
@@ -157,7 +171,30 @@ function openModal() {
 
   modal.querySelector('[data-role="publish"]').addEventListener("click", () => publishReview(modal));
 
-  setTimeout(() => searchInput.focus(), 60);
+  // When a book is pre-selected (from the book detail page), skip the search
+  // step entirely and jump straight to the "your review" step.
+  if (preselected && preselected.id) {
+    selectedBook = preselected;
+    searchBlock.hidden = true;
+    picked.hidden = false;
+    picked.querySelector('[data-role="picked-title"]').textContent = preselected.title || "Sem título";
+    picked.querySelector('[data-role="picked-meta"]').textContent =
+      [preselected.author, preselected.first_publish_year].filter(Boolean).join(" · ");
+    const cover = picked.querySelector('[data-role="cover"]');
+    if (preselected.cover_url) {
+      cover.innerHTML = `<img src="${preselected.cover_url}" alt="" loading="lazy" />`;
+    } else {
+      cover.innerHTML = `<div class="quick-review-modal__cover-placeholder">${esc((preselected.title || "?")[0])}</div>`;
+    }
+    // "Trocar livro" makes little sense when we're already on that book's page —
+    // hide the unpick affordance so users don't accidentally lose context.
+    const unpick = picked.querySelector('[data-role="unpick"]');
+    if (unpick) unpick.hidden = true;
+    bodyBlock.hidden = false;
+    setTimeout(() => modal.querySelector("#qr-title-in")?.focus(), 60);
+  } else {
+    setTimeout(() => searchInput.focus(), 60);
+  }
 }
 
 async function runSearch(term, suggBox, onPick) {

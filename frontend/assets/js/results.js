@@ -1,142 +1,203 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+/*
+ * results.js — Dedicated search results page.
+ *
+ * URL: /pages/results.html?q=<term>[&tab=all|books|users]
+ *
+ * Renders side-by-side blocks of BOOKS (Open Library search proxy)
+ * and USERS (Firestore /api/users/search), with tab filters:
+ *   - "Tudo"     : both blocks visible
+ *   - "Livros"   : only books block
+ *   - "Pessoas"  : only users block
+ *
+ * Submitting the local search form (Enter) navigates back to results.html
+ * with an updated `q`, so the URL always encodes the current query — good
+ * for share/back-button.
+ */
 import { proxied } from "./proxied.js";
-import { applyCover } from "./cover-fallback.js";
 
-// Configuração do Firebase
-const firebaseConfig = {
-  apiKey: "AIzaSyBY5y6ZbypFoLx3zhyLW1BVOJAq11Pk1p4",
-  authDomain: "blog-212cc.firebaseapp.com",
-  projectId: "blog-212cc",
-  storageBucket: "blog-212cc.appspot.com",
-  messagingSenderId: "129403661971",
-  appId: "1:129403661971:web:c5378f587ff417e3732766",
-  measurementId: "G-YBBXBBLZ8R"
-};
+const API_BASE = "/api";
 
-// Inicializar Firebase e Firestore
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
 
-// Obter o termo de busca da URL e convertê-lo para minúsculas
-const urlParams = new URLSearchParams(window.location.search);
-const searchQuery = urlParams.get("search").toLowerCase();  // Transformando o termo de pesquisa em minúsculas
-document.getElementById("loading").textContent = `Buscando por: "${searchQuery}"`;
+// ---------------------------------------------------------------------------
+// Escape helpers
+// ---------------------------------------------------------------------------
+const ESC = (s) => (s || "").replace(/[<>&"']/g, (m) => (
+  { "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]
+));
 
-// Função auxiliar para extrair o ano de uma string de data
-function getYearFromDateString(dateString) {
-  if (!dateString) return "Ano desconhecido";
-  
-  if (/^\d{4}$/.test(dateString)) {
-    // Caso a data seja apenas um ano (exemplo: "2023")
-    return dateString;
-  } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
-    // Caso a data esteja no formato completo "dd/mm/yyyy"
-    const [day, month, year] = dateString.split("/").map(Number);
-    return new Date(year, month - 1, day).getFullYear();
-  }
-  return "Ano desconhecido";
+// ---------------------------------------------------------------------------
+// URL params — support both new `q` and legacy `search` param for backward
+// compatibility with the old inline handler in older pages.
+// ---------------------------------------------------------------------------
+const params = new URLSearchParams(window.location.search);
+const initialQuery = (params.get("q") || params.get("search") || "").trim();
+const initialTab = (params.get("tab") || "all").toLowerCase();
+
+// ---------------------------------------------------------------------------
+// Renderers
+// ---------------------------------------------------------------------------
+function renderBookCard(b) {
+  const cover = b.cover_url
+    ? `<img class="results-book__cover" src="${proxied(b.cover_url, { w: 300, q: 82 })}" alt="Capa" loading="lazy" />`
+    : `<div class="results-book__cover results-book__cover--empty">${ESC((b.title || "?")[0])}</div>`;
+  const author = b.author || "Autor(a) desconhecido(a)";
+  const year   = b.first_publish_year ? `<time>${b.first_publish_year}</time>` : "";
+  return `
+    <a class="results-book" href="book.html?id=${encodeURIComponent(b.id)}" data-testid="results-book-${b.id}">
+      ${cover}
+      <div class="results-book__body">
+        <h3 class="results-book__title">${ESC(b.title || "Sem título")}</h3>
+        <p class="results-book__author">${ESC(author)}</p>
+        ${year}
+      </div>
+    </a>
+  `;
 }
 
-// Função para exibir os resultados da busca
-async function displaySearchResults(queryText) {
-  const resultsContainer = document.getElementById("results");
-  const loadingMessage = document.getElementById("loading");
+function renderUserCard(u) {
+  const avatar = u.image
+    ? `<img class="results-user__avatar" src="${u.image.startsWith('/api/') ? u.image : proxied(u.image, { w: 128, q: 82 })}" alt="" loading="lazy" />`
+    : `<div class="results-user__avatar results-user__avatar--initial">${ESC((u.name || u.username || "?")[0].toUpperCase())}</div>`;
+  const badges = [
+    u.verified   ? `<span class="results-user__badge results-user__badge--verified" title="Verificado">✓</span>` : "",
+    u.is_curator ? `<span class="results-user__badge results-user__badge--curator"  title="Curador oficial">◈</span>` : "",
+  ].filter(Boolean).join("");
+  return `
+    <a class="results-user" href="profile.html?u=${encodeURIComponent(u.username || "")}" data-testid="results-user-${u.username}">
+      ${avatar}
+      <div class="results-user__body">
+        <strong class="results-user__name">${ESC(u.name || u.username || "")} ${badges}</strong>
+        <span class="results-user__handle">@${ESC(u.username || "")}</span>
+      </div>
+    </a>
+  `;
+}
 
-  // Mirror backend tokeniser — strip diacritics, lowercase, tokens ≥ 2 chars.
-  const stripDiacritics = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const ascii = stripDiacritics(queryText).toLowerCase().trim();
-  const tokens = [];
-  const seen = new Set();
-  for (const m of ascii.matchAll(/[a-z0-9]+/g)) {
-    if (m[0].length < 2 || seen.has(m[0])) continue;
-    seen.add(m[0]); tokens.push(m[0]);
-  }
+// ---------------------------------------------------------------------------
+// Tab management — updates visibility of the two blocks and the URL param.
+// ---------------------------------------------------------------------------
+function applyTab(tab) {
+  const validTabs = ["all", "books", "users"];
+  const active = validTabs.includes(tab) ? tab : "all";
+  document.querySelectorAll(".results-tab").forEach((btn) => {
+    const isActive = btn.dataset.tab === active;
+    btn.classList.toggle("results-tab--active", isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+  const showBooks = (active === "all" || active === "books");
+  const showUsers = (active === "all" || active === "users");
+  const booksBlock = $("results-books-block");
+  const usersBlock = $("results-users-block");
+  // A block is visible whenever its tab is selected — even if empty. In the
+  // empty case, the inner "…-empty" hint below the heading renders instead.
+  if (booksBlock) booksBlock.hidden = !showBooks;
+  if (usersBlock) usersBlock.hidden = !showUsers;
 
-  try {
-    const booksRef = collection(db, "books");
-    const q = (tokens.length <= 1 && ascii)
-      ? query(booksRef,
-          where("name_lower", ">=", ascii),
-          where("name_lower", "<=", ascii + "\uf8ff"))
-      : query(booksRef,
-          where("name_tokens", "array-contains-any", tokens.slice(0, 10)));
-    let querySnapshot;
-    try {
-      querySnapshot = await getDocs(q);
-    } catch {
-      // Legacy fallback — collection not yet backfilled with name_lower.
-      querySnapshot = await getDocs(query(
-        booksRef,
-        where("nameLowerCase", ">=", queryText),
-        where("nameLowerCase", "<=", queryText + "\uf8ff"),
-      ));
-    }
-
-    resultsContainer.innerHTML = ""; // Limpar resultados anteriores
-
-    let docs = querySnapshot.docs || [];
-    // Multi-token AND semantics — every query token must be a prefix of
-    // at least one token in the doc's `name_tokens`.
-    if (tokens.length > 1) {
-      docs = docs.filter((d) => {
-        const tks = (d.data().name_tokens || []).map((t) => String(t).toLowerCase());
-        return tokens.every((qt) => tks.some((nt) => nt.startsWith(qt)));
-      });
-    }
-
-    if (docs.length === 0) {
-      loadingMessage.textContent = "Nenhum resultado encontrado.";
+  // When ALL is selected AND both blocks are empty, show the global empty state.
+  const empty = $("results-empty");
+  if (empty) {
+    if (active === "all") {
+      empty.hidden = !(booksBlock?.dataset.empty && usersBlock?.dataset.empty);
     } else {
-      loadingMessage.style.display = "none";
-
-      docs.forEach((doc) => {
-        const book = doc.data();
-
-        // Criar elemento de item de livro
-        const bookItem = document.createElement("div");
-        bookItem.classList.add("book-item");
-
-        const bookCover = document.createElement("div");
-        bookCover.classList.add("cover");
-        applyCover(bookCover, book.cover, book.name, { w: 400, q: 80 });
-
-        const bookTitle = document.createElement("h3");
-        bookTitle.textContent = book.name || "Título desconhecido";
-
-        const bookYear = document.createElement("p");
-        bookYear.textContent = book.date ? getYearFromDateString(book.date) : "Ano Desconhecido";
-        bookItem.appendChild(bookYear);
-
-        // Adicionar elementos ao item de livro
-        bookItem.appendChild(bookCover);
-        bookItem.appendChild(bookTitle);
-        bookItem.appendChild(bookYear);
-
-        // Configurar link para a página de detalhes do livro
-        bookItem.addEventListener("click", () => {
-          window.location.href = `details.html?id=${doc.id}`;
-        });
-
-        bookItem.style.cursor = "pointer";
-    bookItem.addEventListener("mouseover", () => {
-      bookItem.style.opacity = "0.8";
-    });
-    bookItem.addEventListener("mouseleave", () => {
-      bookItem.style.opacity = "1";
-    });
-
-        // Adicionar o item de livro ao contêiner de resultados
-        resultsContainer.appendChild(bookItem);
-      });
+      empty.hidden = true;
     }
-  } catch (error) {
-    loadingMessage.textContent = "Erro ao buscar resultados.";
-    console.error("Erro ao buscar resultados:", error);
   }
+
+  // Reflect in URL so back-button + share work.
+  const u = new URL(window.location.href);
+  if (active === "all") u.searchParams.delete("tab");
+  else u.searchParams.set("tab", active);
+  window.history.replaceState(null, "", u.toString());
 }
 
-// Executar a função com o termo de busca
-if (searchQuery) {
-  displaySearchResults(searchQuery);
+// ---------------------------------------------------------------------------
+// Main search
+// ---------------------------------------------------------------------------
+async function runSearch(term) {
+  const loading = $("results-loading");
+  const empty   = $("results-empty");
+  const booksBlock = $("results-books-block");
+  const usersBlock = $("results-users-block");
+  const booksBox   = $("results-books");
+  const usersBox   = $("results-users");
+  const booksCount = document.querySelector('[data-testid="results-books-count"]');
+  const usersCount = document.querySelector('[data-testid="results-users-count"]');
+  const queryLine  = $("results-query");
+
+  loading.hidden = false;
+  empty.hidden   = true;
+  booksBlock.hidden = true;
+  usersBlock.hidden = true;
+  booksBlock.dataset.empty = "1";
+  usersBlock.dataset.empty = "1";
+  booksBox.innerHTML = "";
+  usersBox.innerHTML = "";
+  queryLine.textContent = `Resultados para "${term}"`;
+  document.title = `Busca: ${term} — Karaboudjan.art`;
+
+  const [booksRes, usersRes] = await Promise.all([
+    fetch(`${API_BASE}/books/search?q=${encodeURIComponent(term)}&limit=25`).then((r) => r.ok ? r.json() : { results: [] }).catch(() => ({ results: [] })),
+    fetch(`${API_BASE}/users/search?q=${encodeURIComponent(term)}&limit=20`).then((r) => r.ok ? r.json() : { results: [] }).catch(() => ({ results: [] })),
+  ]);
+
+  const books = booksRes.results || [];
+  const users = usersRes.results || [];
+
+  if (books.length) {
+    booksBox.innerHTML = books.map(renderBookCard).join("");
+    booksCount.textContent = books.length;
+    delete booksBlock.dataset.empty;
+  } else {
+    booksBox.innerHTML = `<p class="results-block__empty">Nenhum livro encontrado no Open Library para esse termo.</p>`;
+    booksCount.textContent = "0";
+  }
+  if (users.length) {
+    usersBox.innerHTML = users.map(renderUserCard).join("");
+    usersCount.textContent = users.length;
+    delete usersBlock.dataset.empty;
+  } else {
+    usersBox.innerHTML = `<p class="results-block__empty">Nenhuma pessoa encontrada para esse termo.</p>`;
+    usersCount.textContent = "0";
+  }
+
+  loading.hidden = true;
+  if (!books.length && !users.length) {
+    empty.hidden = false;
+  }
+  // Re-apply the current tab now that block visibility flags are set.
+  const currentTab = document.querySelector(".results-tab--active")?.dataset.tab || initialTab;
+  applyTab(currentTab);
+}
+
+// ---------------------------------------------------------------------------
+// Wire the local search form + tab clicks.
+// ---------------------------------------------------------------------------
+function wire() {
+  const form  = $("results-searchbar");
+  const input = $("results-input");
+
+  input.value = initialQuery;
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = (input.value || "").trim();
+    if (!q) return;
+    const u = new URL(window.location.href);
+    u.searchParams.set("q", q);
+    u.searchParams.delete("search");
+    window.location.href = u.toString();
+  });
+
+  document.querySelectorAll(".results-tab").forEach((btn) => {
+    btn.addEventListener("click", () => applyTab(btn.dataset.tab));
+  });
+  applyTab(initialTab);
+}
+
+// Boot
+wire();
+if (initialQuery) {
+  runSearch(initialQuery);
+} else {
+  $("results-query").textContent = "Digite um termo acima para começar.";
 }

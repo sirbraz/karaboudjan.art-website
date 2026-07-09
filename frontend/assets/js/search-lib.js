@@ -114,6 +114,19 @@ if (!window.handleSearchKey) {
     if (e.key === "Escape") {
       const box = document.getElementById("suggestions");
       if (box) box.style.display = "none";
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const input = e.target;
+      const q = (input?.value || "").trim();
+      if (!q) return;
+      // Navigate to the dedicated results page. Path handles both root
+      // (`/`) and `/pages/*` origins.
+      const base = window.location.pathname.startsWith("/pages/")
+        ? "results.html"
+        : "pages/results.html";
+      window.location.href = `${base}?q=${encodeURIComponent(q)}`;
     }
   };
 }
