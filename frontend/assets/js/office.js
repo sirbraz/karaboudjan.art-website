@@ -480,7 +480,7 @@ function openEditModal(item, kind) {
       <div class="office-form__row">
         <label>Área</label>
         <div class="collection-area-toggle" role="radiogroup">
-          ${["books","films","series","people"].map((a) => `
+          ${["books","people"].map((a) => `
             <label class="collection-area-toggle__opt">
               <input type="radio" name="edit-area" value="${a}" ${item.area === a ? "checked" : ""} data-testid="edit-area-${a}" />
               <span>${AREA_LABEL[a]}</span>
@@ -659,11 +659,11 @@ async function init() {
   // My Office is now open to ALL logged-in users — everyone can post in any
   // area. The distinction of an "Artigo Oficial" is a per-post toggle,
   // rendered only when the selected area matches the caller's `curator_areas`.
-  allowedAreas = ["books", "films", "series", "people"];
+  allowedAreas = ["books", "people"];
   officialAreas = new Set(Array.isArray(me.curator_areas) ? me.curator_areas : []);
   if (me.is_admin) {
     // Admins are curators of every area for the purposes of the toggle.
-    ["books", "films", "series", "people"].forEach((a) => officialAreas.add(a));
+    ["books", "people"].forEach((a) => officialAreas.add(a));
   }
   const officialLabels = [...officialAreas].map((a) => AREA_LABEL[a] || a);
   areasInfo.textContent = officialLabels.length
@@ -1166,9 +1166,8 @@ init();
 
 
 // ---------------------------------------------------------------------------
-// Book/film/series picker — searches the Firestore `books` collection with a
-// prefix match on `name`. Curators pick an item by name instead of pasting
-// raw IDs. Only used inside the recommendation form.
+// Book picker — Open Library-backed search for the recommendation form.
+// Adopts OL work-ids (e.g. OL27512W) as canonical book ids across the app.
 // ---------------------------------------------------------------------------
 function wireBookPicker(form) {
   const picker = form.querySelector(".office-picker");
@@ -1200,11 +1199,10 @@ function wireBookPicker(form) {
       input.placeholder = "Digite o nome do livro…";
       if (disabledMsg) disabledMsg.hidden = true;
     } else {
-      // Only `books` Firestore collection exists today; disable picker
-      // for films/series until dedicated collections are seeded.
+      // Non-books area (currently only "people") doesn't use book linking.
       reset();
       input.disabled = true;
-      input.placeholder = "Vincular disponível apenas para Livros por enquanto.";
+      input.placeholder = "Vincular disponível apenas para Livros.";
       if (disabledMsg) disabledMsg.hidden = false;
     }
   }
@@ -1217,33 +1215,33 @@ function wireBookPicker(form) {
     if (!term || input.disabled) { suggBox.innerHTML = ""; return; }
     debounce = setTimeout(async () => {
       try {
-        const { getFirestore, collection, query, where, orderBy, limit, getDocs } =
-          await import("https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js");
-        const { app } = await import("./home-search.js");
-        const db = getFirestore(app);
-        const q = query(
-          collection(db, "books"),
-          where("name", ">=", term),
-          where("name", "<=", term + "\uf8ff"),
-          orderBy("name"),
-          limit(8),
-        );
-        const snap = await getDocs(q);
+        // Search the Open Library API via our backend proxy. OL work-ids
+        // become our canonical book ids everywhere in the app.
+        const r = await fetch(`${API}/books/search?q=${encodeURIComponent(term)}&limit=8`);
         suggBox.innerHTML = "";
-        if (snap.empty) {
-          suggBox.innerHTML = `<div class="office-picker__empty">Nenhum item encontrado.</div>`;
+        if (!r.ok) {
+          suggBox.innerHTML = `<div class="office-picker__empty">Não foi possível buscar agora. Tente de novo.</div>`;
           return;
         }
-        snap.forEach((doc) => {
-          const b = doc.data();
+        const data = await r.json();
+        const results = (data && data.results) || [];
+        if (!results.length) {
+          suggBox.innerHTML = `<div class="office-picker__empty">Nenhum livro encontrado no Open Library.</div>`;
+          return;
+        }
+        const esc = (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[m]);
+        const escape = (s) => (s || "").replace(/[<>&"']/g, esc);
+        results.forEach((b) => {
+          if (!b.id) return;
           const row = document.createElement("button");
           row.type = "button";
           row.className = "office-picker__row";
-          row.dataset.testid = `office-picker-row-${doc.id}`;
-          row.innerHTML = `<strong>${(b.name || 'Sem título').replace(/[<>&"']/g,(m)=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[m]))}</strong>${b.genre ? `<span>${b.genre}</span>` : ""}`;
+          row.dataset.testid = `office-picker-row-${b.id}`;
+          const subtitle = [b.author, b.first_publish_year].filter(Boolean).join(" · ");
+          row.innerHTML = `<strong>${escape(b.title || 'Sem título')}</strong>${subtitle ? `<span>${escape(subtitle)}</span>` : ""}`;
           row.addEventListener("click", () => {
-            hidden.value = doc.id;
-            label.textContent = b.name || "Sem título";
+            hidden.value = b.id;
+            label.textContent = b.title || "Sem título";
             selected.hidden = false;
             input.hidden = true;
             suggBox.innerHTML = "";

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="assets/css/style.css" />
     <link rel="stylesheet" href="assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="assets/css/auth.css" />
+    <link rel="stylesheet" href="assets/css/quick-review.css" />
   </head>
   <body>
     <!--=============== NAV HEADER ===============-->
@@ -28,7 +29,7 @@
         <input
           type="text"
           id="search-input"
-          placeholder="Buscar livros, filmes, séries, pessoas..."
+          placeholder="Buscar livros e autores..."
           oninput="searchBooks(this.value)"
           onkeydown="handleSearchKey(event)"
         />
@@ -42,9 +43,9 @@
       <img src="assets/img/logo.svg" alt="Icone do app" class="feature__icon" />
       <h2 class="feature__title">O cantinho tranquilo dos leitores que preferem calma a algoritmo.</h2>
       <p class="feature__subtitle">
-        Curadoria humana de livros, filmes, séries e pessoas — sem feed
-        infinito, sem métricas turbinadas, sem pressa. Descubra o próximo
-        através de quem realmente lê, assiste e recomenda.
+        Curadoria humana de livros e das pessoas que os escrevem — sem feed
+        infinito, sem métricas turbinadas, sem pressa. Descubra sua próxima
+        leitura através de quem realmente lê e recomenda.
       </p>
     </section>
 
@@ -77,8 +78,7 @@
         <div class="explore-filters" id="explore-filters" data-testid="explore-filters" role="tablist" aria-label="Filtrar por área">
           <button class="explore-filter" data-area="" data-testid="explore-filter-all" aria-pressed="true">Todas</button>
           <button class="explore-filter" data-area="books" data-testid="explore-filter-books" aria-pressed="false">Livros</button>
-          <button class="explore-filter" data-area="films" data-testid="explore-filter-films" aria-pressed="false">Filmes</button>
-          <button class="explore-filter" data-area="series" data-testid="explore-filter-series" aria-pressed="false">Séries</button>
+          <button class="explore-filter" data-area="people" data-testid="explore-filter-people" aria-pressed="false">Pessoas</button>
         </div>
         <div class="explore-collections__grid" id="explore-collections-grid" data-testid="explore-collections-grid"></div>
       </section>
@@ -134,6 +134,7 @@
       }
     </script>
     <script type="module" src="assets/js/notifications.js"></script>
+    <script type="module" src="assets/js/quick-review.js"></script>
       <script src="assets/js/footer.js" type="module"></script>
 </body>
 </html>

@@ -1,0 +1,341 @@
+/* ============================================================
+   Quick Review FAB + Modal
+   ============================================================ */
+
+.quick-review-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 80px; /* sits above the fixed .bw-badge (bottom:18px) */
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(140deg, #B48C36 0%, #8a6a1e 100%);
+  color: #fff;
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 30px -12px rgba(180, 140, 54, 0.65),
+              0 4px 8px -4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  letter-spacing: 0.02em;
+}
+.quick-review-fab:hover { transform: translateY(-2px); }
+.quick-review-fab:active { transform: translateY(0); }
+.quick-review-fab__icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+@media (max-width: 560px) {
+  .quick-review-fab {
+    right: 14px;
+    bottom: 72px; /* mobile bw-badge is smaller */
+    padding: 12px 16px;
+  }
+  .quick-review-fab__label { font-size: 0.85rem; }
+}
+
+/* Modal */
+.quick-review-modal {
+  position: fixed; inset: 0;
+  z-index: 1200;
+  display: flex; align-items: center; justify-content: center;
+}
+.quick-review-modal__backdrop {
+  position: absolute; inset: 0;
+  background: rgba(24, 25, 30, 0.55);
+  backdrop-filter: blur(4px);
+}
+.quick-review-modal__card {
+  position: relative;
+  z-index: 1;
+  background: #FFFDF4;
+  border-radius: 16px;
+  padding: 28px 28px 24px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-shadow: 0 40px 80px -20px rgba(0,0,0,0.35);
+  animation: qr-slide-in 0.22s ease-out;
+}
+@keyframes qr-slide-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.quick-review-modal__close {
+  position: absolute;
+  right: 14px; top: 12px;
+  background: transparent; border: none; cursor: pointer;
+  font-size: 1.6rem; color: #6b7280;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  transition: background 0.15s ease;
+}
+.quick-review-modal__close:hover { background: rgba(0,0,0,0.06); }
+.quick-review-modal__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1.5rem;
+  color: #24252A;
+  margin: 0 0 4px;
+}
+.quick-review-modal__subtitle {
+  font-size: 0.9rem;
+  color: #6b7280;
+  margin: 0 0 20px;
+}
+.quick-review-modal__label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #24252A;
+  margin: 12px 0 6px;
+}
+.quick-review-modal__input,
+.quick-review-modal__textarea {
+  width: 100%;
+  border: 1px solid rgba(0,0,0,0.15);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.92rem;
+  background: #fff;
+  color: #24252A;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.quick-review-modal__input:focus,
+.quick-review-modal__textarea:focus {
+  outline: none;
+  border-color: #B48C36;
+  box-shadow: 0 0 0 3px rgba(180, 140, 54, 0.14);
+}
+.quick-review-modal__textarea { resize: vertical; min-height: 120px; }
+
+/* Suggestions list */
+.quick-review-modal__suggestions {
+  margin-top: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(0,0,0,0.08);
+  background: #fff;
+  display: none;
+}
+.quick-review-modal__suggestions:not(:empty) { display: block; }
+.quick-review-modal__loading,
+.quick-review-modal__empty {
+  padding: 12px 14px;
+  color: #6b7280;
+  font-size: 0.9rem;
+  font-style: italic;
+}
+.quick-review-modal__sugg {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(0,0,0,0.06);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.12s ease;
+}
+.quick-review-modal__sugg:first-child { border-top: none; }
+.quick-review-modal__sugg:hover { background: rgba(180, 140, 54, 0.08); }
+.quick-review-modal__sugg-cover {
+  flex-shrink: 0;
+  width: 44px; height: 66px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #eee;
+}
+.quick-review-modal__sugg-cover img { width: 100%; height: 100%; object-fit: cover; }
+.quick-review-modal__cover-placeholder {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+  background: linear-gradient(135deg, #B48C36 0%, #6B4E19 100%);
+  color: #fff;
+  font-weight: 700;
+  font-family: "Libre Baskerville", serif;
+}
+.quick-review-modal__sugg-body {
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 0; flex: 1;
+}
+.quick-review-modal__sugg-body strong {
+  font-size: 0.92rem;
+  color: #24252A;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.quick-review-modal__sugg-body span {
+  font-size: 0.78rem;
+  color: #6b7280;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Picked book preview */
+.quick-review-modal__picked {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(180, 140, 54, 0.08);
+  border: 1px solid rgba(180, 140, 54, 0.25);
+}
+.quick-review-modal__picked-cover {
+  flex-shrink: 0; width: 60px; height: 90px;
+  border-radius: 6px; overflow: hidden;
+}
+.quick-review-modal__picked-cover img { width: 100%; height: 100%; object-fit: cover; }
+.quick-review-modal__picked-body {
+  display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0;
+}
+.quick-review-modal__picked-body strong {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1rem; color: #24252A;
+}
+.quick-review-modal__picked-body span {
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+.quick-review-modal__unpick {
+  background: transparent;
+  border: 1px solid rgba(180, 140, 54, 0.5);
+  color: #B48C36;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-start;
+  margin-top: 2px;
+  transition: background 0.15s ease;
+}
+.quick-review-modal__unpick:hover { background: rgba(180, 140, 54, 0.12); }
+
+.quick-review-modal__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+.quick-review-modal__cancel {
+  background: transparent;
+  border: 1px solid rgba(0,0,0,0.18);
+  color: #24252A;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font: inherit; font-weight: 600;
+  cursor: pointer;
+}
+.quick-review-modal__publish {
+  background: linear-gradient(140deg, #B48C36 0%, #8a6a1e 100%);
+  border: none;
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font: inherit; font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.quick-review-modal__publish:hover:not(:disabled) { transform: translateY(-1px); }
+.quick-review-modal__publish:disabled { opacity: 0.6; cursor: not-allowed; }
+.quick-review-modal__err {
+  color: #b91c1c;
+  font-size: 0.85rem;
+  margin-top: 10px;
+  min-height: 1.2em;
+}
+
+body.no-scroll { overflow: hidden; }
+
+@media (max-width: 560px) {
+  .quick-review-modal__card {
+    padding: 22px 20px 20px;
+    border-radius: 14px;
+  }
+  .quick-review-modal__title { font-size: 1.3rem; }
+  .quick-review-modal__actions { flex-direction: column-reverse; }
+  .quick-review-modal__actions button { width: 100%; }
+}
+
+/* ============================================================
+   Home feed — CSS column-based Masonry (mounted via masonry.js)
+   ============================================================ */
+
+.feed.is-masonry {
+  column-count: 3;
+  column-gap: 24px;
+  padding: 0;
+}
+@media (max-width: 1000px) {
+  .feed.is-masonry { column-count: 2; column-gap: 20px; }
+}
+@media (max-width: 640px) {
+  .feed.is-masonry { column-count: 1; }
+}
+
+.feed.is-masonry .curator-post-card {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  display: inline-block;
+  width: 100%;
+  margin: 0 0 20px;
+}
+
+/* ============================================================
+   Upvote + Save on curator-post-card (Reddit-like row)
+   ============================================================ */
+
+.curator-post-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  border-top: 1px solid rgba(0,0,0,0.06);
+  background: rgba(255, 253, 244, 0.7);
+}
+
+.curator-post-card__upvote,
+.curator-post-card__save {
+  background: transparent;
+  border: 1px solid rgba(0,0,0,0.12);
+  color: #24252A;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.curator-post-card__upvote:hover,
+.curator-post-card__save:hover {
+  background: rgba(180, 140, 54, 0.08);
+  border-color: rgba(180, 140, 54, 0.4);
+}
+.curator-post-card__upvote.is-active {
+  background: rgba(180, 140, 54, 0.15);
+  border-color: rgba(180, 140, 54, 0.55);
+  color: #8a6a1e;
+}
+.curator-post-card__upvote svg,
+.curator-post-card__save svg { width: 14px; height: 14px; }
+.curator-post-card__upvote-count { font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: center; }
+
+.curator-post-card__save.is-active {
+  background: rgba(0, 136, 169, 0.12);
+  border-color: rgba(0, 136, 169, 0.55);
+  color: #036679;
+}

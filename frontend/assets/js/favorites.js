@@ -15,7 +15,7 @@ import { proxied } from "./proxied.js";
 import { promptDialog, alertDialog } from "./ui-modal.js";
 
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
-const AREAS = ["films", "series", "people"]; // "books" now uses reading-list sub-shelves
+const AREAS = ["people"]; // "books" uses reading-list sub-shelves
 const LIST_LABELS = { read: "Já li", reading: "Lendo", want: "Quero ler", dropped: "Parei de ler" };
 const LIST_ORDER = ["read", "reading", "want", "dropped"];
 

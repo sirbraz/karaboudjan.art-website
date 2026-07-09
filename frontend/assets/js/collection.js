@@ -880,7 +880,7 @@ function openEditCollectionModal(colId, collection) {
   modal.dataset.testid = "collection-edit-modal";
 
   const currentArea = collection.dominant_area || "";
-  const AREAS = ["books", "films", "series", "people"];
+  const AREAS = ["books", "people"];
   const areaOptionsHtml = [`<option value="">Sem área</option>`].concat(
     AREAS.map((a) => `<option value="${a}" ${currentArea === a ? "selected" : ""}>${AREA_LABEL[a]}</option>`)
   ).join("");

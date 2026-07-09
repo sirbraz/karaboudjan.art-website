@@ -1,5 +1,63 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 64 — Pivot para plataforma de livros + Quick Review + OL + Upvote/Save + Masonry (09 Jul 2026)
+
+### 📚 Pivot: só Livros + Pessoas
+Karaboudjan agora foca exclusivamente em livros e autores (a categoria "Pessoas" fica pra montar perfis IMDb-style de escritores).
+
+**Backend**:
+- `posts.py`: `ALLOWED_AREAS = {"books", "people"}` (era 4 áreas).
+- `auth_firebase.py` + `curator_og.py`: mesma restrição em curator_areas + OG server.
+- `GET /api/posts` e `GET /api/posts/trending`: filtram legado — posts com area `films`/`series` continuam no Firestore (histórico do autor em My Publications), mas nunca aparecem em Home/Gallery/API pública.
+
+**Frontend**:
+- Home (`index.html`): subtitle, placeholder de busca, filtros de explore-collections.
+- `categories.html`: cards Filmes/Séries removidos (só Livros + Pessoas visíveis).
+- `favorites.html` (Minha Estante): seções Filmes + Séries removidas; subtitle atualizado.
+- `library.html`: menu de área agora só Livros + Pessoas.
+- `collection-new.html`: toggle de área simplificado.
+- Editor de posts (`office.js`): apenas 2 opções de área + book picker migrado para Open Library.
+
+### 🔎 Open Library integration
+- Novo módulo `backend/openlibrary.py`: proxy `/api/books/search?q=…&limit=…` + `/api/books/{ol_id}`.
+- Cache TTL 5min (bounded 512 entries) evita hammering.
+- Payload normalizado: `{id, title, author, cover_url, first_publish_year, ...}`.
+- OL work-id (`OLxxxxW`) adotado como id canônico de livros no app inteiro.
+- Editor de recomendações usa OL search (era Firestore prefix-match).
+
+### ✦ Quick Review FAB
+- `quick-review.js` + `.css`: botão flutuante bottom-right, visível apenas para usuários logados.
+- Modal em 3 passos: buscar livro no OL → escolher → escrever título + review → publicar via `POST /posts/recommendations`.
+- Zero navegação; redireciona para o post publicado ao final.
+- Modal totalmente responsivo (mobile stack + full-width).
+- Injetado em: index.html, library, gallery, favorites, details, post.
+- FAB posicionado em `bottom: 80px` desktop / `72px` mobile — não sobrepõe o widget de banda (`bw-badge`) que fica em `bottom: 18px/12px`.
+
+### ▲ Upvote + Save contextuais nos cards da Home
+- Row de ações adicionada em `.curator-post-card` (Reddit-like abaixo do card).
+- **Upvote**: usa endpoint `POST /posts/{id}/vote {value:0|1}` que já existia (`votes.py`). Toggle otimista + revert em falha.
+- **Save contextual**:
+  - Post com `book_id` → adiciona/remove o livro em `reading_lists` como "want" (via `/lists/want`).
+  - Post sem `book_id` → toggle em `/favorites/{post_id}`.
+- Estado inicial dos botões pré-carregado via `preloadVotes` + `preloadSaved` em paralelo.
+- Requer login (redireciona para `/pages/login.html` se anônimo tentar salvar).
+
+### 🧱 Masonry layout
+- Novo módulo `masonry.js` — CSS-driven via `column-count`. Zero JS de layout, zero dependências externas.
+- Desktop ≥1000px: 3 colunas. Tablet: 2. Mobile: 1.
+- `break-inside: avoid` mantém cards inteiros por coluna.
+
+### Files touched
+- `backend/openlibrary.py` (NEW), `backend/posts.py`, `backend/auth_firebase.py`, `backend/curator_og.py`, `backend/server.py`
+- `frontend/index.html`, `frontend/pages/categories.html`, `frontend/pages/favorites.html`, `frontend/pages/library.html`, `frontend/pages/collection-new.html`
+- `frontend/pages/{gallery,details,post,library,favorites}.html` (injetados quick-review css+script)
+- `frontend/assets/js/index.js` (masonry + upvote/save)
+- `frontend/assets/js/office.js` (2 áreas + OL picker)
+- `frontend/assets/js/favorites.js`, `frontend/assets/js/collection.js`
+- `frontend/assets/js/quick-review.js` (NEW), `frontend/assets/js/masonry.js` (NEW)
+- `frontend/assets/css/quick-review.css` (NEW — inclui FAB + modal + masonry + upvote/save)
+
+
 ## Iteração 63 — Reports janitor + fixes de responsividade + estatísticas de conteúdo (09 Jul 2026)
 
 ### 🗑 Denúncias auto-purge após 15 dias

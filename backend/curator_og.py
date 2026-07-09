@@ -767,7 +767,7 @@ def _render_post_og_png(post: dict, author: dict) -> bytes:
     d.rectangle([(0, 0), (18, H)], fill=(180, 140, 54))
 
     # Area badge (top left) — small gold pill with the area name.
-    AREAS = {"books": "LIVROS", "films": "FILMES", "series": "SÉRIES", "people": "PESSOAS"}
+    AREAS = {"books": "LIVROS", "people": "PESSOAS"}
     area_label = AREAS.get((post.get("area") or "").lower(), "PUBLICAÇÃO")
     badge_font = _font(FONT_BOLD_PATH, 26)
     badge_w = int(d.textlength(area_label, font=badge_font)) + 40

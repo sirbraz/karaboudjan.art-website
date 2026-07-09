@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="../assets/css/cover-fallback.css" />
     <link rel="stylesheet" href="../assets/css/auth.css" />
     <link rel="stylesheet" href="../assets/css/minha-estante.css" />
+    <link rel="stylesheet" href="../assets/css/quick-review.css" />
   </head>
   <body>
     <header>
@@ -42,7 +43,7 @@
       <section class="shelf-hero">
         <h1 class="shelf-title" data-testid="me-title">Minha Estante</h1>
         <p class="shelf-subtitle" data-testid="me-subtitle">
-          Tudo que você guardou — livros, filmes, séries, pessoas e coleções.
+          Todos os seus livros, autores e coleções em um só lugar.
         </p>
       </section>
 
@@ -93,44 +94,6 @@
           </div>
         </section>
 
-        <section class="shelf-section" data-testid="shelf-section-films" data-area="films" hidden>
-          <div class="shelf-section__head">
-            <div class="shelf-section__title"><h2>Filmes</h2><span class="shelf-section__count" data-role="count">0</span></div>
-            <div class="shelf-section__toolbar">
-              <div class="shelf-search">
-                <span class="shelf-search__icon" aria-hidden="true">⌕</span>
-                <input type="search" class="shelf-search__input" data-role="search" data-testid="shelf-films-search" placeholder="Buscar em Filmes…" autocomplete="off" />
-              </div>
-              <div class="shelf-section__nav">
-                <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-films-prev" aria-label="Página anterior">←</button>
-                <span class="shelf-page-indicator" data-role="page-indicator" data-testid="shelf-films-page">1/1</span>
-                <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-films-next" aria-label="Próxima página">→</button>
-              </div>
-            </div>
-          </div>
-          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-films-track"></div></div>
-          <div class="shelf-empty-filter" data-role="empty-filter" data-testid="shelf-films-empty-filter" hidden>Nenhum item corresponde ao termo buscado.</div>
-        </section>
-
-        <section class="shelf-section" data-testid="shelf-section-series" data-area="series" hidden>
-          <div class="shelf-section__head">
-            <div class="shelf-section__title"><h2>Séries</h2><span class="shelf-section__count" data-role="count">0</span></div>
-            <div class="shelf-section__toolbar">
-              <div class="shelf-search">
-                <span class="shelf-search__icon" aria-hidden="true">⌕</span>
-                <input type="search" class="shelf-search__input" data-role="search" data-testid="shelf-series-search" placeholder="Buscar em Séries…" autocomplete="off" />
-              </div>
-              <div class="shelf-section__nav">
-                <button class="shelf-nav-btn" type="button" data-dir="prev" data-testid="shelf-series-prev" aria-label="Página anterior">←</button>
-                <span class="shelf-page-indicator" data-role="page-indicator" data-testid="shelf-series-page">1/1</span>
-                <button class="shelf-nav-btn" type="button" data-dir="next" data-testid="shelf-series-next" aria-label="Próxima página">→</button>
-              </div>
-            </div>
-          </div>
-          <div class="shelf-carousel"><div class="shelf-carousel__track" data-role="track" data-testid="shelf-series-track"></div></div>
-          <div class="shelf-empty-filter" data-role="empty-filter" data-testid="shelf-series-empty-filter" hidden>Nenhum item corresponde ao termo buscado.</div>
-        </section>
-
         <section class="shelf-section" data-testid="shelf-section-people" data-area="people" hidden>
           <div class="shelf-section__head">
             <div class="shelf-section__title"><h2>Pessoas</h2><span class="shelf-section__count" data-role="count">0</span></div>
@@ -172,7 +135,7 @@
 
         <div id="me-empty" class="shelf-total-empty" data-testid="me-empty" hidden>
           <h3>Sua estante está vazia</h3>
-          <p>Explore a <a href="library.html">Estante geral</a> e clique em <strong>Salvar</strong> para guardar livros, filmes, séries e pessoas que você ama.</p>
+          <p>Explore a <a href="library.html">Estante geral</a> e clique em <strong>Salvar</strong> para guardar livros e autores que você ama.</p>
         </div>
       </div>
     </main>
@@ -189,5 +152,6 @@
     </script>
     <script type="module" src="../assets/js/notifications.js"></script>
     <script src="../assets/js/footer.js" type="module"></script>
+    <script type="module" src="../assets/js/quick-review.js"></script>
   </body>
 </html>

@@ -510,6 +510,7 @@ from access_streak import streak_router as _streak_router  # noqa: E402
 from sitemap import sitemap_router as _sitemap_router  # noqa: E402
 from community_stats import community_router as _community_router  # noqa: E402
 from content_stats import content_stats_router as _content_stats_router  # noqa: E402
+from openlibrary import ol_router as _ol_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -545,6 +546,8 @@ api_router.include_router(_sitemap_router)
 api_router.include_router(_community_router)
 # Content stats (ratings + reading counts) — has own /api prefix.
 app.include_router(_content_stats_router)
+# Open Library book search proxy — has own /api prefix.
+app.include_router(_ol_router)
 
 # Include the router in the main app
 app.include_router(api_router)

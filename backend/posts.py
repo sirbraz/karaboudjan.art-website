@@ -37,7 +37,7 @@ POSTS_COL = "curator_posts"
 FOLLOWS_COL = "follows"
 
 ALLOWED_KINDS = {"publication", "recommendation"}
-ALLOWED_AREAS = {"books", "films", "series", "people"}
+ALLOWED_AREAS = {"books", "people"}
 
 posts_router = APIRouter()
 
@@ -385,6 +385,9 @@ async def list_trending_posts(limit: int = Query(3, ge=1, le=50)):
         if d.get("archived"):
             # Archived posts are only visible to the owner in My Office.
             continue
+        # Books-only platform: skip legacy films/series posts.
+        if d.get("area") not in ALLOWED_AREAS:
+            continue
         p = _serialize_post(d)
         engagement = (
             (p.get("vote_score") or 0) * 3
@@ -623,6 +626,11 @@ async def list_public_posts(
     out = []
     for snap in q.stream():
         d = snap.to_dict() or {}
+        # Books-only platform: legacy films/series posts never appear in
+        # public listings anymore (kept in Firestore for author history
+        # inside My Publications, but never surfaced on Home/Gallery/API).
+        if d.get("area") not in ALLOWED_AREAS:
+            continue
         if kind and d.get("kind") != kind:
             continue
         if area and d.get("area") != area:

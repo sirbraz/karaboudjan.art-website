@@ -1,0 +1,170 @@
+"""
+openlibrary.py — Open Library search proxy for the Karaboudjan book catalog.
+
+Why proxy on the server:
+  1. CORS — Open Library allows browser calls but rate-limits by IP; server-side
+     lets us pool the request budget across all users.
+  2. Uniform shape — OL returns a wide payload; we normalize to the small
+     shape our frontend already understands (id, title, author, cover_url,
+     first_publish_year).
+  3. Caching — 5-minute in-memory LRU keyed by (query, limit). Prevents
+     hammering OL on every keystroke.
+
+Endpoints:
+  GET  /api/books/search?q={query}&limit={n}     — public, cached
+  GET  /api/books/{ol_id}                        — public, cached (details)
+
+`ol_id` is the OL work id, e.g. `OL27512W` — we adopt it as our canonical
+book id across the app.
+"""
+from __future__ import annotations
+import logging
+import time
+from typing import Optional
+from urllib.parse import quote
+
+import httpx
+from fastapi import APIRouter, HTTPException, Query
+
+logger = logging.getLogger("openlibrary")
+
+ol_router = APIRouter(prefix="/api/books")
+
+OL_BASE = "https://openlibrary.org"
+COVER_BASE = "https://covers.openlibrary.org/b/id"
+
+# Simple TTL cache. Bounded to 512 entries (search + details combined).
+_cache: dict[str, tuple[float, dict]] = {}
+_CACHE_TTL = 300  # 5 min
+_CACHE_MAX = 512
+
+
+def _cache_get(key: str) -> Optional[dict]:
+    entry = _cache.get(key)
+    if not entry:
+        return None
+    ts, val = entry
+    if time.time() - ts > _CACHE_TTL:
+        _cache.pop(key, None)
+        return None
+    return val
+
+
+def _cache_set(key: str, val: dict) -> None:
+    if len(_cache) >= _CACHE_MAX:
+        # Cheap eviction: drop oldest
+        oldest = min(_cache.items(), key=lambda kv: kv[1][0])[0]
+        _cache.pop(oldest, None)
+    _cache[key] = (time.time(), val)
+
+
+def _cover_url(cover_id: Optional[int], size: str = "M") -> Optional[str]:
+    if not cover_id:
+        return None
+    return f"{COVER_BASE}/{cover_id}-{size}.jpg"
+
+
+def _work_id_from_key(key: str) -> Optional[str]:
+    """`/works/OL27512W` → `OL27512W`."""
+    if not key:
+        return None
+    return key.rsplit("/", 1)[-1] or None
+
+
+def _normalize_search_doc(d: dict) -> dict:
+    """Squash an OL search doc into our compact book shape."""
+    return {
+        "id":                _work_id_from_key(d.get("key") or ""),
+        "title":             d.get("title") or "",
+        "author":            (d.get("author_name") or ["Autor desconhecido"])[0],
+        "authors":           d.get("author_name") or [],
+        "first_publish_year": d.get("first_publish_year"),
+        "cover_id":          d.get("cover_i"),
+        "cover_url":         _cover_url(d.get("cover_i"), "M"),
+        "cover_url_large":   _cover_url(d.get("cover_i"), "L"),
+        "edition_count":     d.get("edition_count") or 0,
+        "language":          (d.get("language") or [None])[0],
+        "isbn":              (d.get("isbn") or [None])[0],
+    }
+
+
+@ol_router.get("/search")
+async def search_books(
+    q: str = Query(..., min_length=2, max_length=200),
+    limit: int = Query(10, ge=1, le=25),
+):
+    """Full-text book search proxied through Open Library."""
+    q_norm = q.strip()
+    if not q_norm:
+        raise HTTPException(status_code=400, detail="empty_query")
+    cache_key = f"search::{q_norm.lower()}::{limit}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    url = f"{OL_BASE}/search.json"
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.get(url, params={
+                "q": q_norm,
+                "limit": limit,
+                # Only pull the fields we actually normalize; keeps payload small.
+                "fields": "key,title,author_name,first_publish_year,cover_i,edition_count,language,isbn",
+            })
+        r.raise_for_status()
+        raw = r.json()
+    except Exception as e:
+        logger.warning("OL search failed for %r: %s", q_norm, e)
+        raise HTTPException(status_code=502, detail="openlibrary_unreachable")
+
+    docs = raw.get("docs") or []
+    results = [_normalize_search_doc(d) for d in docs if d.get("key")]
+    payload = {"query": q_norm, "count": len(results), "results": results}
+    _cache_set(cache_key, payload)
+    return payload
+
+
+@ol_router.get("/{ol_id}")
+async def get_book(ol_id: str):
+    """Fetch a single work by Open Library id (`OL27512W`)."""
+    if not ol_id.startswith("OL"):
+        raise HTTPException(status_code=400, detail="invalid_ol_id")
+    cache_key = f"work::{ol_id}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    url = f"{OL_BASE}/works/{quote(ol_id)}.json"
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.get(url)
+        if r.status_code == 404:
+            raise HTTPException(status_code=404, detail="not_found")
+        r.raise_for_status()
+        data = r.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning("OL work fetch failed for %s: %s", ol_id, e)
+        raise HTTPException(status_code=502, detail="openlibrary_unreachable")
+
+    # `description` can be a string OR a {value, type} object.
+    desc = data.get("description")
+    if isinstance(desc, dict):
+        desc = desc.get("value")
+    covers = data.get("covers") or []
+    payload = {
+        "id":              ol_id,
+        "title":           data.get("title") or "",
+        "description":     desc or "",
+        "cover_id":        covers[0] if covers else None,
+        "cover_url":       _cover_url(covers[0] if covers else None, "M"),
+        "cover_url_large": _cover_url(covers[0] if covers else None, "L"),
+        "subjects":        (data.get("subjects") or [])[:20],
+        "author_keys":     [(a.get("author") or {}).get("key") for a in (data.get("authors") or []) if a.get("author")],
+    }
+    _cache_set(cache_key, payload)
+    return payload
+
+
+__all__ = ["ol_router"]
