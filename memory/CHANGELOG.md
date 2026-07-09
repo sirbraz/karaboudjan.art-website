@@ -1,5 +1,49 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 62 — UX de moderação, verificação de email e tags visuais (09 Jul 2026)
+
+Fix bundle A-D priorizado pelo usuário (após relatar que mensagens de suspensão vazavam JSON raw). Testing agent validou 100% (backend 11/11 pytest + frontend flows).
+
+### A) Modal amigável para suspensão / banimento / email não verificado (P0)
+- **Backend**: `require_active_user` em `auth_firebase.py` já retornava payload estruturado `{detail:{reason, message, remaining_label, suspension_reason, suspended_until}}`. Sem mudança adicional.
+- **Frontend `apiFetch`** (`auth-lib.js`): intercepta 403 com `detail.reason` em `{suspended, banned, email_not_verified}` e mostra `alertDialog` do `ui-modal.js` com título contextual ("Conta suspensa", "Conta banida", "Verifique seu email") e mensagem detalhada (dias/horas restantes + motivo). Quando o modal é exibido, `apiFetch` retorna uma Response com corpo VAZIO — isso impede que callers usando `await r.text()` ou `throw new Error(await r.text())` vazem o JSON raw na tela.
+- Flag global `window.__kbrModerationModalOpen` previne modais duplicados em chamadas paralelas.
+- Callers que devem opt-out (ex.: `ping-streak` em segundo plano) passam `init.silent403 = true`.
+- Botão do modal com CTA "Ir para configurações" para email não verificado, redirecionando para `settings.html#email-verification`.
+
+### B) Bloqueio de streak para email não verificado (P0)
+- `access_streak.ping_streak` (linha 93) migrado de `require_firebase_user` → `require_active_user`. Agora unverified/suspended/banned não incrementam sequência de acesso.
+- Frontend `office.js`: banner proativo `.office-verify-banner` renderizado após `areasInfo` quando `me.email_verified === false`, com botão "Reenviar link" apontando para `settings.html#email-verification`.
+- `settings.html`: seção Segurança ganhou `id="email-verification"` como âncora do link do banner.
+- Publicações, comentários, saves (favorites), follows e curator picks já usavam `require_active_user` — nenhum novo endpoint precisou de mudança.
+
+### C) Tag "Recomendações" visível em cards (P1)
+- Home feed (`index.js`): novo pill dourado `.curator-post-card__kind--recommendation` (`data-testid="home-kind-rec-<postId>"`) exibido ao lado da tag de área para posts com `kind === "recommendation"`.
+- Network feed (`network-feed.js`) e collection view (`collection.js`): `.network-post__kind--recommendation` converte o label discreto de texto em pill dourada semi-transparente para recomendações.
+- CSS adicionado em `style.css` (`.curator-post-card__kind*`, `.network-post__kind--recommendation`).
+
+### D) Link "Gerenciar todas ↗" no My Office (P1)
+- **Root cause**: `renderPane` em `office.js` sobrescrevia `pane.innerHTML`, apagando o link estático que existia em `office.html`. 
+- **Fix**: link `.office-manage-link` (testids `office-manage-publication` + `office-manage-recommendation`) agora é incluído dentro do template de `renderPane`, garantindo que apareça tanto na aba Publicações quanto na aba Recomendações. Recomendações aponta para `my-publications.html?kind=recommendation`.
+- CSS `.office-list-toolbar` + `.office-manage-link` adicionado em `admin.css` (pill dourado com border rounded).
+
+### Testing
+- `test_iter49_moderation_403.py` (novo, criado pelo testing agent): 11/11 cases pass — cobre 403 estruturado para publish/recommend/comment/favorite/follow/ping-streak em cenários suspended e email_not_verified, além de regressão positiva (qa_alice verified continua publicando 200).
+- Frontend verificado via browser automation: modal "Conta suspensa" renderiza com mensagem correta, sem raw JSON leak; pill "RECOMENDAÇÕES" aparece só em cards de recomendação; ambos os links "Gerenciar todas ↗" presentes.
+
+### Files touched
+- `backend/access_streak.py` (linha 27 import, linha 93 dependency)
+- `frontend/assets/js/auth-lib.js` (apiFetch: interceptor moderation modal, ~50 LOC)
+- `frontend/assets/js/office.js` (renderPane: manage link + email banner; submit handler swallow 403)
+- `frontend/assets/js/index.js` (kindBadge no home feed)
+- `frontend/assets/js/network-feed.js` (pill Recomendações)
+- `frontend/assets/js/collection.js` (pill Recomendações)
+- `frontend/assets/css/style.css` (kind pill styles)
+- `frontend/assets/css/admin.css` (office-manage-link + office-verify-banner)
+- `frontend/pages/settings.html` (anchor id="email-verification")
+- `backend/tests/test_iter49_moderation_403.py` (NEW, criado pelo testing agent)
+
+
 ## Iteração 61 — Limpeza de notificações + janitor + página Minhas Publicações (08 Jul 2026)
 
 ### 🗑 Limpeza server-side + janitor de retenção

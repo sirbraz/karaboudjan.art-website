@@ -2144,6 +2144,19 @@ Fix: **portal DOM** para `document.body` ao ativar foco + restore ao original ao
 - `frontend/pages/office.html` (+link)
 
 
+## ✅ Iteração 62 — Fix bundle UX de moderação (09 Jul 2026)
+
+Priorizado pelo usuário após relatar 4 problemas de UX. Todos resolvidos e validados 100% pelo testing agent (backend 11/11 pytest + frontend flows).
+
+- **A) Modal amigável para 403 estruturado** (suspensão/banimento/email não verificado): `apiFetch` em `auth-lib.js` intercepta e mostra `alertDialog` com mensagem detalhada (motivo + tempo restante). Corpo da response é blankado após modal para evitar leak de JSON raw em callers que fazem `await r.text()`.
+- **B) Email verification enforcement**: `access_streak.ping_streak` agora usa `require_active_user` (não incrementa streak sem verificar email). Banner `.office-verify-banner` renderiza proativamente em office.html quando `me.email_verified === false`. Publicações/comentários/saves/follows já bloqueiam desde iterações anteriores.
+- **C) Tag "Recomendações"** visual em cards: pill dourado `.curator-post-card__kind--recommendation` no home feed + `.network-post__kind--recommendation` no network feed e coleções, aparece só quando `p.kind === "recommendation"`.
+- **D) Link "Gerenciar todas ↗"** restaurado: `renderPane` do office.js agora inclui o link no template (antes era wipe do innerHTML). Presente nas duas abas (Publicações + Recomendações).
+
+Arquivos: `access_streak.py`, `auth-lib.js`, `office.js`, `index.js`, `network-feed.js`, `collection.js`, `style.css`, `admin.css`, `settings.html`, `backend/tests/test_iter49_moderation_403.py` (novo).
+
+
+
 ## 🔮 Nova FEATURE REQUEST massiva (P1, backlog em análise)
 
 O usuário pediu implementações grandes que precisam ser priorizadas juntas antes de codificar:
