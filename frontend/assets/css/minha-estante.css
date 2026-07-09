@@ -290,7 +290,20 @@
     transition: background 0.15s ease, color 0.15s ease;
     white-space: nowrap;
     overflow: hidden;
+}
+.shelf-card__add-btn-label {
+    overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+@media (max-width: 560px) {
+    /* Very narrow viewport: shorten the label so nothing gets clipped mid-word */
+    .shelf-card__add-btn-label { font-size: 0; }
+    .shelf-card__add-btn-label::after {
+        content: "Coleção";
+        font-size: 0.72rem;
+    }
 }
 .shelf-card__add-btn:hover { background: #0088A9; color: #fff; }
 .shelf-card__fav-btn {

@@ -93,7 +93,8 @@ function favoriteCardHTML(p) {
         </div>
         <div class="shelf-card__actions">
           <button type="button" class="shelf-card__add-btn" data-role="add-to-col" data-post="${p.id}" data-testid="shelf-add-col-${p.id}" title="Adicionar à coleção">
-            <span aria-hidden="true">＋</span> Adicionar à coleção
+            <span aria-hidden="true">＋</span>
+            <span class="shelf-card__add-btn-label">Adicionar à coleção</span>
           </button>
           <button type="button" class="shelf-card__fav-btn" data-role="unfav" data-post="${p.id}" data-testid="shelf-unfav-${p.id}" aria-label="Remover dos salvos" title="Remover dos salvos">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
