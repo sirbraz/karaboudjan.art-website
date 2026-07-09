@@ -1,5 +1,60 @@
 # Karaboudjan.art — CHANGELOG
 
+## Iteração 63 — Reports janitor + fixes de responsividade + estatísticas de conteúdo (09 Jul 2026)
+
+### 🗑 Denúncias auto-purge após 15 dias
+- `moderation.py` ganhou `prune_expired_reports()` (batch delete de `moderation_reports.created_at < 15d`).
+- `server.py`: novo `_reports_janitor` task (24h loop). Strikes não são apagados — só reports.
+- Constant `REPORT_RETENTION_DAYS = 15` para configuração fácil.
+
+### 📱 Fixes de responsividade mobile (feedback do usuário)
+- **Painel Admin > Denúncias**: target_id longos causavam overflow horizontal no mobile. `admin.js` agora trunca via `targetLabel()` (ex.: `fd4f86d4ab···dcb7d8` + tooltip completo). `admin.css` ganhou `overflow-wrap: anywhere`, `word-break: break-all`, `min-width: 0`, e media query `@640px` empilhando ações + filtros.
+- **Criar coleção**: removido botão "Voltar" externo redundante em `collection-new.html` (havia dois: um pill do `.back-nav-row` na coluna esquerda + o link interno da card). O `.auth-shell` (flex row) posicionava ambos como colunas, quebrando o layout mobile.
+- **Minha Estante / Séries card**: `.shelf-card__add-btn` tinha `flex: 1 + white-space: nowrap` sem `min-width: 0` → o botão "Adicionar à coleção" ficava mais largo que o card e overflow-cortava a descrição/botão. Fix: `flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis`.
+- **Zero overflow horizontal** medido nas 3 páginas em iPhone-13 viewport (390×844).
+
+### ⭐ Sistema de estatísticas de livros/filmes/séries
+Novo módulo `content_stats.py` + widget frontend `content-stats.js` para ratings 1-5 estrelas + agregados de leitores/tempo médio.
+
+**Backend** (`/api`):
+- `POST /ratings/{kind}/{content_id}` `{score:1-5}` → cria/atualiza avaliação (idempotente por usuário).
+- `DELETE /ratings/{kind}/{content_id}` → remove.
+- `GET  /ratings/{kind}/{content_id}/me` → minha avaliação atual.
+- `GET  /content/{kind}/{content_id}/stats` (público) → agregação:
+  - `avg_rating` (0-5, uma casa decimal)
+  - `rating_count`
+  - `rating_distribution` (histograma 1-5)
+  - Livros também retornam: `reader_count`, `reading_count`, `dropped_count`, `want_count`, `avg_reading_days` (com cap outlier 730d)
+- Kind = `"book" | "film" | "series"` — schema pronto para as três, com stats de reading list só para books (única categoria com `reading_lists` hoje).
+- `require_active_user` na escrita (bloqueia banned/suspended/email não verificado).
+
+**Reading lifecycle timestamps** (`reading_lists.py`):
+- `started_at` = quando o livro entra em `reading` (primeira vez, preservado depois).
+- `finished_at` = quando o livro entra em `read` (primeira vez, preservado).
+- Sem migração destrutiva — livros já em `read` que não têm timestamps simplesmente não entram no `avg_reading_days`.
+
+**Frontend widget** (`content-stats.js` + `content-stats.css`):
+- Renderiza card com avg + histograma de estrelas + cards de contadores (leitores/lendo/abandonaram/querem/tempo médio).
+- Interface de estrelas 1-5 clicáveis + botão "Limpar".
+- **Fix crítico do bug de race**: `savedScore` local mirror do server evita que hover mouseleave dispare GET stale e limpe a nota enquanto POST ainda está em voo. Confirmed: click → salva → recarregar página → nota persiste.
+- `refreshAggregate()` atualiza só os números do topo sem re-render das estrelas (não perde estado).
+- Integração no `details.html` (livros) via `content-stats-mount.js`.
+
+### Files touched
+- `backend/moderation.py` (+ prune_expired_reports)
+- `backend/server.py` (+ _reports_janitor + content_stats router mount)
+- `backend/reading_lists.py` (started_at/finished_at lifecycle)
+- `backend/content_stats.py` (NEW, ~200 linhas)
+- `frontend/assets/js/admin.js` (targetLabel truncation)
+- `frontend/assets/css/admin.css` (responsive reports layout)
+- `frontend/pages/collection-new.html` (removido back-nav duplicado)
+- `frontend/assets/css/minha-estante.css` (shelf-card__add-btn overflow fix)
+- `frontend/assets/js/content-stats.js` (NEW, ~230 linhas — inclui fix race condition)
+- `frontend/assets/js/content-stats-mount.js` (NEW)
+- `frontend/assets/css/content-stats.css` (NEW)
+- `frontend/pages/details.html` (mount point + CSS + script)
+
+
 ## Iteração 62 — UX de moderação, verificação de email e tags visuais (09 Jul 2026)
 
 Fix bundle A-D priorizado pelo usuário (após relatar que mensagens de suspensão vazavam JSON raw). Testing agent validou 100% (backend 11/11 pytest + frontend flows).

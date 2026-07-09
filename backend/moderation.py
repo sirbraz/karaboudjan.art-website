@@ -455,4 +455,41 @@ async def ack_warning(strike_id: str, user: dict = Depends(require_firebase_user
     return {"ok": True}
 
 
-__all__ = ["mod_router"]
+REPORT_RETENTION_DAYS = 15
+
+
+def prune_expired_reports(max_docs: int = 2000) -> int:
+    """Hard-delete moderation_reports older than REPORT_RETENTION_DAYS.
+
+    Runs from `_reports_janitor` in `server.py`. Purges records regardless of
+    status — after 15 days, resolved records add no operational value and
+    open reports that old are stale by definition. Strike records are kept
+    (they live in a separate collection and are the actual disciplinary
+    trail).
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=REPORT_RETENTION_DAYS)).isoformat()
+    deleted = 0
+    # Firestore doesn't natively range-delete; batch-fetch newest N and
+    # filter client-side. max_docs caps per-run cost.
+    q = fs.collection(REPORTS_COL).limit(max_docs)
+    batch = fs.batch()
+    ops = 0
+    for snap in q.stream():
+        d = snap.to_dict() or {}
+        created = d.get("created_at") or ""
+        if created and created < cutoff:
+            batch.delete(snap.reference)
+            ops += 1
+            deleted += 1
+            if ops % 400 == 0:
+                batch.commit()
+                batch = fs.batch()
+    if ops % 400 != 0:
+        try:
+            batch.commit()
+        except Exception as e:
+            logger.warning("reports janitor final commit failed: %s", e)
+    return deleted
+
+
+__all__ = ["mod_router", "prune_expired_reports", "REPORT_RETENTION_DAYS"]

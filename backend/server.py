@@ -509,6 +509,7 @@ from moderation import mod_router as _mod_router  # noqa: E402
 from access_streak import streak_router as _streak_router  # noqa: E402
 from sitemap import sitemap_router as _sitemap_router  # noqa: E402
 from community_stats import community_router as _community_router  # noqa: E402
+from content_stats import content_stats_router as _content_stats_router  # noqa: E402
 api_router.include_router(_auth_router)
 api_router.include_router(_lists_router)
 api_router.include_router(_follows_router)
@@ -542,6 +543,8 @@ app.include_router(_streak_router)
 api_router.include_router(_sitemap_router)
 # Public community stats — mounts under /api/community/stats.
 api_router.include_router(_community_router)
+# Content stats (ratings + reading counts) — has own /api prefix.
+app.include_router(_content_stats_router)
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -615,6 +618,7 @@ _streak_in_app_reminder_task: Optional[asyncio.Task] = None
 _auto_freeze_task: Optional[asyncio.Task] = None
 _rate_limits_janitor_task: Optional[asyncio.Task] = None
 _notifications_janitor_task: Optional[asyncio.Task] = None
+_reports_janitor_task: Optional[asyncio.Task] = None
 _streak_reminder_last_sent_iso_week: Optional[str] = None
 _streak_in_app_last_sent_iso_week: Optional[str] = None
 
@@ -851,10 +855,31 @@ async def _notifications_janitor():
             logger.warning("notifications janitor error: %s", e)
 
 
+async def _reports_janitor():
+    """Daily hard-delete of moderation_reports older than 15 days.
+
+    Purges resolved AND open records past the 15-day retention window.
+    Strike history remains (separate collection). Storage / privacy /
+    LGPD compliance win: users can be sure their old denúncias don't
+    linger indefinitely.
+    """
+    while True:
+        try:
+            await asyncio.sleep(86400)  # every 24h
+            from moderation import prune_expired_reports
+            deleted = await asyncio.to_thread(prune_expired_reports, 2000)
+            if deleted:
+                logger.info("reports janitor pruned %d expired reports", deleted)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning("reports janitor error: %s", e)
+
+
 @app.on_event("startup")
 async def _on_startup():
     await _load_stats_from_mongo()
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task, _reports_janitor_task
     _stats_flush_task = asyncio.create_task(_stats_flush_loop())
     _popular_warmer_task = asyncio.create_task(_popular_cache_warmer())
     _streak_reminder_task = asyncio.create_task(_streak_at_risk_reminder())
@@ -862,12 +887,13 @@ async def _on_startup():
     _auto_freeze_task = asyncio.create_task(_auto_freeze_streaks())
     _rate_limits_janitor_task = asyncio.create_task(_rate_limits_janitor())
     _notifications_janitor_task = asyncio.create_task(_notifications_janitor())
+    _reports_janitor_task = asyncio.create_task(_reports_janitor())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task
-    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task):
+    global _stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task, _reports_janitor_task
+    for t in (_stats_flush_task, _popular_warmer_task, _streak_reminder_task, _streak_in_app_reminder_task, _auto_freeze_task, _rate_limits_janitor_task, _notifications_janitor_task, _reports_janitor_task):
         if t is not None:
             t.cancel()
             try:

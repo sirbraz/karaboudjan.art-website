@@ -2144,6 +2144,21 @@ Fix: **portal DOM** para `document.body` ao ativar foco + restore ao original ao
 - `frontend/pages/office.html` (+link)
 
 
+## ✅ Iteração 63 — Janitor de denúncias + fixes mobile + estatísticas de conteúdo (09 Jul 2026)
+
+- **Janitor de denúncias**: `prune_expired_reports()` + `_reports_janitor` task (24h). Reports com `created_at > 15 dias` são apagados permanentemente do Firestore.
+- **Fixes de responsividade mobile**:
+  - Admin > Denúncias: target_id truncado (`fd4f86d4ab···dcb7d8`) + tooltip, layout responsivo com `overflow-wrap: anywhere` e `min-width: 0` em toda a hierarquia; ações empilhadas em `@640px`.
+  - Criar coleção: removido botão Voltar externo duplicado (mantido apenas o link "Voltar para a Estante" dentro do card). Zero overflow no iPhone.
+  - Minha Estante / Séries card: `shelf-card__add-btn` ganhou `min-width: 0` + `text-overflow: ellipsis` — resolve o "Adicionar à coleção" cortando o card.
+- **Estatísticas de livros/filmes/séries** (P2 completo):
+  - Backend: novo módulo `content_stats.py` com endpoints POST/DELETE/GET `/api/ratings/{kind}/{id}` + GET público `/api/content/{kind}/{id}/stats` (avg, distribuição, contadores por lista, tempo médio de leitura).
+  - Reading lifecycle: `reading_lists` agora carimba `started_at` (quando entra em "reading") e `finished_at` (quando entra em "read") — não-destrutivo, docs antigos entram na média só quando ganharem timestamps.
+  - Frontend: widget `content-stats.js` com cards de contadores + avaliação 1-5 estrelas + botão limpar. Fix crítico de race condition (mouseleave GET stale competindo com POST) via `savedScore` local mirror. Integrado em `details.html`.
+- Testes E2E: rating salva → recarrega → nota permanece (4 estrelas). Backend curl valida stats agregado.
+
+
+
 ## ✅ Iteração 62 — Fix bundle UX de moderação (09 Jul 2026)
 
 Priorizado pelo usuário após relatar 4 problemas de UX. Todos resolvidos e validados 100% pelo testing agent (backend 11/11 pytest + frontend flows).

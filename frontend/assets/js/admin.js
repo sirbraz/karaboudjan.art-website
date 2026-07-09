@@ -229,6 +229,16 @@ function targetLink(r) {
   return "#";
 }
 
+function targetLabel(r) {
+  const raw = String(r.target_id || "");
+  // For long opaque IDs (hashes / composite ids) show a compact ellipsis form
+  // so it never blows out mobile layouts. The full id stays in the title tooltip.
+  if (raw.length > 22) {
+    return raw.slice(0, 10) + "…" + raw.slice(-6);
+  }
+  return raw;
+}
+
 function reportRow(r) {
   const created = r.created_at ? new Date(r.created_at).toLocaleString("pt-BR") : "";
   const isOpen = r.status === "open";
@@ -246,11 +256,12 @@ function reportRow(r) {
         <span class="report-item__date">${esc(created)}</span>
       </div>
       <div class="report-item__body">
-        <div>
+        <div class="report-item__field">
           <strong>Denunciante:</strong> @${esc(r.reporter_username || r.reporter_uid)}
         </div>
-        <div>
-          <strong>Alvo:</strong> <a href="${targetLink(r)}" target="_blank" rel="noopener">${esc(r.target_id)}</a>
+        <div class="report-item__field">
+          <strong>Alvo:</strong>
+          <a href="${targetLink(r)}" target="_blank" rel="noopener" class="report-item__target" title="${esc(r.target_id)}">${esc(targetLabel(r))}</a>
         </div>
         ${r.details ? `<div class="report-item__notes"><em>${esc(r.details)}</em></div>` : ""}
       </div>

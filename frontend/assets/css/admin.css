@@ -792,8 +792,10 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
   line-height: 1;
 }
 .admin-toolbar--reports {
+  display: flex;
   gap: 10px;
   align-items: center;
+  flex-wrap: wrap;
 }
 .admin-toolbar--reports label {
   font-size: 0.85rem;
@@ -815,6 +817,7 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 .report-item {
   background: #fff;
@@ -824,12 +827,16 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
   padding: 14px 16px;
   display: grid;
   gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .report-item__head {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  min-width: 0;
 }
 .report-item__kind {
   background: #f3f4f6;
@@ -860,19 +867,35 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
   margin-left: auto;
   color: #6b7280;
   font-size: 0.78rem;
+  white-space: nowrap;
 }
 .report-item__body {
   font-size: 0.88rem;
   color: #24252A;
   display: grid;
   gap: 4px;
+  min-width: 0;
+}
+.report-item__field {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .report-item__body a { color: #0088A9; }
+.report-item__target {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  background: #f3f4f6;
+  padding: 2px 6px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
 .report-item__notes {
   background: #f9fafb;
   border-radius: 6px;
   padding: 8px 10px;
   color: #4b5563;
+  overflow-wrap: anywhere;
 }
 .report-item__actions {
   display: flex;
@@ -887,4 +910,32 @@ button.fisc-status--action:disabled   { cursor: wait; opacity: 0.6; }
   padding-top: 4px;
   border-top: 1px dashed #e5e7eb;
   font-style: italic;
+}
+
+/* Responsividade dedicada — mobile/tablet */
+@media (max-width: 640px) {
+  .report-item {
+    padding: 12px 12px;
+  }
+  .report-item__date {
+    margin-left: 0;
+    width: 100%;
+  }
+  .report-item__actions .settings-action-btn {
+    flex: 1 1 auto;
+    min-width: 120px;
+    font-size: 0.82rem;
+    padding: 8px 10px;
+  }
+  .admin-toolbar--reports {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .admin-toolbar--reports label,
+  .admin-toolbar--reports select {
+    width: 100%;
+  }
+  .admin-toolbar--reports .settings-action-btn {
+    width: 100%;
+  }
 }

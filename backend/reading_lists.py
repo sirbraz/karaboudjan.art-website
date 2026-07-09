@@ -98,12 +98,31 @@ async def add_to_list(
         raise HTTPException(status_code=400, detail="invalid_list_type")
     uid = user["uid"]
     ref = fs.collection(LISTS_COL).document(_doc_id(uid, body.book_id))
-    ref.set({
+    now = _now()
+    # Preserve existing lifecycle timestamps when moving between lists so the
+    # reading-time analytics (`content_stats`) stays accurate:
+    #   - `started_at` is stamped the first time the book enters `reading`
+    #   - `finished_at` is stamped the first time the book enters `read`
+    prior = ref.get()
+    prior_data = prior.to_dict() if prior.exists else {}
+    payload = {
         "uid": uid,
         "book_id": body.book_id,
         "list": list_type,
-        "added_at": _now(),
-    })
+        "added_at": now,
+    }
+    # Keep prior timestamps if they already exist.
+    if prior_data.get("started_at"):
+        payload["started_at"] = prior_data["started_at"]
+    if prior_data.get("finished_at"):
+        payload["finished_at"] = prior_data["finished_at"]
+    # Stamp lifecycle timestamps as needed.
+    if list_type == "reading" and "started_at" not in payload:
+        payload["started_at"] = now
+    if list_type == "read":
+        payload.setdefault("started_at", prior_data.get("started_at") or now)
+        payload["finished_at"] = payload.get("finished_at") or now
+    ref.set(payload)
     # Book_lover badge only counts books moved to "read".
     if list_type == "read":
         try:
