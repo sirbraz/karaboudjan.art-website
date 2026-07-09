@@ -15,12 +15,12 @@ async function hydrateBookChip(olId) {
   const chip = document.getElementById("post-book-chip");
   if (!chip) return;
   try {
-    // First fetch the work; if it lacks an author string, use search as fallback
-    // to pull first author name (search API returns author_name).
-    const [workRes, searchRes] = await Promise.all([
+    // Parallel fetches: OL work details + Karaboudjan community stats.
+    // Both are non-critical — the chip renders as soon as OL responds and
+    // stats populate a second later. Fails silent on errors.
+    const [workRes, statsRes] = await Promise.all([
       fetch(`${API}/books/${encodeURIComponent(olId)}`).then((r) => r.ok ? r.json() : null),
-      // Search seed by ol_id doesn't work directly; author name comes from work.author_keys
-      Promise.resolve(null),
+      fetch(`${API}/content/book/${encodeURIComponent(olId)}/stats`).then((r) => r.ok ? r.json() : null),
     ]);
     if (!workRes || !workRes.title) return;
     const title = workRes.title;
@@ -44,6 +44,40 @@ async function hydrateBookChip(olId) {
     } else {
       coverEl.innerHTML = `<div class="post-view__book-chip-fallback">${(title[0] || '?').toUpperCase()}</div>`;
     }
+
+    // Karaboudjan community stats — show any meaningful signal we have.
+    // The chip becomes a mini leaderboard card that hooks new visitors
+    // before they even scroll: "esse livro é 4.2/5 · 127 leitores".
+    if (statsRes) {
+      const statsEl = chip.querySelector('[data-role="stats"]');
+      const ratingEl = chip.querySelector('[data-role="rating"]');
+      const readersEl = chip.querySelector('[data-role="readers"]');
+      const readingEl = chip.querySelector('[data-role="reading"]');
+      const rating = statsRes.avg_rating;
+      const ratingCount = statsRes.rating_count || 0;
+      const readers = statsRes.reader_count || 0;
+      const reading = statsRes.reading_count || 0;
+      let anyStat = false;
+      if (typeof rating === "number" && rating > 0) {
+        ratingEl.innerHTML = `<span class="post-view__book-chip-star" aria-hidden="true">★</span>${rating.toFixed(1)}<span class="post-view__book-chip-muted">/5</span>${ratingCount > 1 ? ` <span class="post-view__book-chip-muted">(${ratingCount})</span>` : ''}`;
+        anyStat = true;
+      } else {
+        ratingEl.hidden = true;
+      }
+      if (readers > 0) {
+        readersEl.textContent = `${readers} leitor${readers === 1 ? '' : 'es'}`;
+        anyStat = true;
+      } else {
+        readersEl.hidden = true;
+      }
+      if (reading > 0) {
+        readingEl.textContent = `${reading} lendo agora`;
+        readingEl.hidden = false;
+        anyStat = true;
+      }
+      statsEl.hidden = !anyStat;
+    }
+
     chip.hidden = false;
   } catch (e) {
     console.warn("book chip hydration failed", e);
