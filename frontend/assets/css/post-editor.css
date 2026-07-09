@@ -1017,6 +1017,99 @@
   font-size: 0.88rem;
 }
 
+/* Reviews de livros no perfil — 2 colunas no desktop, 1 no mobile.
+   O JS troca `data-per-page` entre 10 (desktop) e 5 (mobile) e reagimos via
+   CSS para colapsar as colunas coerentemente. */
+.profile-reviews { margin-top: 32px; }
+.profile-reviews__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.profile-reviews__grid[data-per-page="5"] {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 720px) {
+  .profile-reviews__grid { grid-template-columns: 1fr !important; gap: 12px; }
+}
+.profile-review {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 14px;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.06);
+  border-radius: 12px;
+  padding: 14px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.profile-review:hover {
+  transform: translateY(-2px);
+  border-color: rgba(180, 140, 54, 0.4);
+  box-shadow: 0 12px 24px -12px rgba(0,0,0,0.15);
+}
+.profile-review__cover {
+  display: block;
+  width: 88px;
+  aspect-ratio: 2 / 3;
+  background: linear-gradient(135deg, var(--ph-a,#24252A) 0%, var(--ph-b,#8B2325) 100%);
+  background-size: cover; background-position: center;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.profile-review__body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.profile-review__meta {
+  display: flex; align-items: center; gap: 8px;
+  color: #6b7280; font-size: 0.75rem;
+}
+.profile-review__badge {
+  background: rgba(180, 140, 54, 0.15);
+  color: #8a6a1e;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.profile-review__title-link { text-decoration: none; color: inherit; }
+.profile-review__title {
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.3;
+  margin: 0;
+  color: #24252A;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.profile-review__book {
+  font-size: 0.78rem;
+  color: #B48C36;
+  text-decoration: none;
+}
+.profile-review__book:hover { text-decoration: underline; }
+.profile-review__snippet {
+  color: #4b5563;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.profile-review__foot {
+  display: flex;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(0,0,0,0.06);
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+
 /* Empty state */
 .office-empty, .profile-empty-list {
   padding: 30px;

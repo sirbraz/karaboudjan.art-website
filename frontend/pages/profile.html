@@ -109,6 +109,20 @@
         </nav>
       </section>
 
+      <!-- Reviews (book recommendations by this user) -->
+      <section class="profile-reviews" id="profile-reviews" data-testid="profile-reviews" hidden>
+        <div class="network-feed__header">
+          <h2>Reviews de livros</h2>
+          <p>Recomendações e opiniões publicadas por este leitor.</p>
+        </div>
+        <div class="profile-reviews__grid" id="profile-reviews-grid" data-testid="profile-reviews-grid"></div>
+        <nav class="profile-pager" data-testid="profile-reviews-pager" aria-label="Paginação de reviews">
+          <button class="profile-pager__btn" id="profile-reviews-prev" data-testid="profile-reviews-prev" disabled aria-label="Página anterior">←</button>
+          <span class="profile-pager__info" id="profile-reviews-info" data-testid="profile-reviews-info">1 / 1</span>
+          <button class="profile-pager__btn" id="profile-reviews-next" data-testid="profile-reviews-next" disabled aria-label="Próxima página">→</button>
+        </nav>
+      </section>
+
       <!-- Reading lists -->
       <div class="profile-lists-tabs" id="lists-tabs" data-testid="profile-lists-tabs" hidden></div>
       <div id="lists-content" data-testid="profile-lists-content"></div>

@@ -547,6 +547,9 @@ async function render() {
     if (p.is_curator) {
       loadCuratorArticles(p.username);
     }
+    // Reviews de livros — mostrado para qualquer usuário que tenha
+    // publicado ao menos uma recomendação (kind === 'recommendation').
+    loadUserReviews(p.username);
 
     const listsRes = await fetch(`${API}/users/${encodeURIComponent(username)}/lists${viewer ? `?viewer=${encodeURIComponent(viewer)}` : ""}`);
     if (listsRes.ok) {
@@ -667,6 +670,107 @@ function _renderArticlesPage() {
   prev.disabled = _articlesState.page <= 1;
   next.disabled = _articlesState.page >= totalPages;
 }
+
+// ---------------------------------------------------------------------------
+// Reviews de livros — publicações do usuário com kind === 'recommendation'.
+// Paginação: 10 por página no desktop (2 colunas), 5 no mobile (1 coluna).
+// Reage a resize entre breakpoints resetando para a página 1.
+// ---------------------------------------------------------------------------
+const REVIEWS_DESKTOP_PAGE_SIZE = 10;
+const REVIEWS_MOBILE_PAGE_SIZE  = 5;
+const REVIEWS_MOBILE_QUERY = "(max-width: 720px)";
+const _reviewsState = { items: [], page: 1, uname: "" };
+
+function _reviewsPerPage() {
+  return window.matchMedia && window.matchMedia(REVIEWS_MOBILE_QUERY).matches
+    ? REVIEWS_MOBILE_PAGE_SIZE
+    : REVIEWS_DESKTOP_PAGE_SIZE;
+}
+
+async function loadUserReviews(uname) {
+  const section = document.getElementById("profile-reviews");
+  const grid = document.getElementById("profile-reviews-grid");
+  if (!section || !grid) return;
+  _reviewsState.uname = uname;
+  try {
+    const r = await fetch(`${API}/posts?author_username=${encodeURIComponent(uname)}&kind=recommendation&limit=100`);
+    if (!r.ok) return;
+    const { results } = await r.json();
+    _reviewsState.items = results || [];
+    _reviewsState.page = 1;
+    if (!_reviewsState.items.length) return; // section stays hidden if user never reviewed
+    section.hidden = false;
+    _renderReviewsPage();
+  } catch (e) {
+    console.warn("user reviews load failed", e);
+  }
+  document.getElementById("profile-reviews-prev").addEventListener("click", () => {
+    _reviewsState.page = Math.max(1, _reviewsState.page - 1);
+    _renderReviewsPage();
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("profile-reviews-next").addEventListener("click", () => {
+    _reviewsState.page += 1;
+    _renderReviewsPage();
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  // Re-paginate when the viewport crosses the mobile breakpoint.
+  let lastMobile = window.matchMedia(REVIEWS_MOBILE_QUERY).matches;
+  window.addEventListener("resize", () => {
+    const nowMobile = window.matchMedia(REVIEWS_MOBILE_QUERY).matches;
+    if (nowMobile !== lastMobile) {
+      lastMobile = nowMobile;
+      _reviewsState.page = 1;
+      _renderReviewsPage();
+    }
+  }, { passive: true });
+}
+
+function _renderReviewsPage() {
+  const grid = document.getElementById("profile-reviews-grid");
+  const info = document.getElementById("profile-reviews-info");
+  const prev = document.getElementById("profile-reviews-prev");
+  const next = document.getElementById("profile-reviews-next");
+  const per = _reviewsPerPage();
+  const items = _reviewsState.items;
+  const totalPages = Math.max(1, Math.ceil(items.length / per));
+  if (_reviewsState.page > totalPages) _reviewsState.page = totalPages;
+  const start = (_reviewsState.page - 1) * per;
+  const slice = items.slice(start, start + per);
+  grid.dataset.perPage = String(per);
+  grid.innerHTML = slice.map((p) => {
+    const snippet = _articlesStripHtml(p.body || p.blurb || "").slice(0, 200);
+    const bookLink = p.book_id ? `book.html?id=${encodeURIComponent(p.book_id)}` : "";
+    const bookLine = p.book_title
+      ? `<a class="profile-review__book" href="${bookLink}" data-testid="profile-review-book-${p.id}">📖 ${_articlesEsc(p.book_title)}</a>`
+      : "";
+    return `
+      <article class="profile-review" data-testid="profile-review-${p.id}">
+        <a class="profile-review__cover" href="post.html?id=${encodeURIComponent(p.id)}" style="${_articleCoverStyle(p)}"></a>
+        <div class="profile-review__body">
+          <div class="profile-review__meta">
+            <span class="profile-review__badge">Review</span>
+            <time>${_articlesFmtDate(p.created_at)}</time>
+          </div>
+          <a class="profile-review__title-link" href="post.html?id=${encodeURIComponent(p.id)}">
+            <h4 class="profile-review__title">${_articlesEsc(p.title || "(sem título)")}</h4>
+          </a>
+          ${bookLine}
+          <p class="profile-review__snippet">${_articlesEsc(snippet)}${snippet.length >= 200 ? "…" : ""}</p>
+          <div class="profile-review__foot">
+            <span>▲ ${p.vote_score || 0}</span>
+            <span>💬 ${p.comment_count || 0}</span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("");
+  info.textContent = `${_reviewsState.page} / ${totalPages}`;
+  prev.disabled = _reviewsState.page <= 1;
+  next.disabled = _reviewsState.page >= totalPages;
+}
+
+
 
 // ---------------------------------------------------------------------------
 // "Coleções que sigo" — rendered on the viewer's own profile only.

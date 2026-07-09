@@ -199,61 +199,119 @@ async def list_reviews_for_book(ol_id: str, limit: int = 20):
     return {"book_id": ol_id, "count": len(results), "results": results}
 
 
-# Cache the OL trending pool separately (longer TTL — it barely changes).
-_TRENDING_TTL = 3600  # 1h
-_trending_cache: tuple[float, list[dict]] | None = None
+# Cache OL popular-books pool. We fetch it in 100-book chunks lazily as the
+# user paginates deeper — cached for an hour so consecutive pages become
+# free. Keyed by offset since each chunk is independent.
+_POPULAR_TTL = 3600  # 1h
+_popular_cache: dict[int, tuple[float, list[dict]]] = {}
+_POPULAR_TOTAL_CAP = 1500   # Hard ceiling on OL popular books surfaced
+
+# Broad query that returns a huge, stable pool of popular books. `subject:fiction`
+# is a well-indexed, deterministic starting point and OL orders it by relevance
+# (which correlates with reading-log activity). Offsets up to a few thousand are
+# supported without server errors — beyond that, OL sometimes 500s.
+_POPULAR_QUERY = "subject:fiction"
+_POPULAR_CHUNK = 100   # OL page size we fetch behind the scenes
+_POPULAR_FIELDS = "key,title,author_name,first_publish_year,cover_i,edition_count"
 
 
-async def _fetch_ol_trending(limit: int = 60) -> list[dict]:
-    """Fetch a pool of popular/trending books from Open Library. Cached
-    for an hour so the Estante feed is nearly free after warmup. Returns
-    normalized book dicts (same shape as _normalize_search_doc)."""
-    global _trending_cache
+async def _fetch_ol_popular_chunk(offset: int) -> list[dict]:
+    """Fetch a single 100-book chunk of OL popular books at the given offset.
+    Cached individually so paginating back and forth stays cheap.
+    """
     now = time.time()
-    if _trending_cache and (now - _trending_cache[0] < _TRENDING_TTL):
-        return _trending_cache[1]
+    cached = _popular_cache.get(offset)
+    if cached and (now - cached[0] < _POPULAR_TTL):
+        return cached[1]
 
-    url = f"{OL_BASE}/trending/monthly.json"
+    url = f"{OL_BASE}/search.json"
     try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
-            r = await client.get(url, params={"limit": limit})
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.get(url, params={
+                "q":      _POPULAR_QUERY,
+                "limit":  _POPULAR_CHUNK,
+                "offset": offset,
+                "fields": _POPULAR_FIELDS,
+            })
         r.raise_for_status()
         raw = r.json()
     except Exception as e:
-        logger.warning("OL trending fetch failed: %s", e)
+        logger.warning("OL popular chunk offset=%s failed: %s", offset, e)
         return []
 
-    docs = raw.get("works") or []
+    docs = raw.get("docs") or []
     pool: list[dict] = []
     for d in docs:
         wid = _work_id_from_key(d.get("key") or "")
         if not wid or not wid.startswith("OL"):
             continue
+        # De-duplicate against ids that may repeat across chunks (rare but
+        # OL search can return the same work across pages when re-indexed).
         pool.append({
-            "id":                wid,
-            "title":             d.get("title") or "",
-            "author":            (d.get("author_name") or ["Autor desconhecido"])[0],
-            "authors":           d.get("author_name") or [],
+            "id":                 wid,
+            "title":              d.get("title") or "",
+            "author":             (d.get("author_name") or ["Autor desconhecido"])[0],
+            "authors":            d.get("author_name") or [],
             "first_publish_year": d.get("first_publish_year"),
-            "cover_id":          d.get("cover_i"),
-            "cover_url":         _cover_url(d.get("cover_i"), "M"),
-            "cover_url_large":   _cover_url(d.get("cover_i"), "L"),
+            "cover_id":           d.get("cover_i"),
+            "cover_url":          _cover_url(d.get("cover_i"), "M"),
+            "cover_url_large":    _cover_url(d.get("cover_i"), "L"),
         })
-    _trending_cache = (now, pool)
+    _popular_cache[offset] = (now, pool)
     return pool
+
+
+async def _ol_popular_range(needed_start: int, needed_end: int, skip_ids: set[str]) -> list[dict]:
+    """Return OL popular books covering the flat-list index range
+    [needed_start, needed_end), skipping ids already covered by the
+    community list. The OL popular stream is chunked in 100-book pages;
+    we fetch the minimum consecutive chunks needed to fill the slice.
+
+    Assumes overlap between community_set and OL popular is small (dozens
+    of ids at most) so the returned page is close to the requested size
+    even after de-duplication.
+    """
+    if needed_end <= needed_start:
+        return []
+    first_chunk_off = (needed_start // _POPULAR_CHUNK) * _POPULAR_CHUNK
+    # Position of the first book returned by the first chunk within the flat
+    # (post-skip) list. Since dupes are rare, we approximate `flat_index_base`
+    # as the raw offset — the pager may show ~10 fewer items on some pages,
+    # never more.
+    collected: list[dict] = []
+    seen_ids: set[str] = set()
+    offset = first_chunk_off
+    flat_index = first_chunk_off
+    while offset < _POPULAR_TOTAL_CAP and flat_index < needed_end:
+        chunk = await _fetch_ol_popular_chunk(offset)
+        if not chunk:
+            break
+        for book in chunk:
+            bid = book["id"]
+            if bid in skip_ids or bid in seen_ids:
+                # Skipped position — do NOT advance flat_index (community
+                # dupes reduce the effective total).
+                continue
+            seen_ids.add(bid)
+            if needed_start <= flat_index < needed_end:
+                collected.append(book)
+            flat_index += 1
+            if flat_index >= needed_end:
+                break
+        offset += _POPULAR_CHUNK
+    return collected
 
 
 @ol_router.get("")
 async def list_community_books(page: int = 1, limit: int = 15):
-    """Public Karaboudjan "Estante". Merges two sources so the shelf works
-    even when the community is small:
-      1. Books the community has interacted with (post/reading-list) —
-         ranked by activity and shown first with an activity chip.
-      2. Open Library trending pool — fills remaining slots so new visitors
-         still see something to explore.
+    """Public Karaboudjan "Estante". Two-tier feed with deep OL pagination:
+      1. Community books first (ranked by post/reading-list activity).
+      2. Open Library popular books (paged from OL search on demand) fill
+         everything after — up to ~1500 books total so the shelf stays
+         browsable across many pages.
 
-    Only the minimum OL fields are fetched (title/author/cover/year).
-    Reviews, ratings and reader counts stay in our own Firestore.
+    OL data is cached in 100-book chunks (1h TTL) so consecutive pages are
+    nearly free.
     """
     from auth_firebase import fs as _fs
     from firebase_admin import firestore as _firestore
@@ -290,26 +348,42 @@ async def list_community_books(page: int = 1, limit: int = 15):
         reverse=True,
     )
     community_ids = [bid for bid, _ in sorted_ids]
-
-    # Trending pool from OL, minus ids already covered by the community.
-    trending = await _fetch_ol_trending(60)
     community_set = set(community_ids)
-    trending_ids = [t["id"] for t in trending if t["id"] not in community_set]
-    trending_map = {t["id"]: t for t in trending}
 
-    # Merge: community first, then trending fill.
-    merged_ids = community_ids + trending_ids
-    total = len(merged_ids)
+    # Normalize pagination inputs.
     limit = max(1, min(limit, 50))
     page = max(1, page)
     start = (page - 1) * limit
-    page_ids = merged_ids[start:start + limit]
+    end = start + limit
+
+    # Effective total: community + hard cap on OL popular books.
+    total = len(community_ids) + _POPULAR_TOTAL_CAP
+    total_pages = max(1, (total + limit - 1) // limit)
+
+    # Which merged-list positions does this page need?
+    community_end = len(community_ids)
+    page_ids: list[str] = []
+    trending_map: dict[str, dict] = {}
+
+    if start < community_end:
+        # Slice from community first.
+        page_ids.extend(community_ids[start:min(end, community_end)])
+
+    if end > community_end:
+        # Need OL books to fill the rest. Compute offset into the OL popular
+        # stream (which is community-independent).
+        ol_start = max(0, start - community_end)
+        ol_end = end - community_end
+        ol_books = await _ol_popular_range(ol_start, ol_end, community_set)
+        for b in ol_books:
+            trending_map[b["id"]] = b
+            page_ids.append(b["id"])
 
     import asyncio
 
     async def _one(bid: str) -> Optional[dict]:
-        # Community books hit /works/{id}.json (via get_book) so we get the
-        # rich cover; trending pool already has enough fields to skip the
+        # Community books hit /works/{id}.json (via get_book) for the rich
+        # cover; OL popular chunks already carry enough fields to skip the
         # extra hop.
         if bid in community_set:
             try:
@@ -334,8 +408,6 @@ async def list_community_books(page: int = 1, limit: int = 15):
                 }
         if not data:
             return None
-        # Attach author label from trending (if we have it) since /works
-        # doesn't inline author names.
         author_label = ""
         if bid in trending_map:
             author_label = trending_map[bid].get("author") or ""
@@ -353,7 +425,7 @@ async def list_community_books(page: int = 1, limit: int = 15):
         "page": page,
         "limit": limit,
         "total": total,
-        "total_pages": max(1, (total + limit - 1) // limit),
+        "total_pages": total_pages,
         "results": results,
     }
 

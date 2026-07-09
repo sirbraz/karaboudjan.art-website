@@ -20,7 +20,9 @@ async function loadFeed() {
   const feedContainer = document.getElementById("feed");
   const AREA_LABELS = { books: "Livros", people: "Pessoas" };
   try {
-    const resp = await fetch("/api/posts?limit=12");
+    // Home shows only articles/publications — book reviews live on the
+    // book detail page and on the author's profile (not in this feed).
+    const resp = await fetch("/api/posts?limit=12&kind=publication");
     const data = resp.ok ? await resp.json() : { results: [] };
     const posts = data.results || [];
     feedContainer.innerHTML = "";

@@ -167,8 +167,10 @@ export async function loadNetworkFeed() {
   if (!section || !wrap) return;
 
   try {
-    // Ask for up to 60 posts so the pager can page through what the user follows
-    const r = await apiFetch("/feed?limit=60");
+    // Ask for up to 60 posts so the pager can page through what the user follows.
+    // Reviews (kind=recommendation) belong on the book page + author profile,
+    // never on the personalised home feed — filter server-side.
+    const r = await apiFetch("/feed?limit=60&kind=publication");
     if (!r.ok) return;
     const { results } = await r.json();
     if (!results || !results.length) return;

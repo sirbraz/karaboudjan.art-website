@@ -57,26 +57,6 @@ async function globalSearch(text) {
     return;
   }
 
-  if (books.length) {
-    const h = document.createElement("div");
-    h.className = "suggestion-heading";
-    h.textContent = "Livros (Open Library)";
-    box.appendChild(h);
-    books.forEach((b) => {
-      if (!b.id) return;
-      const item = document.createElement("div");
-      item.classList.add("suggestion-item", "suggestion-item--book");
-      const cover = b.cover_url
-        ? `<img class="suggestion-avatar" src="${proxied(b.cover_url, { w: 64, q: 82 })}" alt="" />`
-        : `<span class="suggestion-avatar suggestion-avatar--initial">${(b.title || "?").trim().slice(0,1).toUpperCase()}</span>`;
-      const author = b.author || "Autor(a) desconhecido(a)";
-      const yr = b.first_publish_year ? ` · ${b.first_publish_year}` : "";
-      item.innerHTML = `${cover}<div class="suggestion-user"><strong>${escapeHtml(b.title || 'Sem título')}</strong><span>${escapeHtml(author)}${yr}</span></div>`;
-      item.onclick = () => { window.location.href = bookHref(b.id); };
-      box.appendChild(item);
-    });
-  }
-
   if (users.length) {
     const h = document.createElement("div");
     h.className = "suggestion-heading";
@@ -94,6 +74,26 @@ async function globalSearch(text) {
         : `<span class="suggestion-avatar suggestion-avatar--initial">${(u.name || u.username || "?").trim().slice(0,1).toUpperCase()}</span>`;
       item.innerHTML = `${av}<div class="suggestion-user"><strong>${escapeHtml(u.name || u.username)}</strong><span>@${escapeHtml(u.username || '')} ${badges}</span></div>`;
       item.onclick = () => { window.location.href = profileHref(u.username); };
+      box.appendChild(item);
+    });
+  }
+
+  if (books.length) {
+    const h = document.createElement("div");
+    h.className = "suggestion-heading";
+    h.textContent = "Livros (Open Library)";
+    box.appendChild(h);
+    books.forEach((b) => {
+      if (!b.id) return;
+      const item = document.createElement("div");
+      item.classList.add("suggestion-item", "suggestion-item--book");
+      const cover = b.cover_url
+        ? `<img class="suggestion-avatar" src="${proxied(b.cover_url, { w: 64, q: 82 })}" alt="" />`
+        : `<span class="suggestion-avatar suggestion-avatar--initial">${(b.title || "?").trim().slice(0,1).toUpperCase()}</span>`;
+      const author = b.author || "Autor(a) desconhecido(a)";
+      const yr = b.first_publish_year ? ` · ${b.first_publish_year}` : "";
+      item.innerHTML = `${cover}<div class="suggestion-user"><strong>${escapeHtml(b.title || 'Sem título')}</strong><span>${escapeHtml(author)}${yr}</span></div>`;
+      item.onclick = () => { window.location.href = bookHref(b.id); };
       box.appendChild(item);
     });
   }

@@ -666,6 +666,7 @@ async def list_public_posts(
 @posts_router.get("/feed")
 async def personalized_feed(
     limit: int = Query(30, ge=1, le=120),
+    kind: Optional[str] = Query(None, description="Filter by post kind — publication|recommendation"),
     user: dict = Depends(require_firebase_user),
 ):
     """Home page personalized feed — posts by users the caller follows."""
@@ -693,6 +694,8 @@ async def personalized_feed(
             # Skip archived / soft-deleted posts — they'd link to a
             # "Publicação não encontrada" page for followers.
             if _is_hidden_post(d):
+                continue
+            if kind and d.get("kind") != kind:
                 continue
             items.append(_serialize_post(d))
     # Merge sort + trim to limit
