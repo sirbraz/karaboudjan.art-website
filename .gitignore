@@ -86,3 +86,9 @@ backend/.img_cache/
 # Firebase Admin credentials — NEVER commit
 backend/secrets/
 
+.env
+.env.*
+*.env
+credentials.json
+*.key
+.credentials
