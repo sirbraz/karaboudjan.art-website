@@ -249,8 +249,16 @@ async function publishReview(modal) {
   }
 }
 
-// Bootstrap — mount FAB only when user is signed in
+// Bootstrap — mount FAB only when user is signed in AND we're not on the
+// book detail page (which already has a "Escrever review" button in the
+// hero). Skipping it there avoids two redundant CTAs competing for
+// attention + keeps the reading-list picker uncluttered.
+const isBookDetailPage = () =>
+  window.location.pathname.endsWith("/book.html") ||
+  window.location.pathname.endsWith("/pages/book.html");
+
 onAuthReady(() => {
+  if (isBookDetailPage()) { removeFab(); return; }
   if (auth.currentUser) {
     ensureFab();
   } else {
@@ -258,5 +266,6 @@ onAuthReady(() => {
   }
 });
 auth.onAuthStateChanged((u) => {
+  if (isBookDetailPage()) { removeFab(); return; }
   if (u) ensureFab(); else removeFab();
 });

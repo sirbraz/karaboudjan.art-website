@@ -103,20 +103,16 @@ export function showUndoToast({ message, seconds = 10, onUndo, onExpire }) {
       setTimeout(dismiss, 1500);
     }
   });
-  // Close button — global rule: "×" = "skip the countdown, apply the deletion
-  // right now". Fires onExpire (the same callback the natural timeout runs)
-  // and then dismisses the toast. If the caller has no onExpire (e.g. the
-  // delete was already applied server-side and the toast only offers undo),
-  // it's a plain dismiss with no side effect.
-  toast.querySelector('[data-role="dismiss"]').addEventListener("click", async () => {
+  // Close button — dismisses the toast QUIETLY (no navigation, no side
+  // effect). The deletion has already been applied at API-time; this button
+  // just tells the user "yes, I saw the notification, close it". Only the
+  // natural countdown expiration runs `onExpire` — which is typically a
+  // navigation-away that would feel disruptive if triggered by clicking ×.
+  toast.querySelector('[data-role="dismiss"]').addEventListener("click", () => {
     if (done || dismissed) { dismiss(); return; }
     dismissed = true;
     cancelAnimationFrame(raf);
-    try {
-      if (typeof onExpire === "function") await onExpire();
-    } finally {
-      dismiss();
-    }
+    dismiss();
   });
 
   return { dismiss };

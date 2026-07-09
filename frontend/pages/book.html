@@ -46,6 +46,15 @@
         Buscando este livro no Open Library…
       </div>
 
+      <!-- Back button — restores browser back or falls back to library.
+           Kept above the hero so it doesn't compete with the reading-list picker. -->
+      <div class="back-nav-row">
+        <a href="library.html" class="back-nav-btn" data-back-nav data-fallback="library.html" data-testid="book-back-btn">
+          <span class="back-nav-btn__arrow" aria-hidden="true">←</span>
+          <span>Voltar</span>
+        </a>
+      </div>
+
       <section id="book-content" class="book-content" data-testid="book-content" hidden>
         <div class="book-hero">
           <div class="book-hero__cover" id="book-hero-cover" data-testid="book-hero-cover"></div>
@@ -62,14 +71,22 @@
               <button type="button" id="book-quick-review-btn" class="book-hero__cta book-hero__cta--primary" data-testid="book-quick-review-btn">
                 <span aria-hidden="true">✦</span> Escrever review
               </button>
-              <button type="button" id="book-save-btn" class="book-hero__cta" data-testid="book-save-btn" hidden>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-                <span data-role="save-label">Salvar em Quero ler</span>
-              </button>
               <button type="button" id="book-share-btn" class="book-hero__cta book-hero__cta--ghost" data-testid="book-share-btn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                 Compartilhar
               </button>
+            </div>
+
+            <!-- Reading list picker — only when signed in. Populated by book-page.js -->
+            <div id="book-reading-list" class="book-reading-list" data-testid="book-reading-list" hidden>
+              <span class="book-reading-list__label">Marcar como</span>
+              <div class="book-reading-list__group" role="radiogroup" aria-label="Estado da leitura">
+                <button type="button" class="book-reading-list__btn" data-list="want"    data-testid="book-list-want">Quero ler</button>
+                <button type="button" class="book-reading-list__btn" data-list="reading" data-testid="book-list-reading">Lendo</button>
+                <button type="button" class="book-reading-list__btn" data-list="read"    data-testid="book-list-read">Já li</button>
+                <button type="button" class="book-reading-list__btn" data-list="dropped" data-testid="book-list-dropped">Parei de ler</button>
+              </div>
+              <span class="book-reading-list__hint" data-testid="book-reading-list-hint" hidden>Toque de novo no chip ativo pra remover.</span>
             </div>
           </div>
         </div>
@@ -108,6 +125,7 @@
     <footer><p>Copyright &copy; 2026 Karaboudjan. Todos os direitos reservados.</p></footer>
 
     <script src="../assets/js/search-lib.js" type="module"></script>
+    <script type="module" src="../assets/js/header-toggle.js"></script>
     <script src="../assets/js/stats-badge.js" type="module"></script>
     <script type="module">
       import { mountAuthNav } from "../assets/js/auth-lib.js";

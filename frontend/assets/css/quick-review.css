@@ -6,7 +6,9 @@
   position: fixed;
   right: 20px;
   bottom: 80px; /* sits above the fixed .bw-badge (bottom:18px) */
-  z-index: 950;
+  z-index: 40; /* stays BELOW modals/popovers (which use z-index >= 100)
+                 so nothing important gets covered — the FAB is a shortcut,
+                 not critical navigation. */
   display: inline-flex;
   align-items: center;
   gap: 8px;

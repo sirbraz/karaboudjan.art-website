@@ -183,50 +183,71 @@ function wireHeroButtons(book) {
     } catch { /* silent */ }
   });
 
-  // Save toggle — only for signed-in users
-  const saveBtn = document.getElementById("book-save-btn");
+  // Reading-list picker — Já li / Lendo / Quero ler / Parei de ler.
+  // Uses the OL book id as-is on Karaboudjan (`reading_lists/{uid}_{ol_id}`).
+  // Only shown for signed-in users.
+  //
+  // Behaviour: clicking the currently-active chip removes the book from the
+  // shelf entirely (no dedicated "Remover" button). Same-chip-toggles-off
+  // mirrors the comment-emoji reactions UX pattern.
+  //
+  // Cooldown: while a POST/DELETE is in flight, all chips are disabled to
+  // prevent double-clicks racing the backend. Same pattern used across the
+  // reaction system (wall.js line 193, etc.).
+  const listPicker = document.getElementById("book-reading-list");
   const bookId = book.id;
-  const saveLabel = saveBtn.querySelector('[data-role="save-label"]');
+  const buttons = Array.from(listPicker.querySelectorAll(".book-reading-list__btn"));
+  const hint = listPicker.querySelector('.book-reading-list__hint');
+  let currentList = null;
+  let inflight = false;
 
-  const paintSave = (list) => {
-    if (list === "want") {
-      saveBtn.classList.add("is-active");
-      saveLabel.textContent = "Salvo em Quero ler";
-    } else if (list) {
-      saveBtn.classList.add("is-active");
-      saveLabel.textContent = `Na sua lista: ${list}`;
-    } else {
-      saveBtn.classList.remove("is-active");
-      saveLabel.textContent = "Salvar em Quero ler";
+  const paintList = (list) => {
+    currentList = list || null;
+    buttons.forEach((b) => b.classList.toggle("is-active", b.dataset.list === (list || "")));
+    if (hint) hint.hidden = !list;
+  };
+
+  const setInflight = (busy) => {
+    inflight = busy;
+    buttons.forEach((b) => { b.disabled = busy; });
+    listPicker.classList.toggle("is-busy", busy);
+  };
+
+  const setList = async (clickedList) => {
+    if (inflight) return; // cooldown: ignore taps until request settles
+    // Toggle-off: clicking the currently-active chip removes the book.
+    const nextList = clickedList === currentList ? null : clickedList;
+    const prev = currentList;
+    // Optimistic paint (with cooldown lock)
+    paintList(nextList);
+    setInflight(true);
+    let r;
+    try {
+      if (!nextList) {
+        // Delete from whichever list the book is in right now.
+        r = await apiFetch(`/lists/${encodeURIComponent(prev || "want")}/${encodeURIComponent(bookId)}`, { method: "DELETE" });
+      } else {
+        r = await apiFetch(`/lists/${encodeURIComponent(nextList)}`, {
+          method: "POST",
+          body: JSON.stringify({ book_id: bookId }),
+        });
+      }
+    } finally {
+      setInflight(false);
     }
+    if (!r || !r.ok) paintList(prev); // revert on failure
   };
 
   onAuthReady(() => {
     if (!auth.currentUser) return;
-    saveBtn.hidden = false;
+    listPicker.hidden = false;
     apiFetch(`/books/${encodeURIComponent(bookId)}/status`, { silent403: true })
       .then((r) => r.ok ? r.json() : { list: null })
-      .then((d) => paintSave(d.list));
+      .then((d) => paintList(d.list));
   });
 
-  saveBtn.addEventListener("click", async () => {
-    const isSaved = saveBtn.classList.contains("is-active");
-    if (isSaved) {
-      // Delete from whichever list it lives in — try 'want' first since
-      // this button always saves as 'want'. Other lists (read/reading/dropped)
-      // must be managed on the reading list page.
-      const cur = saveLabel.textContent;
-      if (cur.includes("Quero ler") || cur.includes("Salvo")) {
-        await apiFetch(`/lists/want/${encodeURIComponent(bookId)}`, { method: "DELETE" });
-        paintSave(null);
-      }
-    } else {
-      const r = await apiFetch(`/lists/want`, {
-        method: "POST",
-        body: JSON.stringify({ book_id: bookId }),
-      });
-      if (r.ok) paintSave("want");
-    }
+  buttons.forEach((b) => {
+    b.addEventListener("click", () => setList(b.dataset.list));
   });
 }
 

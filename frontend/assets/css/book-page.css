@@ -322,3 +322,70 @@
   .book-section h2 { font-size: 1.35rem; }
   .book-reviews { grid-template-columns: 1fr; gap: 14px; }
 }
+
+/* Reading list picker (Já li / Lendo / Quero ler / Parei de ler) */
+.book-reading-list {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: rgba(180, 140, 54, 0.06);
+    border: 1px solid rgba(180, 140, 54, 0.22);
+    border-radius: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+}
+.book-reading-list__label {
+    font-family: "Libre Baskerville", Georgia, serif;
+    color: #24252A;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+.book-reading-list__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.book-reading-list__btn {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.12);
+    color: #24252A;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.book-reading-list__btn:hover {
+    border-color: rgba(180, 140, 54, 0.5);
+    transform: translateY(-1px);
+}
+.book-reading-list__btn.is-active {
+    background: linear-gradient(140deg, #B48C36 0%, #8a6a1e 100%);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 6px 14px -6px rgba(180, 140, 54, 0.55);
+}
+.book-reading-list__btn:disabled {
+    opacity: 0.55;
+    cursor: wait;
+    transform: none;
+}
+.book-reading-list.is-busy .book-reading-list__btn { pointer-events: none; }
+.book-reading-list__hint {
+    flex-basis: 100%;
+    font-size: 0.78rem;
+    color: #6b7280;
+    font-style: italic;
+    margin-top: 4px;
+}
+@media (max-width: 560px) {
+    .book-reading-list {
+        justify-content: center;
+        padding: 12px;
+    }
+    .book-reading-list__label { width: 100%; text-align: center; }
+    .book-reading-list__btn { padding: 6px 12px; font-size: 0.78rem; }
+}
+
