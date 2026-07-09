@@ -7,6 +7,49 @@ import { proxied } from "./proxied.js";
 import { sanitizeHtml, mountRichEditor } from "./editor-lib.js";
 import { openCropModal } from "./crop-lib.js";
 
+/**
+ * Fetch OL metadata for the post's book and populate the book chip.
+ * Fails silent on network errors — the chip simply stays hidden.
+ */
+async function hydrateBookChip(olId) {
+  const chip = document.getElementById("post-book-chip");
+  if (!chip) return;
+  try {
+    // First fetch the work; if it lacks an author string, use search as fallback
+    // to pull first author name (search API returns author_name).
+    const [workRes, searchRes] = await Promise.all([
+      fetch(`${API}/books/${encodeURIComponent(olId)}`).then((r) => r.ok ? r.json() : null),
+      // Search seed by ol_id doesn't work directly; author name comes from work.author_keys
+      Promise.resolve(null),
+    ]);
+    if (!workRes || !workRes.title) return;
+    const title = workRes.title;
+    // Best-effort author name via /authors/{key}.json (first key only)
+    let authorName = "";
+    if (workRes.author_keys && workRes.author_keys.length) {
+      const authorKey = (workRes.author_keys[0] || "").replace("/authors/", "");
+      if (authorKey) {
+        try {
+          const ar = await fetch(`https://openlibrary.org/authors/${encodeURIComponent(authorKey)}.json`);
+          if (ar.ok) { const ad = await ar.json(); authorName = ad.name || ""; }
+        } catch { /* silent */ }
+      }
+    }
+    chip.href = `book.html?id=${encodeURIComponent(olId)}`;
+    chip.querySelector('[data-role="title"]').textContent = title;
+    chip.querySelector('[data-role="author"]').textContent = authorName || "Autor(a) desconhecido(a)";
+    const coverEl = chip.querySelector('[data-role="cover"]');
+    if (workRes.cover_url) {
+      coverEl.innerHTML = `<img src="${proxied(workRes.cover_url, { w: 160, q: 82 })}" alt="" loading="lazy" />`;
+    } else {
+      coverEl.innerHTML = `<div class="post-view__book-chip-fallback">${(title[0] || '?').toUpperCase()}</div>`;
+    }
+    chip.hidden = false;
+  } catch (e) {
+    console.warn("book chip hydration failed", e);
+  }
+}
+
 const AREA_LABEL = { books: "Livros", films: "Filmes", series: "Séries", people: "Pessoas" };
 const PLACEHOLDER_PALETTE = [
   ["#24252A", "#8B2325"], ["#0f172a", "#0088A9"], ["#7c2d12", "#f59e0b"],
@@ -133,6 +176,13 @@ async function render() {
       }
     }
     document.getElementById("post-title").textContent = p.title || (p.deleted_at ? "Publicação excluída" : "");
+
+    // Book chip — only for posts linked to an Open Library work. Fetch cover
+    // + author from OL and render a compact card above the review body.
+    // Non-blocking: the review renders fine even if OL is slow/unreachable.
+    if (p.book_id && !p.deleted_at) {
+      hydrateBookChip(p.book_id);
+    }
 
     // Cover (image or placeholder) — publications only. Skipped when tombstoned.
     const coverEl = document.getElementById("post-cover");

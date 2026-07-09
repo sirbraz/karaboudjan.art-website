@@ -71,10 +71,8 @@ function renderHero(book, authors) {
     coverEl.innerHTML = `<div class="book-hero__cover-placeholder" aria-hidden="true">${ESC((book.title || '?')[0])}</div>`;
   }
 
-  // Meta line: OL edition count + subject count
-  const parts = [];
-  if (book.subjects && book.subjects.length) parts.push(`${book.subjects.length} temas no Open Library`);
-  document.getElementById("book-meta").innerHTML = parts.map((p) => `<span>${ESC(p)}</span>`).join("");
+  // Meta line: hide the vague "N subjects" counter — chips já mostram os temas.
+  document.getElementById("book-meta").innerHTML = "";
 
   // Description
   const descEl = document.getElementById("book-description");

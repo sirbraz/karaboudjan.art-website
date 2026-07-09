@@ -36,7 +36,7 @@
         <input
           type="text"
           id="search-input"
-          placeholder="Buscar livros, filmes, séries, pessoas..."
+          placeholder="Buscar livros e autores..."
           oninput="searchBooks(this.value)"
           onkeydown="handleSearchKey(event)"
           data-testid="post-search-input"
@@ -71,6 +71,19 @@
         </div>
         <h1 class="post-view__title" id="post-title" data-testid="post-title"></h1>
         <p class="post-view__blurb" id="post-blurb" data-testid="post-blurb" hidden></p>
+
+        <!-- Book chip: shown when the post is linked to an Open Library work.
+             Populated by post.js after we fetch /api/books/{id}. -->
+        <a class="post-view__book-chip" id="post-book-chip" data-testid="post-book-chip" hidden>
+          <div class="post-view__book-chip-cover" data-role="cover"></div>
+          <div class="post-view__book-chip-body">
+            <span class="post-view__book-chip-label">Sobre o livro</span>
+            <strong data-role="title">—</strong>
+            <span data-role="author">—</span>
+          </div>
+          <span class="post-view__book-chip-cta">Ver página do livro →</span>
+        </a>
+
         <div class="post-view__body" id="post-body" data-testid="post-body"></div>
 
         <div class="vote-widget" id="post-vote-widget" data-testid="post-vote-widget" hidden>
