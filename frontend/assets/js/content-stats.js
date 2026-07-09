@@ -164,10 +164,20 @@ function wireStars(mount, { kind, id }) {
     .then((data) => { savedScore = data.score; paintScore(savedScore); })
     .catch(() => paintScore(savedScore));
 
+  // Hover preview only makes sense on devices with a real pointing device.
+  // On touch (mobile/tablet), the first tap fires `mouseenter` which used to
+  // paint the star without committing — user had to tap twice. Gate the
+  // preview behind `hover: hover` so a single tap on mobile goes straight
+  // to `click`.
+  const supportsHover = typeof window !== "undefined"
+    && window.matchMedia
+    && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
   stars.forEach((s) => {
-    // Hover preview — pure UI, does not touch the network.
-    s.addEventListener("mouseenter", () => paintScore(Number(s.dataset.score)));
-    s.addEventListener("mouseleave", () => paintScore(savedScore));
+    if (supportsHover) {
+      s.addEventListener("mouseenter", () => paintScore(Number(s.dataset.score)));
+      s.addEventListener("mouseleave", () => paintScore(savedScore));
+    }
     s.addEventListener("click", async () => {
       const score = Number(s.dataset.score);
       // Optimistically paint and store — POST failure will revert.
