@@ -343,7 +343,10 @@ async function renderOwnerActions(p) {
   // (avoids a race where actions stay hidden on a fresh page load for admins).
   await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
   const me = auth.currentUser;
-  if (!me || p.kind !== "publication") { actions.hidden = true; return; }
+  if (!me) { actions.hidden = true; return; }
+  // Reviews (recommendations) get a minimal edit modal (title + blurb).
+  // Publications get the full editor (title/body/area/cover/official flag).
+  const isReview = p.kind === "recommendation";
 
   const isOwner = me.uid === p.author_uid;
   let isAdminUser = false;
@@ -373,7 +376,7 @@ async function renderOwnerActions(p) {
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         <span>Editar</span>
       </button>
-      <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive">
+      <button type="button" class="post-view__owner-btn" data-testid="post-owner-archive" ${isReview ? 'hidden' : ''}>
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
         <span>${p.archived ? "Desarquivar" : "Arquivar"}</span>
       </button>
@@ -384,7 +387,7 @@ async function renderOwnerActions(p) {
     </div>
   `;
   const [editBtn, archiveBtn, deleteBtn] = actions.querySelectorAll(".post-view__owner-btn");
-  editBtn.addEventListener("click", () => openEditModal(p));
+  editBtn.addEventListener("click", () => (isReview ? openReviewEditModal(p) : openEditModal(p)));
   archiveBtn.addEventListener("click", async () => {
     const nowArchiving = !p.archived;
     const { confirmDialog, alertDialog } = await import("./ui-modal.js");
@@ -447,6 +450,85 @@ async function renderOwnerActions(p) {
       onExpire: () => { window.location.href = "/pages/office.html"; },
     });
   });
+}
+
+function openReviewEditModal(p) {
+  // Reviews (recommendations) have only two editable fields: title + blurb.
+  // The book link is intentionally immutable — once you tell the world a
+  // review is about "The Hobbit", you can't quietly change it to a different
+  // book. Users must delete + create a new review for that.
+  document.querySelectorAll(".edit-modal").forEach((m) => m.remove());
+  const modal = document.createElement("div");
+  modal.className = "edit-modal edit-modal--v2 edit-modal--review";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.dataset.testid = "review-edit-modal";
+  modal.innerHTML = `
+    <div class="edit-modal__backdrop" data-close></div>
+    <div class="edit-modal__panel" data-testid="review-edit-panel">
+      <header class="edit-modal__header">
+        <div class="edit-modal__eyebrow">
+          <span class="edit-modal__eyebrow-dot" aria-hidden="true"></span>
+          Editando review
+        </div>
+        <h3 class="edit-modal__title">Refine sua review</h3>
+        <p class="edit-modal__subtitle">Ajuste o título ou o texto. O livro vinculado é fixo — para trocar o livro, apague e escreva uma nova review.</p>
+        <button type="button" class="edit-modal__close" data-close aria-label="Fechar">×</button>
+      </header>
+
+      <div class="edit-modal__body">
+        <div class="edit-modal__field">
+          <label class="edit-modal__label" for="review-edit-title">Título</label>
+          <input type="text" class="edit-modal__input" id="review-edit-title" value="${esc(p.title || "")}" maxlength="120" data-testid="review-edit-title" />
+        </div>
+        <div class="edit-modal__field">
+          <label class="edit-modal__label" for="review-edit-blurb">Sua história</label>
+          <textarea class="edit-modal__input" id="review-edit-blurb" rows="8" maxlength="500" data-testid="review-edit-blurb" style="resize:vertical;min-height:160px;">${esc(p.blurb || "")}</textarea>
+          <span class="edit-modal__hint">Máx. 500 caracteres.</span>
+        </div>
+        <div class="edit-modal__err" data-role="err" aria-live="polite"></div>
+      </div>
+
+      <footer class="edit-modal__footer">
+        <button type="button" class="edit-modal__btn edit-modal__btn--ghost" data-close data-testid="review-edit-cancel">Cancelar</button>
+        <button type="button" class="edit-modal__btn edit-modal__btn--primary" data-role="save" data-testid="review-edit-save">Salvar</button>
+      </footer>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  document.body.classList.add("no-scroll");
+
+  const close = () => { modal.remove(); document.body.classList.remove("no-scroll"); };
+  modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+
+  const errEl = modal.querySelector('[data-role="err"]');
+  modal.querySelector('[data-role="save"]').addEventListener("click", async () => {
+    const title = modal.querySelector("#review-edit-title").value.trim();
+    const blurb = modal.querySelector("#review-edit-blurb").value.trim();
+    errEl.textContent = "";
+    if (title.length < 3) { errEl.textContent = "Título muito curto."; return; }
+    if (blurb.length < 20) { errEl.textContent = "O texto do review precisa ter algumas frases."; return; }
+    const btn = modal.querySelector('[data-role="save"]');
+    btn.disabled = true;
+    btn.textContent = "Salvando…";
+    const r = await apiFetch(`/posts/${encodeURIComponent(p.id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title, blurb }),
+    });
+    if (!r.ok) {
+      if (r.status === 403) { close(); return; } // moderation modal handled
+      const t = await r.text().catch(() => "");
+      errEl.textContent = `Não foi possível salvar: ${t || r.status}`;
+      btn.disabled = false;
+      btn.textContent = "Salvar";
+      return;
+    }
+    close();
+    // Full reload so all downstream widgets (book chip, stats, etc.) refresh.
+    window.location.reload();
+  });
+
+  setTimeout(() => modal.querySelector("#review-edit-title")?.focus(), 60);
 }
 
 function openEditModal(p) {
