@@ -1,310 +1,211 @@
 <div align="center">
 
-# 📚 Karaboudjan.art
+# 📚 Karaboudjan
 
 ### *Every person is a book. Every book is a universe.*
 
-A modern, elegant and open-source literary platform built to make discovering books, authors and stories beautiful, intuitive and accessible.
+An internal repository for the development of the Karaboudjan ecosystem.
 
-<p>
-
-[![Website](https://img.shields.io/badge/Website-karaboudjan.art-111111?style=for-the-badge)](https://karaboudjan.art)
-![GitHub stars](https://img.shields.io/github/stars/sirbraz/karaboudjan.art-website?style=for-the-badge)
-![GitHub forks](https://img.shields.io/github/forks/sirbraz/karaboudjan.art-website?style=for-the-badge)
-![GitHub issues](https://img.shields.io/github/issues/sirbraz/karaboudjan.art-website?style=for-the-badge)
-![License](https://img.shields.io/github/license/sirbraz/karaboudjan.art-website?style=for-the-badge)
-
-</p>
-
-<img src="docs/assets/banner.png" alt="Karaboudjan.art Banner" width="100%">
-
----
-
-### 🌐 Live Website
-
-https://karaboudjan.art
+Built with curiosity. Crafted with care.
 
 </div>
 
 ---
 
-# ✨ About
+# ✨ Overview
 
-**Karaboudjan.art** is an open-source literary platform focused on connecting people with books, authors and knowledge through a refined and modern web experience.
+Karaboudjan is a modern platform dedicated to discovering books, authors and human stories through a carefully designed digital experience.
 
-Inspired by the idea that **every human being has a story worth telling**, the project combines elegant design, performance and accessibility to create an enjoyable reading experience on any device.
+This repository contains the private source code, assets and development resources used to build and maintain the Karaboudjan platform.
 
-The goal is not only to catalog books, but to celebrate literature, ideas and the people behind them.
-
----
-
-# 🌍 Philosophy
-
-> Knowledge belongs to everyone.
->
-> Reading should feel effortless.
->
-> Technology should disappear.
->
-> Only stories should remain.
+The project is under continuous development with a strong emphasis on quality, consistency, accessibility and long-term maintainability.
 
 ---
 
-# 🚀 Features
+# 🎯 Vision
 
-* 📖 Discover books
-* 👤 Explore author profiles
-* 🔍 Powerful search experience
-* 📚 Personal reading library
-* ❤️ Favorites
-* 📱 Fully responsive interface
-* 🌙 Automatic Light & Dark Mode
-* 🌍 Internationalization ready
-* ⚡ Fast static website
-* 🔥 Firebase integration
-* ♿ Accessibility-first design
-* 🎨 Modern editorial-inspired interface
+Karaboudjan aims to create a beautiful place where literature feels alive.
+
+Rather than encouraging endless scrolling, the platform encourages thoughtful exploration, meaningful discovery and timeless design.
+
+The goal is simple:
+
+> Help people discover books they will remember.
 
 ---
 
-# 📸 Preview
+# 🏗 Development Principles
 
-> Replace these images with actual screenshots.
+The project is guided by a few core principles.
 
-| Desktop                                | Mobile                                |
-| -------------------------------------- | ------------------------------------- |
-| ![](docs/screenshots/home-desktop.png) | ![](docs/screenshots/home-mobile.png) |
-
-| Search                           | Book Details                      |
-| -------------------------------- | --------------------------------- |
-| ![](docs/screenshots/search.png) | ![](docs/screenshots/details.png) |
-
----
-
-# 🏛 Inspiration
-
-The name **Karaboudjan** pays homage to one of the most iconic adventures from *The Adventures of Tintin*.
-
-The project embraces curiosity, exploration and the endless pursuit of knowledge.
-
-At its heart lies a simple belief:
-
-> **Every person is a book waiting to be read.**
+* Simplicity over complexity
+* Performance over bloat
+* Accessibility by default
+* Human-centered design
+* Editorial-inspired aesthetics
+* Long-term maintainability
+* Privacy and security first
 
 ---
 
-# 🏗 Architecture
-
-```text
-                 External Book Sources
-                         │
-                         ▼
-                  Firebase Services
-                         │
-                         ▼
-              Karaboudjan.art Website
-                         │
-        ┌────────────────┼────────────────┐
-        ▼                ▼                ▼
-    Desktop          Tablet           Smartphone
-```
-
----
-
-# 💻 Tech Stack
-
-| Technology | Purpose           |
-| ---------- | ----------------- |
-| HTML5      | Markup            |
-| CSS3       | Styling           |
-| JavaScript | Client-side logic |
-| Firebase   | Backend services  |
-| Serve      | Static server     |
-
----
-
-# 📂 Project Structure
+# 📂 Repository Structure
 
 ```text
 .
 ├── assets/
 ├── css/
+├── docs/
+├── firebase/
 ├── js/
 ├── pages/
-├── docs/
-│   ├── assets/
-│   ├── screenshots/
-│   └── diagrams/
-├── firebase/
+├── public/
+├── scripts/
 ├── index.html
-├── serve.json
 ├── package.json
+├── serve.json
 └── README.md
 ```
 
 ---
 
-# 🚀 Getting Started
+# 💻 Technology Stack
 
-Clone the repository
+* HTML5
+* CSS3
+* JavaScript
+* Firebase
+* Git
+* GitHub
+
+---
+
+# 🚀 Local Development
+
+Clone the repository.
 
 ```bash
-git clone https://github.com/sirbraz/karaboudjan.art-website.git
+git clone <repository-url>
 ```
 
-Enter the project
-
-```bash
-cd karaboudjan.art-website
-```
-
-Install dependencies
+Install dependencies.
 
 ```bash
 npm install
 ```
 
-Run locally
+Start the local server.
 
 ```bash
 npm start
 ```
 
-Open your browser at:
+Open your browser.
 
-```
+```text
 http://localhost:3000
 ```
 
 ---
 
-# 📱 Responsive Design
+# 🌍 Design Philosophy
 
-Karaboudjan.art is designed to provide an excellent experience across all screen sizes.
+Every design decision should support the reading experience.
 
-* 💻 Desktop
-* 🖥 Large displays
-* 📱 Smartphones
-* 📲 Tablets
-* 🌐 Modern browsers
+The interface should remain:
 
----
+* Calm
+* Fast
+* Accessible
+* Elegant
+* Consistent
+* Free from unnecessary distractions
 
-# ⚡ Performance
-
-The project intentionally follows a lightweight architecture.
-
-Benefits include:
-
-* Fast loading times
-* Excellent SEO potential
-* Low bandwidth usage
-* Static deployment
-* Simple maintenance
-* Optimized user experience
+Technology should quietly support the content rather than compete with it.
 
 ---
 
-# 🌎 Internationalization
+# 🗺 Roadmap
 
-The interface is designed with multilingual support in mind.
+## Reading
 
-Planned languages include:
+* Personal libraries
+* Reading progress
+* Collections
+* Notes
 
-* 🇺🇸 English
-* 🇧🇷 Portuguese
-* 🇪🇸 Spanish
+## Discovery
 
----
+* Advanced search
+* Recommendations
+* Curated lists
 
-# 🛣 Roadmap
+## Platform
 
-* ✅ Responsive interface
-* ✅ Firebase integration
-* ✅ Search functionality
-* ✅ Author pages
-* ⬜ Reading collections
-* ⬜ User accounts
-* ⬜ Reading statistics
-* ⬜ Progressive Web App
-* ⬜ Offline mode
-* ⬜ Personalized recommendations
-* ⬜ Community reviews
+* Progressive Web App
+* Offline support
+* Performance improvements
+* Analytics
+* API integrations
 
 ---
 
-# 🤝 Contributing
+# 💬 Community Feedback
 
-Contributions are welcome.
+Although development takes place privately, feedback remains an essential part of Karaboudjan.
 
-You can help by:
+Suggestions are always welcome, including:
 
-* Fixing bugs
-* Improving documentation
-* Enhancing accessibility
-* Optimizing performance
-* Translating the interface
-* Suggesting new ideas
+* Feature ideas
+* Bug reports
+* Accessibility improvements
+* UX feedback
+* Translation suggestions
+* General discussions
 
-## Development Workflow
-
-```text
-Fork
-  │
-  ▼
-Create Feature Branch
-  │
-  ▼
-Commit Changes
-  │
-  ▼
-Open Pull Request
-  │
-  ▼
-Code Review
-  │
-  ▼
-Merge
-```
+Community insights help shape future releases.
 
 ---
 
 # 🔒 Security
 
-Please read **SECURITY.md** before reporting security vulnerabilities.
+Security is taken seriously.
 
-Responsible disclosure helps protect the project and its users.
+If you discover a vulnerability, please report it privately to the project maintainer.
 
----
-
-# ❤️ Support
-
-If you enjoy this project, please consider giving it a ⭐ on GitHub.
-
-Your support helps more readers discover Karaboudjan.art.
+Do not disclose security issues publicly before they have been investigated and resolved.
 
 ---
 
-# 📄 License
+# 📌 Project Status
 
-This project is distributed under the **MIT License**.
+> 🚧 Active Development
 
-See the **LICENSE** file for more information.
+Karaboudjan is continuously evolving.
+
+Architecture, features and visual design may change as the platform matures.
 
 ---
 
-# 🙏 Acknowledgements
+# 👤 Maintainer
 
-Special thanks to the open-source community and every contributor who helps make literature more accessible through technology.
+**sirbraz**
+
+Karaboudjan is designed, developed and maintained by its creator with support from community feedback and trusted collaborators.
 
 ---
 
 <div align="center">
 
-## 📚 Karaboudjan.art
+## 📚 Karaboudjan
 
-### *Every person is a book. Every story deserves to be discovered.*
+*"Every person is a book. Every book is a universe."*
 
-Made with ❤️ by **sirbraz**
+**Built for readers.**
+
+**Designed for curiosity.**
+
+**Crafted with care.**
+
+© 2026 sirbraz
 
 </div>
