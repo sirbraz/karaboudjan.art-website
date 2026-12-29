@@ -2,6 +2,8 @@
 favorite_score_total, and collection-followers pagination.
 """
 import os
+import sys
+from pathlib import Path
 import time
 import uuid
 import requests
@@ -166,7 +168,7 @@ class TestCuratorsFeaturedStreak:
         # Clear cache first via direct Firestore delete
         try:
             import sys
-            sys.path.insert(0, "/app/backend")
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from auth_firebase import fs  # noqa
             fs.collection("system").document("curators_cache").delete()
         except Exception as e:
@@ -192,13 +194,13 @@ class TestBackfillScript:
     def test_backfill_runs_idempotent(self):
         import subprocess
         r = subprocess.run(
-            ["python3", "-m", "scripts.backfill_denormalised"],
-            cwd="/app/backend", capture_output=True, text=True, timeout=120,
+            [sys.executable, "-m", "scripts.backfill_denormalised"],
+            cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=120,
         )
         assert r.returncode == 0, f"stdout={r.stdout}\nstderr={r.stderr}"
         # Re-run to prove idempotency
         r2 = subprocess.run(
-            ["python3", "-m", "scripts.backfill_denormalised"],
-            cwd="/app/backend", capture_output=True, text=True, timeout=120,
+            [sys.executable, "-m", "scripts.backfill_denormalised"],
+            cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=120,
         )
         assert r2.returncode == 0, f"stdout={r2.stdout}\nstderr={r2.stderr}"

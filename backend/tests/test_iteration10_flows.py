@@ -2,6 +2,8 @@
 reorder rate-limit, and cron script.
 """
 import os
+import sys
+from pathlib import Path
 import subprocess
 import time
 import uuid
@@ -193,8 +195,8 @@ def test_fanout_skips_actor(tok_alice, alice_temp_col, bob_post):
 
 def test_popular_cache_second_call_cached():
     # Invalidate first via cron so we know start state
-    subprocess.run(["python3", "-m", "scripts.refresh_stale_scores"],
-                   cwd="/app/backend", capture_output=True, text=True, timeout=180)
+    subprocess.run([sys.executable, "-m", "scripts.refresh_stale_scores"],
+                   cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=180)
     r1 = requests.get(f"{BASE}/api/collections/popular?limit=3", timeout=30)
     assert r1.status_code == 200, r1.text
     d1 = r1.json()
@@ -249,8 +251,8 @@ def test_cron_refresh_stale_scores_invalidates_cache():
 
     # Run the cron
     p = subprocess.run(
-        ["python3", "-m", "scripts.refresh_stale_scores"],
-        cwd="/app/backend", capture_output=True, text=True, timeout=180,
+        [sys.executable, "-m", "scripts.refresh_stale_scores"],
+        cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=180,
     )
     assert p.returncode == 0, f"stdout={p.stdout}\nstderr={p.stderr}"
     assert "Done" in (p.stdout + p.stderr)

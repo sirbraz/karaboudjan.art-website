@@ -6,6 +6,8 @@
 - Backfill script exits 0 and writes favorite_score
 """
 import os
+import sys
+from pathlib import Path
 import subprocess
 import time
 import uuid
@@ -59,7 +61,7 @@ def test_popular_returns_200_with_score():
 # ---------- Firestore direct read to verify materialised fields ----------
 def _fs():
     import sys
-    sys.path.insert(0, "/app/backend")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from auth_firebase import fs  # noqa
     return fs
 
@@ -153,8 +155,8 @@ def test_recent_limit_respected():
 # ---------- Backfill script ----------
 def test_backfill_script_runs():
     p = subprocess.run(
-        ["python3", "-m", "scripts.backfill_collection_scores"],
-        cwd="/app/backend", capture_output=True, text=True, timeout=180,
+        [sys.executable, "-m", "scripts.backfill_collection_scores"],
+        cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=180,
     )
     assert p.returncode == 0, f"stdout={p.stdout}\nstderr={p.stderr}"
     # log should mention "Done."

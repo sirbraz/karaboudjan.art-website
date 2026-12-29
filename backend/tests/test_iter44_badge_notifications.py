@@ -9,6 +9,7 @@ Covers:
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import time
 import requests
 import pytest
@@ -17,7 +18,7 @@ import pathlib
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
-    with open("/app/frontend/.env") as fh:
+    with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
         for ln in fh:
             if ln.startswith("REACT_APP_BACKEND_URL="):
                 BASE = ln.split("=", 1)[1].strip().rstrip("/")
@@ -48,7 +49,7 @@ def bob_headers():
 # ---------------------------------------------------------------- Task 1 code
 class TestReactionEmojis:
     def test_emoji_order_in_post_js(self):
-        p = pathlib.Path("/app/frontend/assets/js/post.js").read_text(encoding="utf-8")
+        p = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/post.js").read_text(encoding="utf-8")
         m = re.search(r"REACTION_EMOJIS\s*=\s*\[([^\]]+)\]", p)
         assert m, "REACTION_EMOJIS not found"
         raw = m.group(1)
@@ -63,7 +64,7 @@ class TestReactionEmojis:
 # ------------------------------------------------------------ Task 2/3 code review
 class TestBadgesCollapsibleCode:
     def test_badges_js_has_toggle_and_pager(self):
-        src = pathlib.Path("/app/frontend/assets/js/badges.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/badges.js").read_text(encoding="utf-8")
         assert "PREVIEW_COUNT = 4" in src
         assert "PAGE_SIZE = 12" in src
         assert 'data-testid="badges-toggle"' in src
@@ -76,7 +77,7 @@ class TestBadgesCollapsibleCode:
 
 class TestShelfBookCode:
     def test_favorites_js_shelf_book_structure(self):
-        src = pathlib.Path("/app/frontend/assets/js/favorites.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/favorites.js").read_text(encoding="utf-8")
         assert 'class="shelf-book"' in src
         assert 'shelf-book__cover' in src
         assert 'shelf-book__title' in src
@@ -89,7 +90,7 @@ class TestShelfBookCode:
         assert 'data-testid="shelf-unlist-' in src
 
     def test_css_ribbon_colors_and_hover(self):
-        css = pathlib.Path("/app/frontend/assets/css/minha-estante.css").read_text(encoding="utf-8")
+        css = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/css/minha-estante.css").read_text(encoding="utf-8")
         assert "#4CAF50" in css and "shelf-book__ribbon--read" in css
         assert "#0088A9" in css and "shelf-book__ribbon--reading" in css
         assert "#B8860B" in css and "shelf-book__ribbon--want" in css
@@ -101,7 +102,7 @@ class TestShelfBookCode:
 
 class TestNotificationsJsBadgeUnlocked:
     def test_notif_kind_badge_unlocked_rendered(self):
-        src = pathlib.Path("/app/frontend/assets/js/notifications.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/notifications.js").read_text(encoding="utf-8")
         assert 'kind === "badge_unlocked"' in src
         assert "desbloqueou" in src
         assert "/pages/profile.html" in src

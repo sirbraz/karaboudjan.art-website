@@ -4,7 +4,7 @@
   "private": true,
   "description": "Karaboudjan.art static website (served via `serve`)",
   "dependencies": {
-    "firebase": "^11.0.1",
+    "firebase": "^13.5.1",
     "serve": "^14.2.4"
   },
   "scripts": {

@@ -1,5 +1,6 @@
 """Iteration 51: publications filter, deep OL pagination, feed kind filter."""
 import os
+from pathlib import Path
 import pytest
 import requests
 
@@ -7,7 +8,7 @@ def _load_base():
     v = os.environ.get("REACT_APP_BACKEND_URL")
     if not v:
         try:
-            for line in open("/app/frontend/.env"):
+            for line in open(Path(__file__).resolve().parents[2] / "frontend" / ".env"):
                 if line.startswith("REACT_APP_BACKEND_URL="):
                     v = line.split("=", 1)[1].strip()
                     break

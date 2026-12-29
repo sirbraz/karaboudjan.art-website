@@ -12,13 +12,14 @@ fresh numbers.
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import requests
 import pytest
 from firebase_admin import firestore, credentials, initialize_app, _apps
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
-    with open("/app/frontend/.env") as fh:
+    with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
         for ln in fh:
             if ln.startswith("REACT_APP_BACKEND_URL="):
                 BASE = ln.split("=", 1)[1].strip().rstrip("/")
@@ -38,7 +39,7 @@ def _login(email, pw):
 
 def _fs():
     if not _apps:
-        cred = credentials.Certificate("/app/backend/secrets/firebase-admin.json")
+        cred = credentials.Certificate(os.environ["FIREBASE_ADMIN_CREDENTIALS"])
         initialize_app(cred)
     return firestore.client()
 
