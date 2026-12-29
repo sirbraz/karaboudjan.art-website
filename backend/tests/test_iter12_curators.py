@@ -1,5 +1,6 @@
 """Iter12 — curators/featured endpoint + collections followers cursor pagination."""
 import os
+from pathlib import Path
 import requests
 import pytest
 
@@ -31,7 +32,7 @@ def _clear_curators_cache():
     """Delete Firestore cache doc to force cached:false."""
     try:
         import sys
-        sys.path.insert(0, "/app/backend")
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from auth_firebase import fs
         fs.collection("system").document("curators_cache").delete()
     except Exception as e:

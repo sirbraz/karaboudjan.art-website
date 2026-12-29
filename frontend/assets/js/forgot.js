@@ -2,7 +2,7 @@
  * forgot.js — email password reset via Firebase built-in email link.
  */
 import { auth, actionCodeSettings, mountAuthNav } from "./auth-lib.js";
-import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 mountAuthNav();
 
@@ -32,8 +32,10 @@ form.addEventListener("submit", async (e) => {
     } else if (e.code === "auth/too-many-requests") {
       err.textContent = "Muitas tentativas. Aguarde alguns minutos.";
     } else {
+      // Keep the exact same generic message as the success path so the UI
+      // never reveals whether an account exists for the submitted email.
       info.hidden = false;
-      info.textContent = "Se existir uma conta com esse email, um link foi enviado.";
+      info.textContent = `Se existir uma conta com esse email, um link foi enviado. Verifique sua caixa de entrada (e a pasta de spam).`;
     }
   } finally {
     submit.disabled = false;

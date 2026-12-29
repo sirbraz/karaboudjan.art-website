@@ -1,5 +1,6 @@
 """Iteration 51: publications filter, deep OL pagination, feed kind filter."""
 import os
+from pathlib import Path
 import pytest
 import requests
 
@@ -7,7 +8,7 @@ def _load_base():
     v = os.environ.get("REACT_APP_BACKEND_URL")
     if not v:
         try:
-            for line in open("/app/frontend/.env"):
+            for line in open(Path(__file__).resolve().parents[2] / "frontend" / ".env"):
                 if line.startswith("REACT_APP_BACKEND_URL="):
                     v = line.split("=", 1)[1].strip()
                     break
@@ -53,25 +54,24 @@ def _login(email, password):
 
 
 def test_feed_kind_publication_authenticated():
-    # try firebase style: /api/auth/session-login or basic login
-    # Attempt a few common auth patterns
-    session = requests.Session()
-    # Try /api/auth/login
-    r = session.post(f"{BASE_URL}/api/auth/login", json={"email": "qa.alice@example.com", "password": "Test1234!"}, timeout=30)
-    headers = {}
-    if r.status_code == 200:
-        j = r.json()
-        tok = j.get("token") or j.get("id_token") or j.get("access_token") or j.get("idToken")
-        if tok:
-            headers["Authorization"] = f"Bearer {tok}"
-    # Try feed with kind filter
-    r2 = session.get(f"{BASE_URL}/api/feed", params={"limit": 60, "kind": "publication"}, headers=headers, timeout=30)
-    if r2.status_code == 401:
-        pytest.skip("feed requires auth we couldn't obtain via REST")
+    # Firebase Auth is the auth provider; obtain an ID token via Identity Toolkit
+    # (in the isolated suite this host is transparently routed to the Auth emulator).
+    login = requests.post(
+        "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key",
+        json={"email": "qa.alice@example.com", "password": "Test1234!", "returnSecureToken": True},
+        timeout=30,
+    )
+    assert login.status_code == 200, login.text[:300]
+    headers = {"Authorization": f"Bearer {login.json()['idToken']}"}
+    # The synthetic seed has Alice following Bob; restore that baseline in case
+    # another test temporarily unfollowed, so the personalized feed is non-empty.
+    requests.post(f"{BASE_URL}/api/follow/qa_bob", headers=headers, timeout=15)
+    r2 = requests.get(f"{BASE_URL}/api/feed", params={"limit": 60, "kind": "publication"}, headers=headers, timeout=30)
     assert r2.status_code == 200, r2.text[:300]
     data = r2.json()
-    items = data.get("results") or data.get("items") if isinstance(data, dict) else data
-    for it in items or []:
+    items = data.get("results") if isinstance(data, dict) else data
+    assert isinstance(items, list) and len(items) > 0, f"expected publications in feed, got {data}"
+    for it in items:
         assert it.get("kind") == "publication", f"non-pub in feed: {it.get('kind')}"
 
 

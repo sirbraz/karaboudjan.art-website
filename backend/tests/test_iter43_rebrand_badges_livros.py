@@ -8,6 +8,7 @@ Backend coverage:
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import time
 import requests
 import pytest
@@ -16,7 +17,7 @@ BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
     # Read from frontend/.env as fallback
     try:
-        with open("/app/frontend/.env") as fh:
+        with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
             for ln in fh:
                 if ln.startswith("REACT_APP_BACKEND_URL="):
                     BASE = ln.split("=", 1)[1].strip().rstrip("/")
@@ -50,12 +51,17 @@ def alice_headers(alice_token):
 
 # --------------------------------------------------------------------- Badges
 class TestBadgesCatalog:
-    def test_catalog_public_returns_12(self):
+    def test_catalog_public_returns_13_including_streak_hunter(self):
+        # Updated with documented history: Iteration 45 added the secret
+        # `streak_hunter` badge to BADGES (memory/PRD.md L1277-1283; commit
+        # 8aa3655), raising the public catalog from 12 to 13 entries.
         r = requests.get(f"{BASE}/api/badges/catalog", timeout=10)
         assert r.status_code == 200, r.text
         data = r.json()
         assert "results" in data
-        assert len(data["results"]) == 12, f"expected 12 badges got {len(data['results'])}"
+        ids = {b.get("id") for b in data["results"]}
+        assert len(data["results"]) == 13, f"expected 13 badges got {len(data['results'])}"
+        assert "streak_hunter" in ids
         # Sanity: each has required fields
         for b in data["results"]:
             assert "id" in b and "name" in b and "icon" in b

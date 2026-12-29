@@ -1,0 +1,5 @@
+[project]
+name = "karaboudjan-backend"
+version = "0.0.0"
+description = "Karaboudjan.art backend API"
+requires-python = ">=3.11"

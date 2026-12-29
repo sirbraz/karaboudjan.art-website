@@ -6,6 +6,7 @@ Uses live backend at BASE_URL (see conftest.py in this folder for TOKEN helpers)
 from __future__ import annotations
 import os
 import time
+import uuid
 import pytest
 import requests
 
@@ -62,12 +63,27 @@ class TestStreakBadge:
 # ---------------------------------------------------------------------------
 class TestAnonVoteRateLimit:
     @pytest.fixture(scope="class")
-    def a_public_post_id(self) -> str:
-        r = requests.get(f"{BASE}/api/posts?limit=1", timeout=15)
-        assert r.status_code == 200
-        results = r.json().get("results") or []
-        assert results, "need at least one public post for this test"
-        return results[0]["id"]
+    def a_public_post_id(self, bob_token) -> str:
+        """Create a dedicated public post so other workers' deletions/archiving
+        can never leave this rate-limit test without a target post."""
+        headers = {"Authorization": f"Bearer {bob_token}"}
+        r = requests.post(
+            f"{BASE}/api/posts/publications",
+            headers=headers,
+            json={
+                "area": "books",
+                "title": f"TEST_iter45 anon vote {uuid.uuid4().hex[:8]}",
+                "body": "Publicacao isolada para o limite de votos anonimos.",
+            },
+            timeout=20,
+        )
+        assert r.status_code in (200, 201), r.text
+        pid = r.json()["id"]
+        yield pid
+        try:
+            requests.delete(f"{BASE}/api/posts/{pid}", headers=headers, timeout=15)
+        except Exception:
+            pass
 
     def test_sixth_anonymous_vote_is_throttled(self, a_public_post_id):
         # Use a distinct User-Agent so we're a fresh anon voter (bucket keyed on IP+UA).

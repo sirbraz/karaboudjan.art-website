@@ -5,12 +5,13 @@ for social crawlers and a browser-side redirect for humans.
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import re
 import requests
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
-    with open("/app/frontend/.env") as fh:
+    with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
         for ln in fh:
             if ln.startswith("REACT_APP_BACKEND_URL="):
                 BASE = ln.split("=", 1)[1].strip().rstrip("/")

@@ -2,6 +2,8 @@
 reorder rate-limit, and cron script.
 """
 import os
+import sys
+from pathlib import Path
 import subprocess
 import time
 import uuid
@@ -150,11 +152,14 @@ def alice_temp_col(tok_alice):
 
 
 def test_fanout_notifies_follower(tok_alice, tok_bob, alice_temp_col, bob_post):
+    """Updated per documented Iteration 33 privacy decision (memory/PRD.md L1812-1826):
+    `collection_new_item` broadcast fan-out was intentionally removed. Following a
+    collection and adding an item must still work, but no legacy notification is emitted."""
     # Bob follows Alice's temp collection
     r = requests.post(f"{BASE}/api/collections/{alice_temp_col}/follow", headers=H(tok_bob), timeout=15)
     assert r.status_code == 200
 
-    # Alice adds a post → Bob should get a notification
+    # Alice adds a post → succeeds, but must NOT broadcast a legacy notification
     r = requests.post(f"{BASE}/api/collections/{alice_temp_col}/items",
                       headers=H(tok_alice), json={"post_id": bob_post}, timeout=20)
     assert r.status_code == 200
@@ -164,11 +169,7 @@ def test_fanout_notifies_follower(tok_alice, tok_bob, alice_temp_col, bob_post):
     assert n.status_code == 200
     items = n.json().get("results") or n.json().get("notifications") or []
     found = [x for x in items if x.get("kind") == "collection_new_item" and x.get("col_id") == alice_temp_col]
-    assert found, f"expected collection_new_item for {alice_temp_col} in {items[:3]}"
-    notif = found[0]
-    assert notif.get("col_id") == alice_temp_col
-    assert notif.get("col_name")
-    assert notif.get("post_title") is not None
+    assert not found, f"legacy collection_new_item fan-out must remain disabled, got {found[:1]}"
 
     # Cleanup follow
     requests.delete(f"{BASE}/api/collections/{alice_temp_col}/follow", headers=H(tok_bob), timeout=15)
@@ -193,8 +194,8 @@ def test_fanout_skips_actor(tok_alice, alice_temp_col, bob_post):
 
 def test_popular_cache_second_call_cached():
     # Invalidate first via cron so we know start state
-    subprocess.run(["python3", "-m", "scripts.refresh_stale_scores"],
-                   cwd="/app/backend", capture_output=True, text=True, timeout=180)
+    subprocess.run([sys.executable, "-m", "scripts.refresh_stale_scores"],
+                   cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=180)
     r1 = requests.get(f"{BASE}/api/collections/popular?limit=3", timeout=30)
     assert r1.status_code == 200, r1.text
     d1 = r1.json()
@@ -249,8 +250,8 @@ def test_cron_refresh_stale_scores_invalidates_cache():
 
     # Run the cron
     p = subprocess.run(
-        ["python3", "-m", "scripts.refresh_stale_scores"],
-        cwd="/app/backend", capture_output=True, text=True, timeout=180,
+        [sys.executable, "-m", "scripts.refresh_stale_scores"],
+        cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True, timeout=180,
     )
     assert p.returncode == 0, f"stdout={p.stdout}\nstderr={p.stderr}"
     assert "Done" in (p.stdout + p.stderr)

@@ -101,13 +101,11 @@ class TestPessoasArea:
         requests.delete(f"{BASE_URL}/api/collections/{col_id}", headers={"Authorization": f"Bearer {alice_token}"}, timeout=15)
 
     def test_create_post_people_area(self, alice_token):
-        # Ensure Alice has "people" in curator_areas — if not, skip
-        me = requests.get(f"{BASE_URL}/api/me", headers={"Authorization": f"Bearer {alice_token}"}, timeout=15)
-        if me.status_code != 200:
-            pytest.skip("Cannot fetch me")
+        # Ensure Alice has "people" in curator_areas (current profile endpoint is /api/users/me)
+        me = requests.get(f"{BASE_URL}/api/users/me", headers={"Authorization": f"Bearer {alice_token}"}, timeout=15)
+        assert me.status_code == 200, f"cannot fetch own profile: {me.status_code} {me.text[:200]}"
         areas = me.json().get("curator_areas") or []
-        if "people" not in areas:
-            pytest.skip(f"Alice not curator for people (areas={areas}) — backend still needs to accept the value in the Literal type. Verifying via error.")
+        assert "people" in areas, f"Alice should have people in curator_areas, got {areas}"
         r = requests.post(
             f"{BASE_URL}/api/posts/publications",
             headers={"Authorization": f"Bearer {alice_token}"},

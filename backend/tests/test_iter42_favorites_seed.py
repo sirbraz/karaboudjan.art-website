@@ -50,9 +50,11 @@ def test_collections_me_returns_bob_collections(bob_headers):
 
 
 def test_toggle_favorite_off_and_on(bob_headers):
-    # Grab a films post
-    posts = requests.get(f"{BASE_URL}/api/posts?area=films&limit=6", timeout=15).json()["results"]
-    assert posts, "no films posts on server"
+    # Updated per documented Iteration 64 pivot (memory/CHANGELOG.md L45-61):
+    # public areas are books/people only, so legacy films/series posts are not
+    # listed publicly. Use an allowed area to exercise the toggle contract.
+    posts = requests.get(f"{BASE_URL}/api/posts?area=people&limit=6", timeout=15).json()["results"]
+    assert posts, "no people posts on server"
     pid = posts[0]["id"]
 
     # Ensure it's a favorite (idempotent POST)
@@ -68,5 +70,5 @@ def test_toggle_favorite_off_and_on(bob_headers):
     body = r_status.json()
     assert body.get("is_favorite") in (False, None) or body.get("favorited") in (False, None), body
 
-    # Re-favorite so the shelf-films section still has 5 items for UI testing
+    # Re-favorite so the shelf keeps the item for UI testing
     requests.post(f"{BASE_URL}/api/favorites/{pid}", headers=bob_headers, timeout=15)

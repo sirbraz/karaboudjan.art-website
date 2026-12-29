@@ -7,7 +7,7 @@
  * login/register screen, but the immediate redirect made them invisible.
  */
 import { auth, apiFetch, actionCodeSettings } from "./auth-lib.js";
-import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+import { sendEmailVerification } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 const container = document.getElementById("home-alerts");
 if (container) {

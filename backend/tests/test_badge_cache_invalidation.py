@@ -12,13 +12,14 @@ fresh numbers.
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import requests
 import pytest
 from firebase_admin import firestore, credentials, initialize_app, _apps
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
-    with open("/app/frontend/.env") as fh:
+    with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
         for ln in fh:
             if ln.startswith("REACT_APP_BACKEND_URL="):
                 BASE = ln.split("=", 1)[1].strip().rstrip("/")
@@ -38,7 +39,7 @@ def _login(email, pw):
 
 def _fs():
     if not _apps:
-        cred = credentials.Certificate("/app/backend/secrets/firebase-admin.json")
+        cred = credentials.Certificate(os.environ["FIREBASE_ADMIN_CREDENTIALS"])
         initialize_app(cred)
     return firestore.client()
 
@@ -68,6 +69,10 @@ def _has_cache(uid: str) -> bool:
 
 class TestBadgeCacheInvalidation:
     def test_follow_invalidates_followee_cache(self, alice, bob):
+        # Isolate initial state: the synthetic seed pre-follows so the
+        # iteration-4 backfill tests have baseline counts. Start this test
+        # from "not following" so the POST below performs a real follow.
+        requests.delete(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
         _seed_cache(bob["uid"])
         assert _has_cache(bob["uid"]), "seed must land"
         r = requests.post(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
@@ -82,6 +87,9 @@ class TestBadgeCacheInvalidation:
         r = requests.delete(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
         assert r.status_code == 200, r.text
         assert not _has_cache(bob["uid"]), "unfollow must invalidate followee cache"
+        # Restore the synthetic seed baseline (Alice follows Bob) so other tests
+        # relying on baseline follow counts are not affected by this test.
+        requests.post(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
 
     def test_favorite_invalidates_actor_cache(self, alice, bob):
         # Need a post to favorite. Fetch anything from the public feed.

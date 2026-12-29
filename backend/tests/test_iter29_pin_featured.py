@@ -1,5 +1,6 @@
 """Iter29 — pin_as_featured collection toggle + featured curator uses pinned."""
 import os
+from pathlib import Path
 import requests
 import pytest
 
@@ -88,7 +89,7 @@ class TestFeaturedCuratorRespectsPin:
         # Ensure the curators cache is stale so we rebuild
         try:
             import sys
-            sys.path.insert(0, "/app/backend")
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
             from auth_firebase import fs
             fs.collection("system").document("curators_cache").delete()
         except Exception:

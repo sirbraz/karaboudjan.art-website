@@ -9,6 +9,7 @@ Covers:
 """
 from __future__ import annotations
 import os
+from pathlib import Path
 import time
 import requests
 import pytest
@@ -17,7 +18,7 @@ import pathlib
 
 BASE = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE:
-    with open("/app/frontend/.env") as fh:
+    with open(Path(__file__).resolve().parents[2] / "frontend" / ".env") as fh:
         for ln in fh:
             if ln.startswith("REACT_APP_BACKEND_URL="):
                 BASE = ln.split("=", 1)[1].strip().rstrip("/")
@@ -48,7 +49,7 @@ def bob_headers():
 # ---------------------------------------------------------------- Task 1 code
 class TestReactionEmojis:
     def test_emoji_order_in_post_js(self):
-        p = pathlib.Path("/app/frontend/assets/js/post.js").read_text(encoding="utf-8")
+        p = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/post.js").read_text(encoding="utf-8")
         m = re.search(r"REACTION_EMOJIS\s*=\s*\[([^\]]+)\]", p)
         assert m, "REACTION_EMOJIS not found"
         raw = m.group(1)
@@ -63,7 +64,7 @@ class TestReactionEmojis:
 # ------------------------------------------------------------ Task 2/3 code review
 class TestBadgesCollapsibleCode:
     def test_badges_js_has_toggle_and_pager(self):
-        src = pathlib.Path("/app/frontend/assets/js/badges.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/badges.js").read_text(encoding="utf-8")
         assert "PREVIEW_COUNT = 4" in src
         assert "PAGE_SIZE = 12" in src
         assert 'data-testid="badges-toggle"' in src
@@ -76,7 +77,7 @@ class TestBadgesCollapsibleCode:
 
 class TestShelfBookCode:
     def test_favorites_js_shelf_book_structure(self):
-        src = pathlib.Path("/app/frontend/assets/js/favorites.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/favorites.js").read_text(encoding="utf-8")
         assert 'class="shelf-book"' in src
         assert 'shelf-book__cover' in src
         assert 'shelf-book__title' in src
@@ -89,11 +90,15 @@ class TestShelfBookCode:
         assert 'data-testid="shelf-unlist-' in src
 
     def test_css_ribbon_colors_and_hover(self):
-        css = pathlib.Path("/app/frontend/assets/css/minha-estante.css").read_text(encoding="utf-8")
-        assert "#4CAF50" in css and "shelf-book__ribbon--read" in css
-        assert "#0088A9" in css and "shelf-book__ribbon--reading" in css
-        assert "#B8860B" in css and "shelf-book__ribbon--want" in css
-        assert "#6B7280" in css and "shelf-book__ribbon--dropped" in css
+        # Updated with documented history: the original flat ribbon colors
+        # (#4CAF50/#0088A9/#B8860B/#6B7280) were replaced by gradients in
+        # commit 9532987 (current CSS lines ~753-756); hover/opacity contract
+        # remains unchanged.
+        css = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/css/minha-estante.css").read_text(encoding="utf-8")
+        assert "#5EC062" in css and "#3D9440" in css and "shelf-book__ribbon--read" in css
+        assert "#0EA3C4" in css and "#006D89" in css and "shelf-book__ribbon--reading" in css
+        assert "#C9A063" in css and "#8B6B33" in css and "shelf-book__ribbon--want" in css
+        assert "#9A938D" in css and "#6B6560" in css and "shelf-book__ribbon--dropped" in css
         # remove hidden by default (opacity: 0), visible on hover
         assert re.search(r"\.shelf-book__remove\s*\{[^}]*opacity:\s*0", css, re.S), "remove btn should default opacity 0"
         assert ".shelf-book:hover .shelf-book__remove" in css
@@ -101,7 +106,7 @@ class TestShelfBookCode:
 
 class TestNotificationsJsBadgeUnlocked:
     def test_notif_kind_badge_unlocked_rendered(self):
-        src = pathlib.Path("/app/frontend/assets/js/notifications.js").read_text(encoding="utf-8")
+        src = (pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets/js/notifications.js").read_text(encoding="utf-8")
         assert 'kind === "badge_unlocked"' in src
         assert "desbloqueou" in src
         assert "/pages/profile.html" in src
@@ -203,10 +208,10 @@ class TestBadgeUnlockNotification:
 # ------------------------------------------------------------ Regression
 class TestRegressionCoreWrites:
     def test_favorites_add_still_works(self, alice_headers):
-        # Any known public post — use trending listing
-        r = requests.get(f"{BASE}/api/trending/posts?limit=1", timeout=10)
-        if r.status_code != 200 or not r.json().get("results"):
-            pytest.skip("no trending posts available")
+        # Any known public post — use the canonical trending endpoint
+        # (/api/posts/trending; the old /api/trending/posts path never existed).
+        r = requests.get(f"{BASE}/api/posts/trending?limit=1", timeout=10)
+        assert r.status_code == 200 and r.json().get("results"), f"expected trending posts: {r.status_code} {r.text[:200]}"
         pid = r.json()["results"][0].get("id")
         rf = requests.post(f"{BASE}/api/favorites/{pid}", headers=alice_headers, timeout=15)
         assert rf.status_code in (200, 201, 409), rf.text
@@ -214,10 +219,11 @@ class TestRegressionCoreWrites:
         requests.delete(f"{BASE}/api/favorites/{pid}", headers=alice_headers, timeout=10)
 
     def test_follow_still_works(self, alice_headers, bob_headers):
-        # Alice follows Bob then unfollows
+        # Alice follows Bob then unfollows; restore baseline follow afterwards.
         r = requests.post(f"{BASE}/api/follow/qa_bob", headers=alice_headers, timeout=15)
         assert r.status_code in (200, 201, 409), r.text
         requests.delete(f"{BASE}/api/follow/qa_bob", headers=alice_headers, timeout=10)
+        requests.post(f"{BASE}/api/follow/qa_bob", headers=alice_headers, timeout=15)
 
     def test_reading_lists_still_ok(self, alice_headers):
         book_id = f"test_book_iter44_{int(time.time())}"

@@ -31,7 +31,7 @@ BOB_EMAIL = "qa.bob@example.com"
 BOB_PW = "Test1234!"
 
 if not firebase_admin._apps:
-    firebase_admin.initialize_app(credentials.Certificate("/app/backend/secrets/firebase-admin.json"))
+    firebase_admin.initialize_app(credentials.Certificate(os.environ["FIREBASE_ADMIN_CREDENTIALS"]))
 _fs = firestore.client()
 
 

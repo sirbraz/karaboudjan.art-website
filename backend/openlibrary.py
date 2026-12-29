@@ -19,6 +19,7 @@ book id across the app.
 """
 from __future__ import annotations
 import logging
+import os
 import time
 from typing import Optional
 from urllib.parse import quote
@@ -30,8 +31,11 @@ logger = logging.getLogger("openlibrary")
 
 ol_router = APIRouter(prefix="/api/books")
 
-OL_BASE = "https://openlibrary.org"
-COVER_BASE = "https://covers.openlibrary.org/b/id"
+# Defaults are the official Open Library endpoints. The env overrides exist so
+# isolated/integration environments can point to a local contract-compatible
+# fixture without changing production behaviour (unset in production).
+OL_BASE = os.environ.get("OPENLIBRARY_BASE_URL", "https://openlibrary.org").rstrip("/")
+COVER_BASE = os.environ.get("OPENLIBRARY_COVER_BASE_URL", "https://covers.openlibrary.org/b/id").rstrip("/")
 
 # Simple TTL cache. Bounded to 512 entries (search + details combined).
 _cache: dict[str, tuple[float, dict]] = {}

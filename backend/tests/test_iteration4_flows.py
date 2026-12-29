@@ -93,13 +93,10 @@ def test_get_post_not_found():
 
 
 def test_bob_create_post_permalink_fanout_alice_read(tok_bob, tok_alice):
-    """Bob creates a publication -> notification fans out to Alice ->
-       GET /api/posts/{id} returns the post -> mark-all clears Alice unread."""
-    # Snapshot Alice's unread before
-    r0 = requests.get(f"{BASE}/api/notifications/me/unread-count",
-                      headers=H(tok_alice), timeout=15)
-    before = r0.json()["count"]
-
+    """Updated per documented Iteration 33 decision (memory/PRD.md L1812-1826):
+    the `new_post` broadcast to followers was intentionally removed. Bob can
+    still create a post and its public permalink works, but Alice (who follows
+    Bob) must NOT receive a legacy new_post notification for it."""
     title = f"QA-permalink {uuid.uuid4().hex[:6]}"
     r = requests.post(f"{BASE}/api/posts/publications", headers=H(tok_bob),
                       json={"area": "books", "title": title,
@@ -119,18 +116,12 @@ def test_bob_create_post_permalink_fanout_alice_read(tok_bob, tok_alice):
         assert pd["kind"] == "publication"
         assert pd["area"] == "books"
 
-        # Wait briefly for fanout
-        time.sleep(2)
-        r1 = requests.get(f"{BASE}/api/notifications/me/unread-count",
-                          headers=H(tok_alice), timeout=15)
-        after = r1.json()["count"]
-        assert after >= before + 1, f"unread before={before} after={after}"
-
-        # Alice should see the new_post notification pointing to pid
-        lst = requests.get(f"{BASE}/api/notifications/me?limit=30",
+        # No legacy broadcast fan-out reaches Alice
+        time.sleep(1.5)
+        lst = requests.get(f"{BASE}/api/notifications/me?limit=50",
                            headers=H(tok_alice), timeout=15).json()["results"]
-        assert any(n.get("post_id") == pid and n.get("kind") == "new_post" for n in lst), \
-            f"new_post notif for pid={pid} not found in {[n.get('post_id') for n in lst]}"
+        assert not any(n.get("post_id") == pid and n.get("kind") == "new_post" for n in lst), \
+            f"legacy new_post fan-out must remain disabled for pid={pid}"
     finally:
         requests.delete(f"{BASE}/api/posts/{pid}", headers=H(tok_bob), timeout=15)
 
