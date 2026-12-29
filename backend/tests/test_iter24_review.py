@@ -68,8 +68,8 @@ def test_follower_counter_healer(alice, bob):
     j2 = r2.json()
     assert int(j2["following_count"]) == int(j1["following_count"])
 
-    # Cleanup
-    requests.delete(f"{BASE_URL}/api/follow/qa_alice", headers=_h(bob), timeout=10)
+    # Restore synthetic seed baseline (Bob follows Alice) instead of leaving the seed relation removed
+    requests.post(f"{BASE_URL}/api/follow/qa_alice", headers=_h(bob), timeout=10)
 
 
 # ---- Resend integration on /me/delete -----------------------------------

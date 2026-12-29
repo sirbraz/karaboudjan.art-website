@@ -1,120 +1,52 @@
-"""Shared test environment for the Karaboudjan backend integration suite.
+"""Shared, fail-closed test environment for the Karaboudjan backend suite.
 
-The original suite assumed the Emergent preview container layout:
-``/app/frontend/.env``, ``/app/backend/secrets/firebase-admin.json`` and
-hard-coded calls to the production Identity Toolkit host.
+The legacy suite assumed the Emergent preview container layout (``/app/...``)
+and hard-coded production Identity Toolkit calls. This conftest makes the
+suite self-contained and safe for isolated runs:
 
-This conftest makes the suite self-contained and safe for isolated runs:
+* explicit loopback env vars are respected; production/ambiguous config fails
+  fast (see ``_env_guard.py``);
+* Firestore/Auth emulators (demo project ``demo-karaboudjan``) and a synthetic
+  ephemeral service-account JSON are the only Firebase targets allowed;
+* Identity Toolkit/Secure Token calls made by tests are transparently routed
+  to the local Auth emulator, so no test contacts production Firebase;
+* tests that depend on external-contract simulators (Resend e-mail / Open
+  Library) are tagged with the ``external`` marker for separate execution.
 
-* explicit env vars are always respected (CI/staging keep working);
-* when nothing is configured, tests default to a LOCAL backend
-  (``http://127.0.0.1:8001``) plus the Firebase Emulator Suite
-  (Auth ``127.0.0.1:9099`` / Firestore ``127.0.0.1:8080``, demo project
-  ``demo-karaboudjan``) with an ephemeral, generated demo service-account
-  file that is only valid against the emulators;
-* Identity Toolkit calls made by the tests are transparently routed to the
-  local Auth emulator when ``FIREBASE_AUTH_EMULATOR_HOST`` is set, so no
-  test ever contacts production Firebase;
-* no production credentials or network calls are needed to collect tests.
-
-Emulator settings are process-local (os.environ in the pytest process) and
-are never written to application code or production configuration files.
+Emulator settings are process-local (os.environ in the pytest process) and are
+never written to application code or production configuration files.
 """
 
 from __future__ import annotations
 
 import os
-import tempfile
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LOCAL_BACKEND = "http://127.0.0.1:8001"
-DEFAULT_FIRESTORE_EMULATOR = "127.0.0.1:8080"
-DEFAULT_AUTH_EMULATOR = "127.0.0.1:9099"
-DEFAULT_DEMO_PROJECT = "demo-karaboudjan"
+import pytest
 
+TESTS_DIR = Path(__file__).resolve().parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
 
-def _load_backend_url_from_env_file() -> str | None:
-    env_file = Path(
-        os.environ.get(
-            "KARABOUDJAN_TEST_ENV_FILE", str(REPO_ROOT / "frontend" / ".env")
-        )
-    )
-    if not env_file.is_file():
-        return None
-    for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-        if line.startswith("REACT_APP_BACKEND_URL="):
-            value = line.split("=", 1)[1].strip().strip('"').strip("'")
-            if value:
-                return value.rstrip("/")
-    return None
+from _env_guard import (  # noqa: E402
+    TestEnvironmentError,
+    apply_isolated_environment,
+)
 
-
-def _generate_demo_credentials() -> str:
-    """Create an ephemeral service-account JSON accepted only by the emulators.
-
-    The RSA key is generated locally for this test run and the project id is
-    the Firebase demo project id (``demo-*``), which Google's production
-    services reject. It is used solely so the Admin SDK can parse credentials
-    while ``FIRESTORE_EMULATOR_HOST``/``FIREBASE_AUTH_EMULATOR_HOST`` route
-    every call to the local emulators.
-    """
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    import json
-
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    pem = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode("ascii")
-    payload = {
-        "type": "service_account",
-        "project_id": DEFAULT_DEMO_PROJECT,
-        "private_key_id": "test-emulator-only-key",
-        "private_key": pem,
-        "client_email": f"firebase-adminsdk@{DEFAULT_DEMO_PROJECT}.iam.gserviceaccount.com",
-        "client_id": "000000000000000000000",
-        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        "token_uri": "https://oauth2.googleapis.com/token",
-        "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-        "client_x509_cert_url": (
-            "https://www.googleapis.com/robot/v1/metadata/x509/"
-            f"firebase-adminsdk%40{DEFAULT_DEMO_PROJECT}.iam.gserviceaccount.com"
-        ),
-        "universe_domain": "googleapis.com",
-    }
-    directory = Path(tempfile.mkdtemp(prefix="karaboudjan-test-creds-"))
-    path = directory / "demo-emulator-service-account.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    return str(path)
-
-
-def _configure_environment() -> None:
-    # Backend URL: existing env wins; then explicit env file; then local backend.
-    if not os.environ.get("REACT_APP_BACKEND_URL"):
-        os.environ["REACT_APP_BACKEND_URL"] = (
-            _load_backend_url_from_env_file() or DEFAULT_LOCAL_BACKEND
-        )
-    os.environ["REACT_APP_BACKEND_URL"] = os.environ["REACT_APP_BACKEND_URL"].rstrip(
-        "/"
-    )
-    # Some legacy modules read BASE_URL directly; keep it aligned with the
-    # explicit backend URL instead of falling back to a hard-coded localhost port.
-    os.environ.setdefault("BASE_URL", os.environ["REACT_APP_BACKEND_URL"])
-
-    cred_path = os.environ.get("FIREBASE_ADMIN_CREDENTIALS", "")
-    has_real_cred_file = bool(cred_path) and Path(cred_path).is_file()
-
-    if not has_real_cred_file:
-        # Safe isolated default: NEVER fall back to production Google endpoints.
-        os.environ.setdefault("FIRESTORE_EMULATOR_HOST", DEFAULT_FIRESTORE_EMULATOR)
-        os.environ.setdefault("FIREBASE_AUTH_EMULATOR_HOST", DEFAULT_AUTH_EMULATOR)
-        os.environ.setdefault("GCLOUD_PROJECT", DEFAULT_DEMO_PROJECT)
-        os.environ.setdefault("GOOGLE_CLOUD_PROJECT", DEFAULT_DEMO_PROJECT)
-        os.environ["FIREBASE_ADMIN_CREDENTIALS"] = _generate_demo_credentials()
+# Tests whose contracts depend on an external service simulated locally by
+# the Phase-3 harness (Resend HTTP API / Open Library REST API). They are
+# tagged `external` so they can be selected/excluded explicitly while still
+# being executed against the local contract fixtures.
+EXTERNAL_TEST_IDS = {
+    "tests/test_iter24_review.py::test_me_delete_returns_email_sent_flag",
+    "tests/test_iter50_profile_lists.py::test_snapshots_ol_fallback",
+    "tests/test_iter50_profile_lists.py::test_library_mixed_feed_paginated",
+    "tests/test_iter51_reviews_pagination.py::test_books_page1_15",
+    "tests/test_iter51_reviews_pagination.py::test_books_deep_pagination[50]",
+    "tests/test_iter51_reviews_pagination.py::test_books_deep_pagination[100]",
+}
 
 
 def _rewrite_auth_url(url: str) -> str:
@@ -136,8 +68,8 @@ def _rewrite_auth_url(url: str) -> str:
         "/identitytoolkit"
     ):
         return url
-    # The Firebase Auth emulator mounts each API under its original host prefix,
-    # e.g. http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:...
+    # The Auth emulator mounts each API under its original host prefix, e.g.
+    # http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:...
     prefix = {
         "identitytoolkit.googleapis.com": "/identitytoolkit.googleapis.com",
         "securetoken.googleapis.com": "/securetoken.googleapis.com",
@@ -198,5 +130,25 @@ def _install_http_rewrites() -> None:
         pass
 
 
-_configure_environment()
-_install_http_rewrites()
+def pytest_configure(config):
+    try:
+        apply_isolated_environment()
+    except TestEnvironmentError as exc:
+        raise pytest.UsageError(
+            f"Unsafe or ambiguous test environment rejected: {exc}. "
+            "Only loopback backends/emulators, demo-* Firebase projects and synthetic "
+            "demo credentials are allowed for destructive integration tests."
+        ) from exc
+    _install_http_rewrites()
+    config.addinivalue_line(
+        "markers",
+        "external: depends on an external-service contract simulated locally "
+        "(Resend e-mail / Open Library); run with local simulators enabled",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        nodeid = item.nodeid.replace("\\", "/")
+        if nodeid in EXTERNAL_TEST_IDS:
+            item.add_marker(pytest.mark.external)

@@ -69,6 +69,10 @@ def _has_cache(uid: str) -> bool:
 
 class TestBadgeCacheInvalidation:
     def test_follow_invalidates_followee_cache(self, alice, bob):
+        # Isolate initial state: the synthetic seed pre-follows so the
+        # iteration-4 backfill tests have baseline counts. Start this test
+        # from "not following" so the POST below performs a real follow.
+        requests.delete(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
         _seed_cache(bob["uid"])
         assert _has_cache(bob["uid"]), "seed must land"
         r = requests.post(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
@@ -83,6 +87,9 @@ class TestBadgeCacheInvalidation:
         r = requests.delete(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
         assert r.status_code == 200, r.text
         assert not _has_cache(bob["uid"]), "unfollow must invalidate followee cache"
+        # Restore the synthetic seed baseline (Alice follows Bob) so other tests
+        # relying on baseline follow counts are not affected by this test.
+        requests.post(f"{BASE}/api/follow/qa_bob", headers=alice["headers"], timeout=15)
 
     def test_favorite_invalidates_actor_cache(self, alice, bob):
         # Need a post to favorite. Fetch anything from the public feed.

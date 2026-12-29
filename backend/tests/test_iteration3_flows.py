@@ -63,9 +63,20 @@ def test_wall_unauth_cannot_post():
 
 # --- Posts / Curator ---
 def test_alice_cannot_post_publication(tok_alice):
+    """Updated per documented Iteration 25 decision (memory/PRD.md L1456-1466):
+    the editor was democratised and ANY logged-in user can publish (non-officially
+    unless they are a curator/admin of the area). Kept function name for test-id
+    traceability; old expectation (curator-only publishing) no longer applies."""
+    title = f"Valid QA title {uuid.uuid4().hex[:6]}"
     r = requests.post(f"{BASE}/api/posts/publications", headers=H(tok_alice),
-                      json={"area": "books", "title": "Valid QA title", "body": "Body with enough characters here."}, timeout=15)
-    assert r.status_code in (401, 403), r.text
+                      json={"area": "books", "title": title, "body": "Body with enough characters here."}, timeout=15)
+    assert r.status_code in (200, 201), r.text
+    body = r.json()
+    assert body["author_username"] == "qa_alice"
+    assert body["is_official"] is False  # publishing without requesting official status
+    pid = body["id"]
+    d = requests.delete(f"{BASE}/api/posts/{pid}", headers=H(tok_alice), timeout=15)
+    assert d.status_code in (200, 204), d.text
 
 def test_bob_curator_publication_and_delete(tok_bob):
     title = f"QA pub {uuid.uuid4().hex[:6]}"

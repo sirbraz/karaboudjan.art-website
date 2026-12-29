@@ -30,8 +30,13 @@ def bob_token():
 
 
 @pytest.fixture(scope="session")
-def bob_uid():
-    r = requests.get(f"{BASE_URL}/api/users/qa_bob", timeout=15)
+def curator_target_uid():
+    """Dedicated synthetic user for admin curator-toggle tests.
+
+    Using a dedicated target avoids mutating qa_bob (curator), which other test
+    modules assert on concurrently under pytest-xdist.
+    """
+    r = requests.get(f"{BASE_URL}/api/users/qa_target", timeout=15)
     r.raise_for_status()
     return r.json()["uid"]
 
@@ -67,6 +72,8 @@ class TestFollows:
         assert r.status_code == 200
         r = requests.get(f"{BASE_URL}/api/follow/qa_bob/status", headers=h, timeout=15)
         assert r.json()["following"] is False
+        # Restore synthetic seed baseline (Alice follows Bob)
+        requests.post(f"{BASE_URL}/api/follow/qa_bob", headers=h, timeout=15)
 
     def test_self_follow_status(self, alice_token):
         h = {"Authorization": f"Bearer {alice_token}"}
@@ -120,32 +127,35 @@ class TestPhotoUpload:
 
 # --- Admin curator ---
 class TestAdminCurator:
-    def test_admin_set_curator_all_areas(self, alice_token, bob_uid):
+    def test_admin_set_curator_books_and_people_only(self, alice_token, curator_target_uid):
+        # Updated per documented Iteration 64 pivot (memory/CHANGELOG.md L45-53):
+        # only `books` and `people` are valid areas; legacy films/series values
+        # sent by old clients must be filtered out.
         h = {"Authorization": f"Bearer {alice_token}", "Content-Type": "application/json"}
         r = requests.patch(
-            f"{BASE_URL}/api/admin/users/{bob_uid}/curator",
+            f"{BASE_URL}/api/admin/users/{curator_target_uid}/curator",
             headers=h,
-            json={"curator": True, "areas": ["books", "films", "series"]},
+            json={"curator": True, "areas": ["books", "people", "films", "series"]},
             timeout=15,
         )
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["ok"] is True and d["curator"] is True
-        assert set(d["areas"]) == {"books", "films", "series"}
+        assert set(d["areas"]) == {"books", "people"}
 
         # cleanup
         r2 = requests.patch(
-            f"{BASE_URL}/api/admin/users/{bob_uid}/curator",
+            f"{BASE_URL}/api/admin/users/{curator_target_uid}/curator",
             headers=h,
             json={"curator": False, "areas": []},
             timeout=15,
         )
         assert r2.status_code == 200
 
-    def test_admin_non_admin_forbidden(self, bob_token, bob_uid):
+    def test_admin_non_admin_forbidden(self, bob_token, curator_target_uid):
         h = {"Authorization": f"Bearer {bob_token}", "Content-Type": "application/json"}
         r = requests.patch(
-            f"{BASE_URL}/api/admin/users/{bob_uid}/curator",
+            f"{BASE_URL}/api/admin/users/{curator_target_uid}/curator",
             headers=h,
             json={"curator": True, "areas": ["books"]},
             timeout=15,

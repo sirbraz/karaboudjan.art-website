@@ -6,7 +6,7 @@ import { proxied } from "./proxied.js";
 import { badgeInlineHTML, mountBadgesSection } from "./badges.js";
 import {
   getFirestore, doc, getDoc,
-} from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { app as fbApp } from "./auth-lib.js";
 
 mountAuthNav();
@@ -262,7 +262,7 @@ async function renderProfileVerifyBanner() {
     btn.textContent = "Enviando…";
     try {
       const { sendEmailVerification } = await import(
-        "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js"
+        "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js"
       );
       await sendEmailVerification(u, actionCodeSettings);
       btn.textContent = "Enviado ✓";

@@ -2,8 +2,8 @@
  * home-search.js — Book + user search on the Home page.
  * Extracted from index.js (Feb 2026 modularization pass).
  */
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { proxied } from "./proxied.js";
 import { API, VERIFIED_SVG, CURATOR_SVG } from "./auth-lib.js";
 

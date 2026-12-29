@@ -3,6 +3,7 @@ Iteration 20 backend tests — archived post visibility, collections
 (dominant_area, popular scoring, recent = curators only, last 30 days).
 """
 import os
+import uuid
 import requests
 import pytest
 
@@ -31,17 +32,29 @@ def bob_token():
 
 @pytest.fixture(scope="module")
 def bob_owned_post_id(bob_token):
-    """Get one publication owned by qa_bob."""
-    r = requests.get(
-        f"{BASE_URL}/api/posts/me?kind=publication&limit=5",
-        headers={"Authorization": f"Bearer {bob_token}"},
-        timeout=15,
+    """Create a dedicated publication owned by qa_bob for this module.
+
+    Creating our own post keeps parallel xdist workers isolated: another worker
+    soft-deleting a shared seeded post can no longer race this visibility test.
+    """
+    headers = {"Authorization": f"Bearer {bob_token}"}
+    r = requests.post(
+        f"{BASE_URL}/api/posts/publications",
+        headers=headers,
+        json={
+            "area": "books",
+            "title": f"TEST_iter20 owned {uuid.uuid4().hex[:8]}",
+            "body": "Corpo de teste isolado para a matriz de visibilidade de arquivados.",
+        },
+        timeout=20,
     )
-    assert r.status_code == 200, r.text
-    data = r.json()
-    results = data.get("results") or data.get("posts") or []
-    assert results, "qa_bob has no publications"
-    return results[0]["id"]
+    assert r.status_code in (200, 201), r.text
+    pid = r.json()["id"]
+    yield pid
+    try:
+        requests.delete(f"{BASE_URL}/api/posts/{pid}", headers=headers, timeout=15)
+    except Exception:
+        pass
 
 
 # ---------- Archived post visibility ----------
